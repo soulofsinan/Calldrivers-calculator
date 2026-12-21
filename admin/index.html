@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#111315" id="themeColor" />
+    <title>CD Admin</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="./favicon.png" />
+    <meta name="apple-mobile-web-app-title" content="CD Admin" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <script>
+      try {
+        const t = localStorage.getItem('cd-admin-theme');
+        document.documentElement.dataset.theme = t || 'dark';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
+    <link rel="stylesheet" href="../styles.css?v=2.1.0" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin="anonymous"
+    />
+    <script
+      defer
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin="anonymous"
+    ></script>
+    <link rel="stylesheet" href="./admin.css?v=2.1.0" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <img class="brand-logo" src="../logo.png" alt="Call Drivers logo" />
+          <h1 class="heading">CD Admin</h1>
+        </div>
+        <button
+          class="theme"
+          id="theme"
+          type="button"
+          aria-label="Toggle theme"
+          aria-pressed="true"
+          title="Toggle dark mode"
+        >
+          <svg
+            class="moon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z" /></svg
+          ><svg
+            class="sun"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+          </svg>
+        </button>
+      </header>
+      <section id="account" class="account">
+        <p id="boot">Connecting to Call Drivers…</p>
+        <div id="authUI" hidden>
+          <h2 id="loginTitle">Administrator login</h2>
+          <form id="authForm">
+            <label for="email">Email</label
+            ><input id="email" type="email" autocomplete="email" required /><label for="password"
+              >Password</label
+            ><input
+              id="password"
+              type="password"
+              minlength="1"
+              autocomplete="current-password"
+              required
+            /><button class="primary" id="authSubmit">Sign in</button>
+          </form>
+          <button class="flat" id="forgot">Forgot password?</button>
+        </div>
+        <div id="sessionUI" hidden>
+          <div class="session">
+            <strong id="sessionName"></strong><button class="flat" id="logout">Sign out</button>
+          </div>
+          <p id="accountState" class="small"></p>
+          <button class="flat" id="verifyAgain" hidden>Resend verification email</button
+          ><button class="flat" id="refreshAccount" hidden>Refresh account status</button>
+        </div>
+        <p id="accountError" role="status" class="small"></p>
+      </section>
+      <div id="dashboard" hidden>
+        <div class="stats" id="stats"></div>
+        <div class="columns">
+          <section class="panel">
+            <div class="section-title">
+              <h2>Duty map</h2>
+              <span class="small">Last 5 minutes</span>
+            </div>
+            <div id="map" aria-label="Recent driver locations"></div>
+            <p id="mapStatus" class="small" role="status"></p>
+          </section>
+          <section class="panel">
+            <h2>Drivers</h2>
+            <input
+              id="search"
+              type="search"
+              aria-label="Find by name or mobile"
+              placeholder="Search name or mobile"
+            />
+            <div id="drivers"></div>
+          </section>
+        </div>
+        <section class="panel" id="report">
+          <div class="section-title">
+            <h2>Calculations</h2>
+            <button id="export" disabled>Export CSV</button>
+          </div>
+          <div class="filters">
+            <label
+              >Period<select id="period">
+                <option value="day">Daily</option>
+                <option value="month" selected>Monthly</option>
+                <option value="all">All time</option>
+              </select></label
+            >
+            <label id="dateLabel">Date in India<input id="date" type="date" required /></label>
+            <label
+              >Driver<select id="driver">
+                <option value="">All drivers</option>
+              </select></label
+            >
+          </div>
+          <p class="small" id="range"></p>
+          <div id="totals" class="stats"></div>
+          <p class="small">
+            Totals use submission dates in IST. Confirm receipt separately before marking paid.
+          </p>
+          <div id="records"></div>
+        </section>
+      </div>
+      <noscript>Enable JavaScript to access CD Admin.</noscript>
+      <footer class="version-footer">v2.1.0</footer>
+    </main>
+    <script type="module">
+      import('./dashboard.js?v=2.1.0').catch(
+        () =>
+          (document.getElementById('boot').textContent =
+            'Unable to load. Check your connection and reload.'),
+      );
+    </script>
+  </body>
+</html>
