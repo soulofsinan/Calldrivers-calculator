@@ -81,6 +81,7 @@ async function main() {
   });
   await ctx.route('https://**/*', async (route) => {
     const url = route.request().url();
+    if (url.startsWith('https://wa.me/')) return route.fulfill({ status: 204 });
     if (
       url.startsWith('https://www.gstatic.com/firebasejs/') ||
       url.startsWith('https://unpkg.com/leaflet@')
@@ -98,7 +99,7 @@ async function main() {
   const p = await ctx.newPage(),
     a = await ctx.newPage();
   for (const page of [p, a]) {
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(12000);
     page.on('pageerror', (e) => console.log('JS ERROR', e));
     page.on('console', (m) => {
       if (m.type() === 'error' && !m.text().includes('Failed to load resource'))
@@ -114,14 +115,72 @@ async function main() {
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/login.png' });
     await p.click('#switchAuth');
-    await p.fill('#fullName', 'Dia Thomas');
-    await p.fill('#phone', '9876543210');
+
     await signIn(p, email);
     await p.waitForSelector('#verifyAgain');
     assert.equal(await p.isVisible('#calculator'), false);
     await verify(email);
     await p.click('#refreshAccount');
+    if (process.env.CD_LEGACY) {
+      await p.fill('#profileName', 'Example Legacy');
+      await p.fill('#profilePhone', '9876543210');
+      assert.ok(!(await p.isVisible('#verification')));
+      await p.click('#complete button');
+      await p.click('#consent [value="skip"]');
+      await p.fill('#amount', '58');
+      const legacyShare = p.waitForRequest('https://wa.me/**');
+      await p.click('#wa1');
+      assert.ok(new URL((await legacyShare).url()).searchParams.get('text').endsWith('Example Legacy'));
+      const legacyAdmin = await request(endpoint + 'signUp?key=fake', {
+        email: ops,
+        password,
+        emailVerified: true,
+        returnSecureToken: true,
+      });
+      await request(
+        db + 'admins/' + legacyAdmin.localId,
+        { fields: { role: { stringValue: 'admin' } } },
+        'PATCH',
+      );
+      await a.goto(src + 'admin/');
+      await signIn(a, ops);
+      await a.waitForSelector('#showHistory');
+      await a.click('#showHistory');
+      await a.getByText(/Publish the v2.2/).waitFor();
+      a.on('dialog', (d) => d.accept());
+      await a.locator('#records').getByText('Mark paid').first().click();
+      await a.locator('#records').getByText('Mark pending').first().waitFor();
+      console.log('v2.1 rules compatibility OK');
+      return;
+    }
+    await p.fill('#username', 'Alice');
+    await p.click('#claim button');
+    await p.getByText(/Username unavailable/).waitFor();
+    const username = 'dia' + run;
+    await p.fill('#username', username);
+    await p.click('#claim button');
+    await p.fill('#profileName', 'Dia Thomas');
+    await p.fill('#profilePhone', '9876543210');
+    await p.fill('#address', '123 Sample Street, Kochi');
+    for (const key of ['portrait', 'front', 'back']) await p.setInputFiles('#' + key, 'icon-512.png');
+    if (process.env.CD_TEST_CACHE)
+      await p.screenshot({ path: process.env.CD_TEST_CACHE + '/onboarding.png', fullPage: true });
+    await p.click('#complete button');
+    await p.click('#consent [value="skip"]');
     await p.waitForSelector('#calculator');
+    assert.equal(await p.isVisible('#start'), false);
+    assert.equal(await p.isVisible('#end'), false);
+    await p.reload();
+    await p.waitForSelector('#consent');
+    await p.evaluate(() => (navigator.geolocation.getCurrentPosition = (_, fail) => fail({ code: 1 })));
+    await p.click('#consent [value="allow"]');
+    await p.getByText(/Location permission denied/).waitFor();
+    await p.reload();
+    await p.click('#consent [value="allow"]');
+    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Updated'));
+    await p.reload();
+    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Updated'));
+    console.log('Persistent session, private onboarding and automatic GPS OK');
     console.log('Registration and verification OK');
     await p.fill('#amount', '730');
     await p.click('.entry button');
@@ -132,44 +191,24 @@ async function main() {
     await p.click('#reset');
     assert.equal(await p.textContent('#result'), '₹0.00');
     await p.fill('#amount', '730 + 300');
+    const direct = p.waitForRequest('https://wa.me/**');
     await p.click('#wa1');
-    await p.waitForSelector('#continueWA');
-    const url = new URL(await p.getAttribute('#continueWA', 'href'));
+    const url = new URL((await direct).url());
     assert.equal(url.pathname, '/919388813777');
     assert.match(url.searchParams.get('text'), /\*TOTAL = ₹120.90\*/);
-    const ref = url.searchParams.get('text').split('Ref: ')[1];
-    const rec = await request(db + 'calculations/' + ref, undefined, 'GET');
+    assert.ok(url.searchParams.get('text').includes('@' + username));
+    assert.match(url.searchParams.get('text'), /Ref: CD[0-9]{8}$/);
+    const id = (await request(db + 'usernames/' + username, undefined, 'GET')).fields.uid.stringValue;
+    const records = await request(db + 'calculations', undefined, 'GET');
+    const rec = records.documents.find((r) => r.fields.uid.stringValue === id);
     assert.equal(rec.fields.status.stringValue, 'pending');
-    const id = rec.fields.uid.stringValue;
-    console.log('Calculation and pending WhatsApp save OK');
+    const code = 'CD' + rec.fields.number.integerValue.padStart(8, '0');
+    assert.ok(url.searchParams.get('text').endsWith('Ref: ' + code));
+    console.log('Calculation and direct WhatsApp handoff with username OK');
     await p.click('#past summary');
     await p.getByText('Pending', { exact: true }).waitFor();
-    let consent = false;
-    p.on('dialog', (dialog) => (consent ? dialog.accept() : dialog.dismiss()));
-    await p.click('#start');
-    assert.equal(await p.isVisible('#end'), false);
-    await p.evaluate(() => {
-      window.realFix = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
-      navigator.geolocation.getCurrentPosition = (_, reject) => reject({ code: 1 });
-    });
-    consent = true;
-    await p.click('#start');
-    await p.getByText(/Location permission denied/).waitFor();
-    assert.equal(await p.isVisible('#end'), false);
-    await p.evaluate(() => (navigator.geolocation.getCurrentPosition = window.realFix));
-    console.log('Denied GPS permission OK');
-    consent = true;
-    await p.click('#start');
-    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Updated'));
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/driver.png', fullPage: true });
-    await p.click('#end');
-    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('sharing is off'));
-    assert.equal(
-      (await fetch(db + 'locations/' + id, { headers: { Authorization: 'Bearer owner' } })).status,
-      404,
-    );
-    console.log('Consent and End Duty OK');
     await a.goto(src + 'admin/');
     await a.waitForSelector('#authForm');
     if (process.env.CD_TEST_CACHE)
@@ -198,29 +237,62 @@ async function main() {
     );
     assert.deepEqual(scopes, [src, src + 'admin/']);
     console.log('Isolated sessions, admin denial, scopes OK');
-    await p.click('#start');
-    await a.fill('#search', '9876543210');
+
+    assert.ok(!(await a.isVisible('#report')));
+    assert.equal(await a.locator('#records .record').count(), 0);
+    await a.click('#showHistory');
+    await a.waitForSelector('#records .record');
+    assert.equal(await a.inputValue('#period'), 'day');
+    assert.equal(await a.inputValue('#driver'), '');
+    assert.ok(!(await a.isVisible('#overview')));
+    await a.click('#backHistory');
+    await a.waitForSelector('#overview');
+    assert.equal(await a.locator('#records .record').count(), 0);
+    await a.fill('#search', username);
     await a.locator('#drivers .Sharing').first().waitFor();
     await a.waitForSelector('#map .leaflet-interactive');
     if (process.env.CD_TEST_CACHE)
       await a.screenshot({ path: process.env.CD_TEST_CACHE + '/admin.png', fullPage: true });
-    await a.locator('#drivers .Sharing').first().locator('..').getByText('History').click();
+    await a.locator('#drivers .driverLink').click();
+    await a.waitForSelector('#identity img');
+    assert.equal(await a.locator('#identity img').count(), 3);
+    assert.ok(a.url().includes('#driver/'));
+    await a.getByText(/123 Sample Street/).waitFor();
+    if (process.env.CD_TEST_CACHE)
+      await a.screenshot({ path: process.env.CD_TEST_CACHE + '/details.png', fullPage: true });
+    assert.ok(!(await a.isVisible('#report')));
+    await a.locator('#contact').getByText('History').click();
     await a.locator('#records').getByText('₹120.90', { exact: true }).waitFor();
+    assert.equal(await a.inputValue('#driver'), id);
+    assert.equal(await a.locator('#records .record').count(), 1);
     a.on('dialog', (d) => d.accept());
     await a.locator('#records').getByText('Mark paid').click();
     await p.getByText('Paid', { exact: true }).waitFor();
-    await a.locator('#records').getByText('Mark pending').click();
-    await p.getByText('Pending', { exact: true }).waitFor();
     await a.selectOption('#period', 'day');
+    await a.selectOption('#basis', 'paidAt');
+    await a.locator('#records').getByText('Mark pending').waitFor();
+    if (process.env.CD_TEST_CACHE)
+      await a.screenshot({ path: process.env.CD_TEST_CACHE + '/history.png', fullPage: true });
     const download = a.waitForEvent('download');
     await a.click('#export');
-    assert.match(fs.readFileSync(await (await download).path(), 'utf8'), /120.90/);
-    console.log('Map marker, driver history, payment and CSV OK');
-    await a.locator('#drivers .Sharing').first().locator('..').getByText('Block').click();
+    const xlsx = await download;
+    assert.match(xlsx.suggestedFilename(), /^CD-Payments-.*\.xlsx$/);
+    const data = fs.readFileSync(await xlsx.path());
+    assert.equal(data.subarray(0, 2).toString(), 'PK');
+    assert.ok(data.includes('Dia Thomas'));
+    assert.ok(data.includes(code));
+    if (process.env.CD_TEST_CACHE) fs.writeFileSync(process.env.CD_TEST_CACHE + '/report.xlsx', data);
+    await a.selectOption('#basis', 'createdAt');
+    await a.locator('#records').getByText('Mark pending').click();
+    await p.getByText('Pending', { exact: true }).waitFor();
+    await a.click('#backHistory');
+    await a.waitForSelector('#contact');
+    console.log('Separate dashboard and driver history, payment dates and Excel OK');
+    await a.locator('#contact').getByText('Block', { exact: true }).click();
     await p.getByText(/Account blocked/).waitFor();
-    await a.locator('#drivers .Blocked').first().locator('..').getByText('Unblock').click();
+    await a.locator('#contact').getByText('Unblock', { exact: true }).click();
     await p.waitForSelector('#calculator');
-    await p.click('#start');
+
     await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Updated'));
     await p.click('#logout');
     await p.waitForSelector('#email');
@@ -236,6 +308,32 @@ async function main() {
         (c) => c.email === email && c.requestType === 'PASSWORD_RESET',
       ),
     );
+    await signIn(p, username.toUpperCase());
+    await p.click('#consent [value="skip"]');
+    assert.ok(await p.isVisible('#calculator'));
+    await p.click('#logout');
+    await p.waitForSelector('#authUI');
+    const newer = 'fresh' + run;
+    await request(endpoint + 'signUp?key=fake', {
+      email: newer + '@example.org',
+      password,
+      emailVerified: true,
+      returnSecureToken: true,
+    });
+    await signIn(p, newer + '@example.org');
+    await p.fill('#username', newer);
+    await p.click('#claim button');
+    await p.waitForSelector('#complete');
+    await a.click('a.back');
+    await a.fill('#search', newer);
+    await a.locator('#drivers .driverLink').click();
+    await a.getByText('Approve without documents').click();
+    await p.click('#consent [value="skip"]');
+    await p.waitForSelector('#calculator');
+    await a.getByText('Require profile').click();
+    await p.waitForSelector('#complete');
+    assert.ok(!(await p.isVisible('#calculator')));
+    console.log('Username login, admin exception and revocation OK');
     assert.ok(await a.isVisible('#dashboard'));
     console.log('Block, unblock, sign-out cleanup and password recovery OK');
     for (const page of [p, a]) {

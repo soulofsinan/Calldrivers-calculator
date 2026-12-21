@@ -1,4 +1,6 @@
+import { saveNumbered } from '../numbered.js';
 import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   initializeTestEnvironment,
@@ -7,6 +9,11 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   doc,
+  deleteField,
+  Bytes,
+  writeBatch,
+  runTransaction,
+  getDocFromServer,
   collection,
   query,
   where,
@@ -39,8 +46,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     unverified = login('alice', false),
     anon = env.unauthenticatedContext().firestore();
   const profile = {
-    name: 'Alice',
-    phone: '+919999999999',
+    username: 'alice',
     email: 'alice@example.org',
     createdAt: serverTimestamp(),
     status: 'active',
@@ -54,10 +60,48 @@ test('access matrix against isolated Firestore emulator', async (t) => {
   const fix = { latitude: 10, longitude: 76, accuracy: 8, updatedAt: serverTimestamp() };
   const driver = (db) => doc(db, 'drivers/alice'),
     location = (db) => doc(db, 'locations/alice'),
-    record = (db) => doc(db, 'calculations/first');
+    record = (db) => doc(db, 'calculations/cd-1');
+  const counter = (db) => doc(db, 'counters/calculations');
+  const submit = (db, number, patch = {}, id = 'cd-' + number) => {
+    const batch = writeBatch(db);
+    batch.set(counter(db), { number });
+    batch.set(doc(db, 'calculations', id), { ...calc, number, ...patch });
+    return batch.commit();
+  };
   await env.withSecurityRulesDisabled(async (ctx) =>
     setDoc(doc(ctx.firestore(), 'admins/admin'), { role: 'admin' }),
   );
+  const reserve = (db, uid, name, patch = {}) => {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'drivers', uid), {
+      ...profile,
+      username: name,
+      email: uid + '@example.org',
+      ...patch,
+    });
+    batch.set(doc(db, 'usernames', name), { uid });
+    return batch.commit();
+  };
+  const identity = (db) => doc(db, 'drivers/alice/private/identity');
+  const jpeg = Bytes.fromUint8Array(new Uint8Array(2048));
+  const finish = (privatePatch = {}, fields = {}) => {
+    const batch = writeBatch(alice);
+    batch.set(identity(alice), {
+      front: jpeg,
+      back: jpeg,
+      portrait: jpeg,
+      address: '12 Coast Road',
+      submittedAt: serverTimestamp(),
+      ...privatePatch,
+    });
+    batch.update(driver(alice), {
+      name: 'Alice',
+      phone: '9876543210',
+      profileComplete: true,
+      ...fields,
+    });
+    return batch.commit();
+  };
   await t.test('profile fields and roles', async () => {
     await deny(setDoc(doc(alice, 'admins/alice'), { role: 'admin' }));
     await deny(setDoc(doc(admin, 'admins/alice'), { role: 'admin' }));
@@ -70,16 +114,49 @@ test('access matrix against isolated Firestore emulator', async (t) => {
       { admin: true },
       { createdAt: 0 },
     ])
-      await deny(setDoc(driver(alice), { ...profile, ...patch }));
-    await allow(setDoc(driver(unverified), profile));
+      await deny(reserve(alice, 'alice', 'alice', patch));
+    await deny(reserve(unverified, 'alice', 'alice'));
+    await deny(reserve(alice, 'alice', 'Alice'));
+    await deny(setDoc(driver(alice), profile));
+    await allow(reserve(alice, 'alice', 'alice'));
+    await deny(reserve(bob, 'bob', 'alice'));
+    await deny(setDoc(doc(alice, 'usernames/another'), { uid: 'alice' }));
+    await deny(getDoc(doc(anon, 'usernames/_schema')));
+    await allow(getDoc(doc(alice, 'usernames/_schema')));
+    await deny(getDoc(doc(anon, 'usernames/alice')));
+    await deny(getDoc(doc(bob, 'usernames/alice')));
+    await deny(updateDoc(driver(alice), { username: 'hijack' }));
     await deny(getDoc(driver(bob)));
     await deny(getDocs(collection(alice, 'drivers')));
     await allow(getDocs(collection(admin, 'drivers')));
     await deny(getDoc(doc(admin, 'private/test')));
   });
+  await t.test('profile gating, admin exceptions and private documents', async () => {
+    await deny(submit(alice, 1));
+    await deny(setDoc(location(alice), fix));
+    await deny(updateDoc(driver(alice), { waived: true }));
+    await deny(updateDoc(driver(alice), { profileComplete: true }));
+    await allow(updateDoc(driver(admin), { waived: true }));
+    await allow(setDoc(location(alice), fix));
+    await allow(updateDoc(driver(admin), { waived: false }));
+    await deny(setDoc(location(alice), fix));
+    await deny(finish({ address: ' ' }));
+    await deny(finish({ portrait: 'bad' }));
+    await deny(finish({ front: Bytes.fromUint8Array(new Uint8Array(286721)) }));
+    await deny(finish({ back: null }));
+    await deny(finish({}, { phone: '123' }));
+    await deny(finish({}, { status: 'blocked' }));
+    await allow(finish());
+    await allow(getDoc(identity(alice)));
+    await allow(getDoc(identity(admin)));
+    await deny(getDoc(identity(bob)));
+    await deny(getDoc(identity(anon)));
+    await deny(getDoc(identity(unverified)));
+    await deny(updateDoc(identity(alice), { address: 'Other address' }));
+  });
   await t.test('calculation validation and isolation', async () => {
-    await deny(setDoc(record(unverified), calc));
-    await deny(setDoc(record(anon), calc));
+    await deny(submit(unverified, 1));
+    await deny(submit(anon, 1));
     await deny(setDoc(record(bob), { ...calc, uid: 'bob' }));
     for (const patch of [
       { uid: 'bob' },
@@ -93,15 +170,27 @@ test('access matrix against isolated Firestore emulator', async (t) => {
       { total: 1 },
       { createdAt: 0 },
     ])
-      await deny(setDoc(record(alice), { ...calc, ...patch }));
-    await allow(setDoc(record(alice), calc));
-    await allow(setDoc(doc(alice, 'calculations/max'), { ...calc, amounts: Array(20).fill(5000) }));
+      await deny(submit(alice, 1, patch));
+    await deny(setDoc(record(alice), { ...calc, number: 1 }));
+    await deny(setDoc(counter(alice), { number: 1 }));
+    await deny(submit(alice, 2));
+    await deny(submit(alice, 1, {}, 'other'));
+    await deny(submit(alice, 1, { number: 42 }));
+    await allow(getDoc(counter(alice)));
+    await allow(submit(alice, 1));
+    await deny(submit(alice, 1));
+    await deny(submit(alice, 3));
+    await deny(deleteDoc(counter(alice)));
+    await allow(submit(alice, 2, { amounts: Array(20).fill(5000) }));
     await deny(getDocs(collection(alice, 'calculations')));
     await allow(getDocs(query(collection(alice, 'calculations'), where('uid', '==', 'alice'))));
     await deny(getDoc(record(bob)));
     await deny(updateDoc(record(alice), { status: 'paid' }));
     await deny(updateDoc(record(admin), { amounts: [5000] }));
-    await allow(updateDoc(record(admin), { status: 'paid' }));
+    await deny(updateDoc(record(admin), { status: 'paid', paidAt: 0 }));
+    await allow(updateDoc(record(admin), { status: 'paid', paidAt: serverTimestamp() }));
+    await deny(updateDoc(record(admin), { status: 'pending' }));
+    await allow(updateDoc(record(admin), { status: 'pending', paidAt: deleteField() }));
     await deny(deleteDoc(record(admin)));
   });
   await t.test('locations and blocks', async () => {
@@ -124,17 +213,41 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await allow(updateDoc(driver(admin), { status: 'blocked' }));
     await deny(updateDoc(driver(alice), { status: 'active' }));
     await deny(deleteDoc(driver(alice)));
-    await deny(setDoc(doc(alice, 'calculations/blocked'), calc));
+    await deny(submit(alice, 3));
     await deny(setDoc(location(alice), fix));
     await allow(deleteDoc(location(alice)));
     await allow(updateDoc(driver(admin), { status: 'active' }));
   });
   await t.test('existing profiles', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'drivers/bob'), {
+        name: 'Bob',
+        phone: '1234567890',
+        email: 'bob@example.org',
+        status: 'pending',
+      }),
+    );
+    const adopt = writeBatch(bob);
+    adopt.update(doc(bob, 'drivers/bob'), { username: 'bob' });
+    adopt.set(doc(bob, 'usernames/bob'), { uid: 'bob' });
+    await allow(adopt.commit());
+    await deny(setDoc(doc(bob, 'locations/bob'), fix));
+    let n = 3;
     for (const status of ['pending', 'approved', 'unknown']) {
       await env.withSecurityRulesDisabled((ctx) => updateDoc(driver(ctx.firestore()), { status }));
       const check = status === 'unknown' ? deny : allow;
-      await check(setDoc(doc(alice, 'calculations/' + status), calc));
+      await check(submit(alice, n++));
       await check(setDoc(location(alice), fix));
     }
+  });
+  await t.test('concurrent submissions reserve consecutive references', async () => {
+    await allow(updateDoc(driver(admin), { status: 'active' }));
+    await allow(updateDoc(doc(admin, 'drivers/bob'), { waived: true }));
+    const save = (db, uid) =>
+      saveNumbered(db, { ...calc, uid }, () => true, { doc, runTransaction, getDocFromServer });
+    const result = await Promise.all([save(alice, 'alice'), save(bob, 'bob')]);
+    assert.deepEqual(result.sort(), [5, 6]);
+    await deny(updateDoc(doc(admin, 'calculations/cd-5'), { number: 100 }));
+    await deny(getDoc(counter(anon)));
   });
 });

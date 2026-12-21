@@ -140,7 +140,7 @@ h2 {
   grid-template-columns: 1fr 1fr;
 }
 .filters label:last-child {
-  grid-column: 1/-1;
+  grid-column: auto;
 }
 .filters label {
   min-width: 0;
@@ -179,9 +179,121 @@ select {
     height: 460px;
   }
   .filters {
-    grid-template-columns: 1fr 1fr 2fr;
+    grid-template-columns: 1fr 1fr 1fr 1.4fr;
   }
   .filters label:last-child {
     grid-column: auto;
   }
+}
+#drivers .record {
+  position: relative;
+}
+.driverLink,
+.back {
+  color: var(--ink);
+  text-decoration: none;
+}
+.driverLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.driverLink:hover,
+.back:hover {
+  text-decoration: underline;
+}
+#drivers .record button {
+  position: relative;
+  z-index: 1;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 650;
+}
+#contact strong {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+#contact .record button {
+  margin-top: 14px;
+}
+#driverDetails {
+  max-width: 880px;
+  margin: 0 auto;
+}
+#driverDetails .record {
+  padding: 16px;
+}
+#driverDetails p {
+  font-size: 15px;
+}
+.personal .columns {
+  display: block;
+}
+.personal #map {
+  height: 290px;
+}
+.documents {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.documents figure {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.documents figcaption {
+  font-size: 14px;
+  padding: 12px 16px;
+  color: var(--ink);
+  font-weight: 700;
+}
+.documents img {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+  object-fit: contain;
+}
+#latest {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 760px) {
+  .documents {
+    grid-template-columns: 1fr 2fr;
+    align-items: start;
+  }
+  .documents figure:first-child {
+    grid-row: span 2;
+  }
+}
+
+#overviewNav {
+  margin: 8px 0 12px;
+}
+#dashboard #showHistory {
+  padding-inline: 22px;
+}
+#report {
+  padding-top: 8px;
+}
+#report h2 {
+  font-size: clamp(16px, 4.5vw, 22px);
+}
+#report #export {
+  white-space: nowrap;
+}
+#report select:disabled {
+  color: var(--ink);
+  opacity: 1;
+}
+#report .back {
+  padding: 0 2px;
 }

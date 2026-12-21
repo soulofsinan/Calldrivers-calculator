@@ -18,7 +18,7 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=2.1.0" />
+    <link rel="stylesheet" href="./styles.css?v=2.2.0" />
   </head>
   <body>
     <main>
@@ -101,15 +101,16 @@
         <div id="authUI" hidden>
           <h2 id="loginTitle">Driver login</h2>
           <form id="authForm">
-            <div id="regFields" hidden>
-              <label for="fullName">Full name</label
-              ><input id="fullName" maxlength="80" autocomplete="name" /><label for="phone"
-                >Mobile number</label
-              ><input id="phone" type="tel" maxlength="20" autocomplete="tel" />
-            </div>
-            <label for="email">Email</label
-            ><input id="email" type="email" autocomplete="email" required /><label for="password"
-              >Password</label
+            <label id="identifierLabel" for="email">Username or email</label>
+            <input
+              id="email"
+              type="text"
+              autocapitalize="none"
+              spellcheck="false"
+              autocomplete="username"
+              required
+            />
+            <label for="password">Password</label
             ><input
               id="password"
               type="password"
@@ -121,8 +122,8 @@
           <button class="flat" id="switchAuth">Create driver account</button
           ><button class="flat" id="forgot">Forgot password?</button>
           <p class="small">
-            Your profile and submitted calculations are shared with authorized Call Drivers
-            administrators. Passwords are managed by Firebase.
+            Use email once in each browser or Home Screen app. After that, sign in with your username.
+            This device remembers your email until you clear site data.
           </p>
         </div>
         <div id="sessionUI" hidden>
@@ -133,25 +134,104 @@
           <button class="flat" id="verifyAgain" hidden>Resend verification email</button
           ><button class="flat" id="refreshAccount" hidden>Refresh account status</button>
         </div>
+        <form id="claim" hidden>
+          <p class="eyebrow">First sign-in</p>
+          <h2>Choose your username</h2>
+          <label for="username">Username</label>
+          <input
+            id="username"
+            minlength="3"
+            maxlength="24"
+            required
+            pattern="[a-zA-Z][a-zA-Z0-9_]{2,23}"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="usernameHelp"
+          />
+          <p id="usernameHelp" class="small">
+            Use 3–24 letters, numbers or underscores. Start with a letter. Usernames are permanent and
+            ignore capitals.
+          </p>
+          <button class="primary">Continue</button>
+        </form>
         <form id="complete" hidden>
+          <p class="eyebrow">Driver registration</p>
           <h2>Complete your profile</h2>
-          <label for="profileName">Full name</label
-          ><input id="profileName" required maxlength="80" autocomplete="name" />
-          <label for="profilePhone">Mobile number</label
-          ><input id="profilePhone" type="tel" maxlength="20" required autocomplete="tel" />
-          <button class="primary">Save profile</button>
+          <p class="small" id="contactEmail"></p>
+          <label for="profileName">Full name as shown on your licence</label>
+          <input id="profileName" required maxlength="80" autocomplete="name" />
+          <label for="profilePhone">Mobile number</label>
+          <input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" />
+          <div id="verification">
+            <label for="address">Home address</label>
+            <input id="address" autocomplete="street-address" minlength="5" maxlength="400" required />
+            <h3>Photos</h3>
+            <p class="small">
+              Choose clear photos with all four corners of each licence side visible. These are stored in
+              your private profile for identity checks by Call Drivers administrators.
+            </p>
+            <div class="photoGrid">
+              <label
+                >Portrait<input id="portrait" type="file" accept="image/*" required /><img
+                  hidden
+                  alt="Portrait preview"
+              /></label>
+              <label
+                >Licence front<input id="front" type="file" accept="image/*" required /><img
+                  hidden
+                  alt="Front preview"
+              /></label>
+              <label
+                >Licence back<input id="back" type="file" accept="image/*" required /><img
+                  hidden
+                  alt="Back preview"
+              /></label>
+            </div>
+          </div>
+          <button class="primary">Save and continue</button>
+          <p id="uploadStatus" class="small" role="status"></p>
+          <p class="small" id="exceptionHint">
+            Unable to provide these details? Ask Call Drivers to approve an exception using your
+            username. This page updates automatically.
+          </p>
         </form>
         <p id="accountError" role="status" class="small"></p>
       </section>
       <section id="calculator" hidden>
         <section id="duty">
           <div>
-            <strong id="dutyState">Off duty</strong>
-            <p id="gps" role="status" class="small">GPS sharing is off.</p>
+            <strong id="dutyState">Location</strong>
+            <p id="gps" role="status" class="small"></p>
+            <details>
+              <summary>Location privacy</summary>
+              <p class="small">
+                Only you and authorised Call Drivers administrators can see your latest precise location.
+                To stop sharing, revoke Location in browser settings or sign out. Updates may pause when
+                the app is hidden or locked.
+              </p>
+            </details>
           </div>
-          <button class="add" id="start">Start Duty</button
-          ><button class="add" id="end" hidden>End Duty</button>
         </section>
+        <dialog id="consent" aria-labelledby="consentTitle">
+          <form method="dialog">
+            <h2 id="consentTitle">Share your location?</h2>
+            <p>
+              Call Drivers administrators will see your latest precise location, accuracy and update time
+              on their map.
+            </p>
+            <p>
+              Share every two minutes while this app is open, including in the background when your phone
+              allows it. Sharing resumes when you reopen the app on this device.
+            </p>
+            <p class="small">
+              To stop, sign out or revoke location access in browser settings. Closing the app may leave
+              your last position stored.
+            </p>
+            <button class="primary" value="allow">Allow location sharing</button>
+            <button class="flat" value="skip">Not now</button>
+          </form>
+        </dialog>
         <form id="entryForm">
           <label for="amount">Amount (₹)</label>
           <div class="entry">
@@ -204,17 +284,19 @@
           <pre id="steps">Enter an amount to begin.</pre>
         </details>
         <p id="saveStatus" role="status" class="small"></p>
-        <a id="continueWA" class="wa" hidden target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+        <a id="continueWA" class="wa" hidden target="_blank" rel="noopener noreferrer"
+          >Reopen WhatsApp</a
+        >
         <details id="past" class="details">
           <summary>My calculation history</summary>
           <div id="history"></div>
         </details>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v2.1.0</footer>
+      <footer class="version-footer">v2.2.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=2.1.0').catch(
+      import('./accounts.js?v=2.2.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

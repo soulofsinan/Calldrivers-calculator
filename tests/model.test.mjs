@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { money, total, periodBounds, recent, csvCell, enabled } from '../model.js';
+import { money, total, reference, periodBounds, recent, enabled } from '../model.js';
 test('13% of the net, rounded only once', () => {
   assert.equal(money(total([73000, 30000])), '₹120.90');
   assert.equal(total([5000]), 0);
@@ -28,7 +28,10 @@ test('stale GPS, missing GPS and legacy access', () => {
     false,
   ]);
 });
-test('CSV quoting and formula protection', () => {
-  assert.equal(csvCell('A, "B"'), '"A, ""B"""');
-  assert.equal(csvCell(' =1+1'), '"\' =1+1"');
+
+test('shared CD number format', () => {
+  assert.equal(reference(1), 'CD00000001');
+  assert.equal(reference(2), 'CD00000002');
+  assert.equal(reference(13456789), 'CD13456789');
+  assert.equal(reference(undefined), '');
 });

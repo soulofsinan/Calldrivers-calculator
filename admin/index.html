@@ -18,7 +18,7 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=2.1.0" />
+    <link rel="stylesheet" href="../styles.css?v=2.2.0" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -31,7 +31,7 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=2.1.0" />
+    <link rel="stylesheet" href="./admin.css?v=2.2.0" />
   </head>
   <body>
     <main>
@@ -102,38 +102,58 @@
         <p id="accountError" role="status" class="small"></p>
       </section>
       <div id="dashboard" hidden>
-        <div class="stats" id="stats"></div>
-        <div class="columns">
-          <section class="panel">
-            <div class="section-title">
-              <h2>Duty map</h2>
-              <span class="small">Last 5 minutes</span>
-            </div>
-            <div id="map" aria-label="Recent driver locations"></div>
-            <p id="mapStatus" class="small" role="status"></p>
+        <div id="overview">
+          <div class="section-title" id="overviewNav">
+            <h2>Overview</h2>
+            <button id="showHistory">History</button>
+          </div>
+          <section id="driverDetails" hidden>
+            <a class="back" href="#drivers">‹ All drivers</a>
+            <h2>Driver details</h2>
+            <div id="contact"></div>
+            <div id="identity" class="small"></div>
+            <p id="latest" class="small"></p>
           </section>
-          <section class="panel">
-            <h2>Drivers</h2>
-            <input
-              id="search"
-              type="search"
-              aria-label="Find by name or mobile"
-              placeholder="Search name or mobile"
-            />
-            <div id="drivers"></div>
-          </section>
+          <div class="stats" id="stats"></div>
+          <div class="columns">
+            <section class="panel">
+              <div class="section-title">
+                <h2>Location map</h2>
+                <span class="small">Last 5 minutes</span>
+              </div>
+              <div id="map" aria-label="Recent driver locations"></div>
+              <p id="mapStatus" class="small" role="status"></p>
+            </section>
+            <section class="panel" id="fleet">
+              <h2>Drivers</h2>
+              <input
+                id="search"
+                type="search"
+                aria-label="Find by name, username or mobile"
+                placeholder="Search name, username or mobile"
+              />
+              <div id="drivers"></div>
+            </section>
+          </div>
         </div>
-        <section class="panel" id="report">
+        <section class="panel" id="report" hidden>
+          <a class="back" id="backHistory" href="#overview">‹ Dashboard</a>
           <div class="section-title">
-            <h2>Calculations</h2>
-            <button id="export" disabled>Export CSV</button>
+            <h2>Transaction history</h2>
+            <button id="export" disabled>Excel (.xlsx)</button>
           </div>
           <div class="filters">
             <label
               >Period<select id="period">
-                <option value="day">Daily</option>
-                <option value="month" selected>Monthly</option>
+                <option value="day" selected>Daily</option>
+                <option value="month">Monthly</option>
                 <option value="all">All time</option>
+              </select></label
+            >
+            <label
+              >Show<select id="basis">
+                <option value="createdAt">Calculations</option>
+                <option value="paidAt">Marked paid</option>
               </select></label
             >
             <label id="dateLabel">Date in India<input id="date" type="date" required /></label>
@@ -146,16 +166,18 @@
           <p class="small" id="range"></p>
           <div id="totals" class="stats"></div>
           <p class="small">
-            Totals use submission dates in IST. Confirm receipt separately before marking paid.
+            Dates use India time. “Marked paid” uses the time an administrator recorded payment. Older
+            payments without a recorded time appear under Calculations. Confirm receipt before marking
+            paid.
           </p>
           <div id="records"></div>
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v2.1.0</footer>
+      <footer class="version-footer">v2.2.0</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=2.1.0').catch(
+      import('./dashboard.js?v=2.2.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),
