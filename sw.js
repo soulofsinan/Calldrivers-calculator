@@ -1,4 +1,4 @@
-// CD Drivers v2.1.0. Never intercept the nested admin application or Firebase.
+// CD Drivers v2.2.0. Never intercept the nested admin application or Firebase.
 const root = new URL(self.registration.scope);
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) =>

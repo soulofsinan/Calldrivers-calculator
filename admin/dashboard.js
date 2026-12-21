@@ -1,19 +1,36 @@
+import { workbook } from './excel.js?v=2.2.0';
+import { details, displayName, routeFor } from './details.js?v=2.2.0';
 import {
   connect,
+  supportsProfiles,
   doc,
   collection,
   onSnapshot,
   query,
   where,
   updateDoc,
+  serverTimestamp,
+  deleteField,
   writeBatch,
-} from '../firebase.js?v=2.1.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=2.1.0';
-import { money, total, enabled, recent, stamp, today, periodBounds, csvCell } from '../model.js?v=2.1.0';
+} from '../firebase.js?v=2.2.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=2.2.0';
+import {
+  money,
+  total,
+  reference,
+  enabled,
+  recent,
+  stamp,
+  today,
+  periodBounds,
+} from '../model.js?v=2.2.0';
 
 const { auth, db } = connect('CD Admin');
-let roleStop, dispose;
+let roleStop,
+  dispose,
+  generation = 0;
 function close() {
+  generation++;
   roleStop?.();
   dispose?.();
   dispose = null;
@@ -23,17 +40,29 @@ function open(user) {
   roleStop = onSnapshot(
     doc(db, 'admins', user.uid),
     { includeMetadataChanges: true },
-    (snap) => {
+    async (snap) => {
       if (snap.metadata.fromCache) return;
       if (!snap.exists()) {
         close();
         $('accountState').textContent = 'Administrator access required.';
         show('refreshAccount', true);
       } else if (!dispose) {
-        $('accountState').textContent = '';
+        const token = ++generation;
+        let modern;
+        try {
+          modern = await supportsProfiles(db);
+        } catch {
+          if (generation === token) message('Reconnect and refresh to load the dashboard.');
+          return;
+        }
+        if (token !== generation || auth.currentUser !== user) return;
+        $('accountState').textContent = modern
+          ? ''
+          : 'Publish the v2.2 Firestore rules and reload to enable usernames, private profiles, approval exceptions and payment dates.';
+        $('basis').querySelector('[value="paidAt"]').disabled = !modern;
         show('refreshAccount', false);
         show('dashboard', true);
-        dispose = dashboard();
+        dispose = dashboard(modern);
       }
     },
     (e) => {
@@ -44,7 +73,7 @@ function open(user) {
 }
 setup(auth, { open, close, themeKey: 'cd-admin-theme' });
 
-function dashboard() {
+function dashboard(modern) {
   const profiles = new Map(),
     positions = new Map();
   let map,
@@ -53,6 +82,41 @@ function dashboard() {
     reportStop,
     rows = [],
     destroyed = false;
+  const page = details(db, auth, changeAccess, modern);
+  let selectedId = '',
+    loaded = false;
+  const historyFor = (uid) => '#history/' + encodeURIComponent(uid);
+  $('showHistory').onclick = () => (location.hash = 'history');
+  function route() {
+    if (!loaded) return;
+    const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
+    const historyOpen = location.hash === '#history' || !!historyUid;
+    selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
+    show('overview', !historyOpen);
+    show('overviewNav', !selectedId);
+    show('report', historyOpen);
+    reportStop?.();
+    reportStop = null;
+    rows = [];
+    $('records').replaceChildren();
+    $('totals').replaceChildren();
+    if (historyOpen) {
+      page.clear();
+      $('backHistory').href = historyUid ? routeFor(historyUid) : '#overview';
+      $('backHistory').textContent = historyUid ? '‹ Driver details' : '‹ Dashboard';
+      $('driver').value = historyUid || '';
+      $('driver').disabled = !!historyUid;
+      $('basis').value = 'createdAt';
+      $('period').value = historyUid ? 'all' : 'day';
+      $('date').value = today();
+      report();
+    } else {
+      firstFix = true;
+      map?.invalidateSize();
+      draw();
+    }
+    if (location.hash !== '#drivers') window.scrollTo(0, 0);
+  }
   const current = (uid) => enabled(profiles.get(uid)?.status) && recent(positions.get(uid));
   const fail = (e) => {
     close();
@@ -82,13 +146,15 @@ function dashboard() {
   }
   function changeAccess(uid, driver) {
     const blocking = enabled(driver.status);
-    if (!confirm((blocking ? 'Block ' : 'Unblock ') + driver.name + '?')) return;
+    if (!confirm((blocking ? 'Block ' : 'Unblock ') + displayName(driver) + '?')) return;
     const batch = writeBatch(db);
     batch.update(doc(db, 'drivers', uid), { status: blocking ? 'blocked' : 'active' });
     if (blocking) batch.delete(doc(db, 'locations', uid));
     return batch.commit();
   }
   function draw() {
+    if (!$('report').hidden) return;
+    page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId));
     const active = [...profiles.keys()].filter(current);
     $('stats').replaceChildren(
       card(profiles.size, 'Registered drivers'),
@@ -101,23 +167,28 @@ function dashboard() {
     markers?.clearLayers();
     const bounds = [];
     for (const [uid, d] of profiles) {
-      if (!d.name.toLowerCase().includes(search) && !(digits && d.phone.includes(digits))) continue;
+      if (
+        selectedId
+          ? uid !== selectedId
+          : !displayName(d).toLowerCase().includes(search) &&
+            !d.username?.includes(search) &&
+            !(digits && d.phone?.includes(digits))
+      )
+        continue;
       const pos = positions.get(uid),
         live = current(uid),
         blocked = !enabled(d.status);
       const label = blocked ? 'Blocked' : live ? 'Sharing' : pos ? 'Stale' : 'Offline';
       const item = card(
-        d.name,
-        d.phone,
+        displayName(d),
+        [d.username && '@' + d.username, d.phone].filter(Boolean).join(' · ') || 'Profile incomplete',
         pos ? 'Last GPS · ' + stamp(pos.updatedAt) + ' IST' : 'No shared location',
       );
+      const link = element('a', displayName(d), 'driverLink');
+      link.href = routeFor(uid);
+      item.querySelector('strong').replaceChildren(link);
       item.prepend(element('span', label, 'badge ' + label));
-      action(item, 'History', () => {
-        $('driver').value = uid;
-        $('period').value = 'all';
-        report();
-        $('report').scrollIntoView({ block: 'start' });
-      });
+      action(item, 'History', () => (location.hash = historyFor(uid)));
       if (uid !== auth.currentUser.uid)
         action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
       if (live && map) {
@@ -125,8 +196,8 @@ function dashboard() {
         bounds.push(point);
         const content = element('div', '');
         content.append(
-          element('strong', d.name),
-          element('p', d.phone),
+          element('strong', displayName(d)),
+          element('p', d.phone || ''),
           element('p', stamp(pos.updatedAt) + ' IST · ±' + Math.round(pos.accuracy) + ' m'),
         );
         const pin = L.circleMarker(point, {
@@ -165,12 +236,14 @@ function dashboard() {
       const amount = total(r.amounts),
         paid = r.status === 'paid';
       sums[paid ? 'paid' : 'pending'] += amount;
-      const name = profiles.get(r.uid)?.name || r.uid;
+      const driver = profiles.get(r.uid);
+      const name = displayName(driver);
       const item = card(
         money(amount),
         name + ' · ' + stamp(r.createdAt),
         r.amounts.map(money).join(' + '),
-        'Ref ' + r.id,
+        [driver?.username && '@' + driver.username, reference(r.number)].filter(Boolean).join(' · '),
+        ...(paid && r.paidAt ? ['Marked paid · ' + stamp(r.paidAt) + ' IST'] : []),
       );
       item.prepend(element('span', paid ? 'Paid' : 'Pending', 'badge ' + r.status));
       if (r.uid !== auth.currentUser.uid)
@@ -185,13 +258,16 @@ function dashboard() {
             )
           )
             return;
-          return updateDoc(doc(db, 'calculations', r.id), { status: paid ? 'pending' : 'paid' });
+          return updateDoc(doc(db, 'calculations', r.id), {
+            status: paid ? 'pending' : 'paid',
+            ...(modern ? { paidAt: paid ? deleteField() : serverTimestamp() } : {}),
+          });
         });
       list.append(item);
     }
     if (!rows.length) list.textContent = 'No calculations for this selection.';
     $('totals').replaceChildren(card(money(sums.paid), 'Paid'), card(money(sums.pending), 'Pending'));
-    $('export').disabled = !rows.length;
+    $('export').disabled = !rows.length || rows.some((r) => r.saving);
   }
   function report() {
     reportStop?.();
@@ -202,6 +278,7 @@ function dashboard() {
     const period = $('period').value,
       date = $('date').value,
       uid = $('driver').value;
+    const field = $('basis').value;
     show('dateLabel', period !== 'all');
     const constraints = [];
     $('range').textContent = 'All dates';
@@ -211,54 +288,37 @@ function dashboard() {
         return;
       }
       const [start, end] = periodBounds(date, period);
-      constraints.push(where('createdAt', '>=', start), where('createdAt', '<', end));
+      constraints.push(where(field, '>=', start), where(field, '<', end));
       $('range').textContent = period === 'day' ? date : date.slice(0, 7);
     } else if (uid) constraints.push(where('uid', '==', uid));
     // One indexed date range for the fleet. Filter the selected driver locally
     // to avoid requiring a composite index for daily and monthly reports.
     reportStop = onSnapshot(
       query(collection(db, 'calculations'), ...constraints),
+      { includeMetadataChanges: true },
       (snap) => {
         rows = snap.docs
-          .map((d) => ({ ...d.data(), id: d.id }))
-          .filter((r) => !uid || uid === r.uid)
-          .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+          .map((d) => ({
+            ...d.data({ serverTimestamps: 'estimate' }),
+            id: d.id,
+            saving: d.metadata.hasPendingWrites,
+          }))
+          .filter((r) => r[field] && (!uid || uid === r.uid))
+          .sort((a, b) => b[field].toMillis() - a[field].toMillis());
         drawReport();
       },
       fail,
     );
   }
   $('export').onclick = () => {
-    const table = [
-      [
-        'Reference',
-        'Driver ID',
-        'Name',
-        'Mobile',
-        'Submitted (IST)',
-        'Entries (INR)',
-        'Total (INR)',
-        'Status',
-      ],
-    ];
-    for (const r of rows) {
-      const d = profiles.get(r.uid);
-      table.push([
-        r.id,
-        r.uid,
-        d?.name || '',
-        d?.phone || '',
-        stamp(r.createdAt),
-        r.amounts.map((p) => (p / 100).toFixed(2)).join(' + '),
-        (total(r.amounts) / 100).toFixed(2),
-        r.status,
-      ]);
-    }
-    const blob = new Blob(['\uFEFF', table.map((line) => line.map(csvCell).join(',')).join('\r\n')], {
-      type: 'text/csv;charset=utf-8',
-    });
+    const blob = workbook(rows, profiles, $('range').textContent);
     const a = document.createElement('a');
-    a.download = 'CD-' + $('range').textContent + '.csv';
+    a.download =
+      'CD-' +
+      ($('basis').value === 'paidAt' ? 'Payments' : 'Calculations') +
+      '-' +
+      $('range').textContent +
+      '.xlsx';
     a.href = URL.createObjectURL(blob);
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
@@ -268,19 +328,27 @@ function dashboard() {
     firstFix = true;
     draw();
   };
-  for (const id of ['date', 'period', 'driver']) $(id).onchange = report;
+  for (const id of ['date', 'period', 'driver', 'basis']) $(id).onchange = report;
   const driverStop = onSnapshot(
     collection(db, 'drivers'),
     (snap) => {
       const selected = $('driver').value;
       $('driver').replaceChildren(new Option('All drivers', ''));
       profiles.clear();
-      for (const d of snap.docs.sort((a, b) => a.data().name.localeCompare(b.data().name))) {
+      for (const d of snap.docs.sort((a, b) =>
+        displayName(a.data()).localeCompare(displayName(b.data())),
+      )) {
         const driver = d.data();
         profiles.set(d.id, driver);
-        $('driver').add(new Option(driver.name + ' · ' + driver.phone, d.id));
+        $('driver').add(
+          new Option([displayName(driver), driver.phone].filter(Boolean).join(' · '), d.id),
+        );
       }
       $('driver').value = selected;
+      if (!loaded) {
+        loaded = true;
+        return route();
+      }
       draw();
       if (rows.length) drawReport();
     },
@@ -295,8 +363,8 @@ function dashboard() {
     },
     fail,
   );
-  report();
   setupMap();
+  window.addEventListener('hashchange', route);
   window.addEventListener('online', draw);
   window.addEventListener('offline', draw);
   const timer = setInterval(draw, 30000);
@@ -306,6 +374,12 @@ function dashboard() {
     locationStop();
     reportStop?.();
     clearInterval(timer);
+    window.removeEventListener('hashchange', route);
+    page.clear();
+    $('showHistory').onclick = null;
+    show('report', false);
+    show('overview', true);
+    $('driver').disabled = false;
     window.removeEventListener('online', draw);
     window.removeEventListener('offline', draw);
     map?.remove();
@@ -315,6 +389,6 @@ function dashboard() {
     $('search').value = '';
     $('period').value = 'month';
     $('export').onclick = $('search').oninput = null;
-    for (const id of ['date', 'period', 'driver']) $(id).onchange = null;
+    for (const id of ['date', 'period', 'driver', 'basis']) $(id).onchange = null;
   };
 }

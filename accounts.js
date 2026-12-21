@@ -1,29 +1,40 @@
-import './calculator.js?v=2.1.0';
+import { saveNumbered } from './numbered.js?v=2.2.0';
+import './calculator.js?v=2.2.0';
 import {
   connect,
+  supportsProfiles,
   createUserWithEmailAndPassword,
   sendEmailVerification,
   doc,
   setDoc,
+  runTransaction,
+  getDocFromServer,
   collection,
   query,
   where,
   onSnapshot,
   serverTimestamp,
-} from './firebase.js?v=2.1.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=2.1.0';
-import { money, total, enabled, stamp } from './model.js?v=2.1.0';
-import { duty } from './duty.js?v=2.1.0';
+} from './firebase.js?v=2.2.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=2.2.0';
+import { money, total, stamp, reference } from './model.js?v=2.2.0';
+import { locationSharing } from './location.js?v=2.2.0';
+import { onboarding, resolveEmail } from './profile.js?v=2.2.0';
 
 const { auth, db } = connect('CD Drivers');
-const gps = duty(db, auth);
-let unsubscribe,
+const gps = locationSharing(db, auth);
+const profile = onboarding(db, auth);
+let numbered = false,
+  signature,
+  versionCheck = 0,
+  unsubscribe,
   historyStop,
   active = false,
   busy = false;
 function mode(register) {
-  show('regFields', register);
-  $('fullName').required = $('phone').required = register;
+  $('identifierLabel').textContent = register ? 'Email address' : 'Username or email';
+  $('email').type = register ? 'email' : 'text';
+  $('email').value = '';
+  $('email').autocomplete = register ? 'email' : 'username';
   $('loginTitle').textContent = register ? 'Driver registration' : 'Driver login';
   $('authSubmit').textContent = register ? 'Register' : 'Sign in';
   $('switchAuth').textContent = register ? 'Already registered? Sign in' : 'Create driver account';
@@ -31,33 +42,13 @@ function mode(register) {
   $('password').minLength = register ? 8 : 1;
   message('');
 }
-$('switchAuth').onclick = () => mode($('regFields').hidden);
-function contact(nameField, phoneField) {
-  const name = $(nameField).value.trim(),
-    phone = $(phoneField).value.replace(/[\s-]/g, '');
-  if (!name || !/^\+?[0-9]{10,15}$/.test(phone))
-    throw Error('Enter your full name and a mobile number with 10–15 digits.');
-  return { name, phone };
-}
-function saveProfile(user, details) {
-  return setDoc(doc(db, 'drivers', user.uid), {
-    ...details,
-    email: user.email,
-    status: 'active',
-    createdAt: serverTimestamp(),
-  });
-}
+$('switchAuth').onclick = () => mode($('email').type !== 'email');
 async function register(email, password) {
-  const details = contact('fullName', 'phone');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254)
     throw Error('Enter a valid email address.');
   const { user } = await createUserWithEmailAndPassword(auth, email, password);
-  await Promise.all([saveProfile(user, details), sendEmailVerification(user)]);
+  await sendEmailVerification(user);
 }
-$('complete').onsubmit = (e) => {
-  e.preventDefault();
-  attempt(e.submitter, () => saveProfile(auth.currentUser, contact('profileName', 'profilePhone')));
-};
 function syncSend() {
   const allowed = active && !busy && !!window.cdDraft;
   $('wa1').setAttribute('aria-disabled', String(!allowed));
@@ -85,7 +76,7 @@ function history() {
         ...rows.map((r) =>
           card(
             money(total(r.amounts)),
-            stamp(r.createdAt),
+            [reference(r.number), stamp(r.createdAt)].filter(Boolean).join(' · '),
             r.amounts.map(money).join(' + '),
             r.status === 'paid' ? 'Paid' : 'Pending',
           ),
@@ -106,39 +97,56 @@ function access(allowed) {
     window.cdReset();
     $('past').open = false;
   }
+  if (active) gps.open();
   history();
   syncSend();
 }
 function close() {
+  versionCheck++;
   unsubscribe?.();
-  show('complete', false);
+  profile.close();
   access(false);
 }
-function open(user) {
-  gps.recover(user.uid);
+async function open(user) {
+  const check = ++versionCheck;
+  let modern;
+  try {
+    modern = await supportsProfiles(db);
+  } catch {
+    if (check === versionCheck) message('Reconnect and refresh to load your account.');
+    return;
+  }
+  if (check !== versionCheck || user !== auth.currentUser) return;
+
+  let lastProfile;
   unsubscribe = onSnapshot(
     doc(db, 'drivers', user.uid),
+    { includeMetadataChanges: true },
     (snap) => {
-      const d = snap.data();
-      show('complete', !d);
-      $('sessionName').textContent = d?.name || user.email;
-      access(enabled(d?.status));
-      show('refreshAccount', !active);
-      $('accountState').textContent = !d
-        ? 'Add your name and mobile to continue.'
-        : active
-          ? ''
-          : d.status === 'blocked'
-            ? 'Account blocked. Contact Call Drivers.'
-            : 'Unknown account status. Contact Call Drivers.';
+      if (user !== auth.currentUser || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+      const version = JSON.stringify(snap.data() ?? null);
+      if (version === lastProfile) return;
+      lastProfile = version;
+      message('');
+      numbered = modern;
+      signature = snap.data()?.username ? '@' + snap.data().username : snap.data()?.name;
+      access(profile.render(snap.data(), user, modern));
     },
     (e) => {
+      profile.close();
       access(false);
       message('Could not load profile. ' + e.code);
     },
   );
 }
-setup(auth, { open, close, register, beforeLogout: gps.logout, themeKey: 'calculator-theme' });
+setup(auth, {
+  open,
+  close,
+  register,
+  resolveEmail,
+  beforeLogout: gps.logout,
+  themeKey: 'calculator-theme',
+});
 
 $('wa1').onclick = async (e) => {
   e.preventDefault();
@@ -153,19 +161,36 @@ $('wa1').onclick = async (e) => {
   syncSend();
   $('saveStatus').textContent = 'Saving calculation…';
   try {
-    const ref = doc(collection(db, 'calculations'));
-    await setDoc(ref, {
+    const record = {
       uid: user.uid,
       amounts: draft.amounts,
       status: 'pending',
       createdAt: serverTimestamp(),
-    });
+    };
+    let code = '';
+    if (numbered) {
+      code = reference(
+        await saveNumbered(db, record, () => active && user === auth.currentUser, {
+          doc,
+          runTransaction,
+          getDocFromServer,
+        }),
+      );
+    } else {
+      await setDoc(doc(collection(db, 'calculations')), record);
+    }
     if (!active || user !== auth.currentUser) return;
     if (window.cdDraft === draft) window.cdReset();
-    $('saveStatus').textContent = 'Saved as pending. Open WhatsApp to send the saved summary.';
+    $('saveStatus').textContent = (code ? code + ' · ' : '') + 'Saved as pending. Opening WhatsApp…';
     $('continueWA').href =
-      'https://wa.me/919388813777?text=' + encodeURIComponent(draft.summary + '\nRef: ' + ref.id);
+      'https://wa.me/919388813777?text=' +
+      encodeURIComponent(draft.summary + '\n' + signature + (code ? '\nRef: ' + code : ''));
     show('continueWA', true);
+    try {
+      location.assign($('continueWA').href);
+    } catch {
+      $('saveStatus').textContent = 'Saved. Tap Reopen WhatsApp to send.';
+    }
   } catch (e) {
     $('saveStatus').textContent = 'Not saved. Check your connection. ' + (e.code || '');
   } finally {

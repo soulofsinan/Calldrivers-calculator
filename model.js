@@ -15,7 +15,6 @@ export function periodBounds(date, period) {
     period === 'month' ? new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7), 0)).getUTCDate() : 1;
   return [start, new Date(start.getTime() + days * 86400000)];
 }
-export function csvCell(value) {
-  const s = String(value);
-  return '"' + (/^[\s]*[=+@-]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"';
-}
+
+export const reference = (number) =>
+  Number.isInteger(number) && number > 0 ? 'CD' + String(number).padStart(8, '0') : '';

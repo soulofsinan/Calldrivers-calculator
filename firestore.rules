@@ -18,10 +18,36 @@ service cloud.firestore {
         d.email is string && d.email.size() <= 254 &&
         d.email.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$');
     }
+    function active(d) {
+      return d.status in ['active', 'approved', 'pending'];
+    }
     function enabled(uid) {
       let d = getAfter(/databases/$(database)/documents/drivers/$(uid)).data;
-      // Both v2.0 non-blocked states now mean active. Unknown states fail closed.
-      return d.status in ['active', 'approved', 'pending'] && validContact(d);
+      return active(d) && d.username is string &&
+        (d.get('profileComplete',false) == true || d.get('waived',false) == true);
+    }
+    function validUsername(name) {
+      return name is string && name.matches('^[a-z][a-z0-9_]{2,23}$');
+    }
+    function reserved(uid, d) {
+      return validUsername(d.username) &&
+        getAfter(/databases/$(database)/documents/usernames/$(d.username)).data.uid == uid;
+    }
+    function validPhoto(photo) {
+      return photo is bytes && photo.size() >= 1024 && photo.size() <= 286720;
+    }
+    function validIdentity(d) {
+      return d.keys().hasOnly(['portrait','front','back','address','submittedAt']) &&
+        d.address is string && d.address.size() <= 400 &&
+        d.address.matches('^.{5,400}$') && d.address.matches('.*[^\\s].*') &&
+        d.submittedAt == request.time &&
+        validPhoto(d.portrait) && validPhoto(d.front) && validPhoto(d.back);
+    }
+    function finishProfile(uid,d) {
+      return !resource.data.get('profileComplete',false) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['name','phone','profileComplete']) &&
+        d.profileComplete == true && validContact(d) && validUsername(d.username) &&
+        getAfter(/databases/$(database)/documents/drivers/$(uid)/private/identity).data.submittedAt == request.time;
     }
     function validAt(a, i) {
       return a.size() <= i || (a[i] is int && a[i] >= 5000 && a[i] <= 100000000000);
@@ -45,31 +71,77 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if verified() && own(uid);
     }
+    // Only an atomic username + profile write can reserve a name.
+    // No public directory or readable mapping of usernames to email addresses.
+    match /usernames/{name} {
+      allow get: if verified() && name == '_schema';
+      allow create: if verified() && validUsername(name) &&
+        request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
+        getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username == name;
+    }
     match /drivers/{uid} {
       allow get: if own(uid) || admin();
       allow list: if admin();
-      // Sign-up precedes verification. No submissions or GPS until verified.
-      allow create: if own(uid) &&
-        request.resource.data.keys().hasOnly(['name','phone','email','status','createdAt']) &&
-        validContact(request.resource.data) &&
+      allow create: if verified() && own(uid) &&
+        request.resource.data.keys().hasOnly(['username','email','status','createdAt']) &&
+        reserved(uid,request.resource.data) &&
         request.resource.data.email == request.auth.token.email &&
+        request.resource.data.email is string && request.resource.data.email.size() <= 254 &&
         request.resource.data.status == 'active' &&
         request.resource.data.createdAt == request.time;
-      allow update: if admin() && !own(uid) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
-        request.resource.data.status in ['active','blocked'];
+      allow update: if verified() && own(uid) && active(resource.data) && (
+        (!('username' in resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username']) &&
+          reserved(uid,request.resource.data)) ||
+        finishProfile(uid,request.resource.data)
+      );
+      allow update: if admin() && !own(uid) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          request.resource.data.status in ['active','blocked']) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waived']) &&
+          request.resource.data.waived is bool)
+      );
+      match /private/identity {
+        allow get: if admin() || (verified() && own(uid));
+        allow create: if verified() && own(uid) && validIdentity(request.resource.data) &&
+          active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
+          getAfter(/databases/$(database)/documents/drivers/$(uid)).data.profileComplete == true;
+      }
+    }
+    // A number and its matching calculation must be created in one commit.
+    function nextNumber(n) {
+      let counter = /databases/$(database)/documents/counters/calculations;
+      let previous = exists(counter) ? get(counter).data.number : 0;
+      return n is int && n == previous + 1 && n <= 99999999;
+    }
+    function pairedCalculation(n) {
+      let id = 'cd-' + string(n);
+      let path = /databases/$(database)/documents/calculations/$(id);
+      return !exists(path) && getAfter(path).data.number == n;
+    }
+    match /counters/calculations {
+      allow get: if verified() &&
+        active(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data);
+      allow create, update: if verified() && request.resource.data.keys().hasOnly(['number']) &&
+        nextNumber(request.resource.data.number) && pairedCalculation(request.resource.data.number);
     }
     match /calculations/{id} {
       allow read: if admin() || (verified() && own(resource.data.uid));
       allow create: if verified() && own(request.resource.data.uid) &&
         enabled(request.auth.uid) &&
-        request.resource.data.keys().hasOnly(['uid','amounts','status','createdAt']) &&
+        request.resource.data.keys().hasOnly(['uid','amounts','status','createdAt','number']) &&
+        nextNumber(request.resource.data.number) &&
+        id == 'cd-' + string(request.resource.data.number) &&
+        getAfter(/databases/$(database)/documents/counters/calculations).data.number == request.resource.data.number &&
         validAmounts(request.resource.data.amounts) &&
         request.resource.data.status == 'pending' &&
         request.resource.data.createdAt == request.time;
       allow update: if admin() && !own(resource.data.uid) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
-        request.resource.data.status in ['pending','paid'];
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paidAt']) &&
+        ((resource.data.status == 'pending' && request.resource.data.status == 'paid' &&
+          request.resource.data.paidAt == request.time) ||
+         (resource.data.status == 'paid' && request.resource.data.status == 'pending' &&
+          !('paidAt' in request.resource.data)));
     }
     match /locations/{uid} {
       allow get: if admin() || (verified() && own(uid));

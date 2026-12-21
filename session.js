@@ -5,7 +5,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=2.1.0';
+} from './firebase.js?v=2.2.0';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);
@@ -37,7 +37,7 @@ export function action(parent, label, fn) {
   b.onclick = () => attempt(b, fn);
   parent.append(b);
 }
-export function setup(auth, { register, open, close, beforeLogout, themeKey }) {
+export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey }) {
   const root = document.documentElement,
     theme = $('theme');
   function applyTheme(mode) {
@@ -83,7 +83,8 @@ export function setup(auth, { register, open, close, beforeLogout, themeKey }) {
       const email = $('email').value.trim(),
         pw = $('password').value;
       $('password').value = '';
-      if (!register || $('regFields').hidden) return signInWithEmailAndPassword(auth, email, pw);
+      if (!register || $('email').type !== 'email')
+        return signInWithEmailAndPassword(auth, resolveEmail ? resolveEmail(email) : email, pw);
       creating = true;
       try {
         await register(email, pw);
@@ -96,7 +97,8 @@ export function setup(auth, { register, open, close, beforeLogout, themeKey }) {
   $('forgot').onclick = () =>
     attempt($('forgot'), async () => {
       if (!$('email').reportValidity()) return;
-      await sendPasswordResetEmail(auth, $('email').value.trim());
+      const id = $('email').value.trim();
+      await sendPasswordResetEmail(auth, resolveEmail ? resolveEmail(id) : id);
       message('If the email is registered, check its inbox for a reset link.');
     });
   $('verifyAgain').onclick = () =>
