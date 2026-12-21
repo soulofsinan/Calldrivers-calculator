@@ -1,0 +1,320 @@
+import {
+  connect,
+  doc,
+  collection,
+  onSnapshot,
+  query,
+  where,
+  updateDoc,
+  writeBatch,
+} from '../firebase.js?v=2.1.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=2.1.0';
+import { money, total, enabled, recent, stamp, today, periodBounds, csvCell } from '../model.js?v=2.1.0';
+
+const { auth, db } = connect('CD Admin');
+let roleStop, dispose;
+function close() {
+  roleStop?.();
+  dispose?.();
+  dispose = null;
+  show('dashboard', false);
+}
+function open(user) {
+  roleStop = onSnapshot(
+    doc(db, 'admins', user.uid),
+    { includeMetadataChanges: true },
+    (snap) => {
+      if (snap.metadata.fromCache) return;
+      if (!snap.exists()) {
+        close();
+        $('accountState').textContent = 'Administrator access required.';
+        show('refreshAccount', true);
+      } else if (!dispose) {
+        $('accountState').textContent = '';
+        show('refreshAccount', false);
+        show('dashboard', true);
+        dispose = dashboard();
+      }
+    },
+    (e) => {
+      close();
+      message('Unable to verify administrator access. ' + e.code);
+    },
+  );
+}
+setup(auth, { open, close, themeKey: 'cd-admin-theme' });
+
+function dashboard() {
+  const profiles = new Map(),
+    positions = new Map();
+  let map,
+    markers,
+    firstFix = true,
+    reportStop,
+    rows = [],
+    destroyed = false;
+  const current = (uid) => enabled(profiles.get(uid)?.status) && recent(positions.get(uid));
+  const fail = (e) => {
+    close();
+    message('Dashboard unavailable. ' + e.code);
+    show('refreshAccount', true);
+  };
+  function setupMap() {
+    if (destroyed || map) return;
+    if (!window.L && document.readyState !== 'complete') {
+      window.addEventListener('load', setupMap, { once: true });
+      return;
+    }
+    if (!window.L) {
+      $('map').textContent = 'Map unavailable. Check your connection and reload.';
+      return;
+    }
+    map = L.map('map').setView([10.4, 76.4], 7);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    })
+      .on('tileerror', () => ($('mapStatus').textContent = 'Some map tiles could not load.'))
+      .addTo(map);
+    markers = L.layerGroup().addTo(map);
+    draw();
+  }
+  function changeAccess(uid, driver) {
+    const blocking = enabled(driver.status);
+    if (!confirm((blocking ? 'Block ' : 'Unblock ') + driver.name + '?')) return;
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'drivers', uid), { status: blocking ? 'blocked' : 'active' });
+    if (blocking) batch.delete(doc(db, 'locations', uid));
+    return batch.commit();
+  }
+  function draw() {
+    const active = [...profiles.keys()].filter(current);
+    $('stats').replaceChildren(
+      card(profiles.size, 'Registered drivers'),
+      card(active.length, 'Recent GPS'),
+      card(profiles.size - active.length, 'Offline or stale'),
+    );
+    const search = $('search').value.trim().toLowerCase();
+    const digits = search.replace(/[\s()+-]/g, '');
+    $('drivers').replaceChildren();
+    markers?.clearLayers();
+    const bounds = [];
+    for (const [uid, d] of profiles) {
+      if (!d.name.toLowerCase().includes(search) && !(digits && d.phone.includes(digits))) continue;
+      const pos = positions.get(uid),
+        live = current(uid),
+        blocked = !enabled(d.status);
+      const label = blocked ? 'Blocked' : live ? 'Sharing' : pos ? 'Stale' : 'Offline';
+      const item = card(
+        d.name,
+        d.phone,
+        pos ? 'Last GPS · ' + stamp(pos.updatedAt) + ' IST' : 'No shared location',
+      );
+      item.prepend(element('span', label, 'badge ' + label));
+      action(item, 'History', () => {
+        $('driver').value = uid;
+        $('period').value = 'all';
+        report();
+        $('report').scrollIntoView({ block: 'start' });
+      });
+      if (uid !== auth.currentUser.uid)
+        action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
+      if (live && map) {
+        const point = [pos.latitude, pos.longitude];
+        bounds.push(point);
+        const content = element('div', '');
+        content.append(
+          element('strong', d.name),
+          element('p', d.phone),
+          element('p', stamp(pos.updatedAt) + ' IST · ±' + Math.round(pos.accuracy) + ' m'),
+        );
+        const pin = L.circleMarker(point, {
+          radius: 10,
+          color: '#134432',
+          fillColor: '#37e29b',
+          fillOpacity: 1,
+        })
+          .bindPopup(content)
+          .addTo(markers);
+        action(item, 'Locate', () => {
+          $('map').scrollIntoView({ block: 'center' });
+          map.setView(point, 16);
+          pin.openPopup();
+        });
+      }
+      $('drivers').append(item);
+    }
+    if (!$('drivers').childElementCount) $('drivers').textContent = 'No matching drivers.';
+    if (!bounds.length) firstFix = true;
+    if (map && bounds.length && firstFix) {
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
+      firstFix = false;
+    }
+    $('mapStatus').textContent = !navigator.onLine
+      ? 'Offline. Showing last received updates.'
+      : bounds.length
+        ? bounds.length + ' recent · Times in IST'
+        : 'No recent positions to show.';
+  }
+  function drawReport() {
+    const sums = { paid: 0, pending: 0 };
+    const list = $('records');
+    list.replaceChildren();
+    for (const r of rows) {
+      const amount = total(r.amounts),
+        paid = r.status === 'paid';
+      sums[paid ? 'paid' : 'pending'] += amount;
+      const name = profiles.get(r.uid)?.name || r.uid;
+      const item = card(
+        money(amount),
+        name + ' · ' + stamp(r.createdAt),
+        r.amounts.map(money).join(' + '),
+        'Ref ' + r.id,
+      );
+      item.prepend(element('span', paid ? 'Paid' : 'Pending', 'badge ' + r.status));
+      if (r.uid !== auth.currentUser.uid)
+        action(item, paid ? 'Mark pending' : 'Mark paid', () => {
+          if (
+            !confirm(
+              (paid ? 'Revert to pending for ' : 'Confirm payment received from ') +
+                name +
+                ' · ' +
+                money(amount) +
+                '?',
+            )
+          )
+            return;
+          return updateDoc(doc(db, 'calculations', r.id), { status: paid ? 'pending' : 'paid' });
+        });
+      list.append(item);
+    }
+    if (!rows.length) list.textContent = 'No calculations for this selection.';
+    $('totals').replaceChildren(card(money(sums.paid), 'Paid'), card(money(sums.pending), 'Pending'));
+    $('export').disabled = !rows.length;
+  }
+  function report() {
+    reportStop?.();
+    rows = [];
+    $('records').textContent = 'Loading…';
+    $('totals').replaceChildren();
+    $('export').disabled = true;
+    const period = $('period').value,
+      date = $('date').value,
+      uid = $('driver').value;
+    show('dateLabel', period !== 'all');
+    const constraints = [];
+    $('range').textContent = 'All dates';
+    if (period !== 'all') {
+      if (!date) {
+        $('records').textContent = 'Choose a valid date.';
+        return;
+      }
+      const [start, end] = periodBounds(date, period);
+      constraints.push(where('createdAt', '>=', start), where('createdAt', '<', end));
+      $('range').textContent = period === 'day' ? date : date.slice(0, 7);
+    } else if (uid) constraints.push(where('uid', '==', uid));
+    // One indexed date range for the fleet. Filter the selected driver locally
+    // to avoid requiring a composite index for daily and monthly reports.
+    reportStop = onSnapshot(
+      query(collection(db, 'calculations'), ...constraints),
+      (snap) => {
+        rows = snap.docs
+          .map((d) => ({ ...d.data(), id: d.id }))
+          .filter((r) => !uid || uid === r.uid)
+          .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        drawReport();
+      },
+      fail,
+    );
+  }
+  $('export').onclick = () => {
+    const table = [
+      [
+        'Reference',
+        'Driver ID',
+        'Name',
+        'Mobile',
+        'Submitted (IST)',
+        'Entries (INR)',
+        'Total (INR)',
+        'Status',
+      ],
+    ];
+    for (const r of rows) {
+      const d = profiles.get(r.uid);
+      table.push([
+        r.id,
+        r.uid,
+        d?.name || '',
+        d?.phone || '',
+        stamp(r.createdAt),
+        r.amounts.map((p) => (p / 100).toFixed(2)).join(' + '),
+        (total(r.amounts) / 100).toFixed(2),
+        r.status,
+      ]);
+    }
+    const blob = new Blob(['\uFEFF', table.map((line) => line.map(csvCell).join(',')).join('\r\n')], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const a = document.createElement('a');
+    a.download = 'CD-' + $('range').textContent + '.csv';
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  };
+  $('date').value = today();
+  $('search').oninput = () => {
+    firstFix = true;
+    draw();
+  };
+  for (const id of ['date', 'period', 'driver']) $(id).onchange = report;
+  const driverStop = onSnapshot(
+    collection(db, 'drivers'),
+    (snap) => {
+      const selected = $('driver').value;
+      $('driver').replaceChildren(new Option('All drivers', ''));
+      profiles.clear();
+      for (const d of snap.docs.sort((a, b) => a.data().name.localeCompare(b.data().name))) {
+        const driver = d.data();
+        profiles.set(d.id, driver);
+        $('driver').add(new Option(driver.name + ' · ' + driver.phone, d.id));
+      }
+      $('driver').value = selected;
+      draw();
+      if (rows.length) drawReport();
+    },
+    fail,
+  );
+  const locationStop = onSnapshot(
+    collection(db, 'locations'),
+    (snap) => {
+      positions.clear();
+      snap.forEach((d) => positions.set(d.id, d.data()));
+      draw();
+    },
+    fail,
+  );
+  report();
+  setupMap();
+  window.addEventListener('online', draw);
+  window.addEventListener('offline', draw);
+  const timer = setInterval(draw, 30000);
+  return () => {
+    destroyed = true;
+    driverStop();
+    locationStop();
+    reportStop?.();
+    clearInterval(timer);
+    window.removeEventListener('online', draw);
+    window.removeEventListener('offline', draw);
+    map?.remove();
+    for (const id of ['drivers', 'records', 'totals', 'stats', 'driver', 'map', 'mapStatus'])
+      $(id).replaceChildren();
+    $('driver').add(new Option('All drivers', ''));
+    $('search').value = '';
+    $('period').value = 'month';
+    $('export').onclick = $('search').oninput = null;
+    for (const id of ['date', 'period', 'driver']) $(id).onchange = null;
+  };
+}

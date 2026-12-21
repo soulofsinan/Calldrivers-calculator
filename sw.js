@@ -1,1 +1,33 @@
-const CACHE='calculator-v2-auth';const FILES=['./index.html','./logo.png','./driver.webp','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png','./favicon.png','./accounts.js'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('calculator-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;e.respondWith(fetch(e.request).catch(async()=>{const c=await caches.open(CACHE);const cached=await c.match(e.request);if(cached)return cached;if(e.request.mode==='navigate')return new Response('Call Drivers requires an internet connection for secure login and submissions.',{headers:{'Content-Type':'text/plain'}});return Response.error()}));});
+// CD Drivers v2.1.0. Never intercept the nested admin application or Firebase.
+const root = new URL(self.registration.scope);
+self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      await caches.delete('calculator-v2-auth');
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (
+    event.request.method !== 'GET' ||
+    url.origin !== root.origin ||
+    !url.pathname.startsWith(root.pathname) ||
+    url.pathname.startsWith(root.pathname + 'admin/')
+  )
+    return;
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(
+        () =>
+          new Response('CD Drivers needs a connection. Reconnect and reload.', {
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          }),
+      ),
+    );
+  } else if (['script', 'style', 'manifest'].includes(event.request.destination)) {
+    event.respondWith(fetch(event.request, { cache: 'no-cache' }));
+  }
+});

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#15191f"/>
+<ellipse cx="256" cy="256" rx="215" ry="148" fill="#ffd54a"/>
+<ellipse cx="256" cy="256" rx="200" ry="134" fill="#15191f"/>
+<path d="M63 219H449V293H63Z" fill="#ffd54a"/>
+<text x="256" y="273" font-family="DejaVu Serif" font-weight="bold" font-size="41" text-anchor="middle" fill="#15191f">CALL DRIVERS</text>
+<text x="256" y="348" font-family="DejaVu Sans" font-weight="bold" font-size="45" text-anchor="middle" fill="#ffd54a">ADMIN</text>
+<path fill="#ffd54a" d="M256 137L265 157L288 160L271 176L275 199L256 188L236 199L240 176L224 160L246 157Z"/>
+</svg>

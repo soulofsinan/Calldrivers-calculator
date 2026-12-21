@@ -1,45 +1,224 @@
 <!doctype html>
-<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111315" id="themeColor"><title>Call Drivers Calculator</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><link rel="icon" type="image/png" sizes="48x48" href="./favicon.png"><meta name="apple-mobile-web-app-title" content="Call Drivers"><meta name="apple-mobile-web-app-capable" content="yes"><script>try{const t=localStorage.getItem('calculator-theme');document.documentElement.dataset.theme=t||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
-<style>
-:root{--yellow:#ffd54a;--yellow-strong:#ffcf2f;--ink:#191919;--muted:#6a6a6a;--line:#ededed;--green:#18a558;--green-2:#148349;--blue:#2d7df6;--blue-2:#1d5fbc}
-*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}button,input,a,summary{font:inherit}button,input,a,summary{-webkit-tap-highlight-color:transparent;touch-action:manipulation}button{cursor:pointer;border:0}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid #d6aa08;outline-offset:3px}
-:root{color-scheme:light;--bg:#fffdf7;--surface:#ffffff;--card:#fff6d0;--card-line:#f1dd88;--card-text:#5a4904;--ink:#181818;--muted:#6f6f6f;--line:#e9e1c2;--input-line:#e3d8a8;--disabled-bg:#ececec;--disabled-fg:#8b8b8b;--chip:#fff;--hero:#fff8dc;--hero-text:#201b17;--road:#d8a129}
-:root[data-theme=dark]{color-scheme:dark;--bg:#111315;--surface:#1b1e22;--card:#2a2410;--card-line:#64551b;--card-text:#ffe597;--ink:#f5f5f5;--muted:#aeb3bb;--line:#30353b;--input-line:#434951;--disabled-bg:#2a2d31;--disabled-fg:#828892;--chip:#1b1e22;--hero:#181b1f;--hero-text:#f3f3f1;--road:#8c6a1d}
-main{width:100%;max-width:460px;margin:auto;padding:max(18px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom))}
-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}.brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.brand-logo{width:74px;height:auto;flex:none;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.10))}.heading{margin:0;font-size:clamp(18px,5vw,24px);font-weight:760;letter-spacing:-.7px;line-height:1.12;min-width:0}
-.title-anim span{display:inline-block;opacity:0;transform:translateY(8px);animation:letterIn .55s ease forwards}.title-anim span:nth-child(1){animation-delay:.03s}.title-anim span:nth-child(2){animation-delay:.07s}.title-anim span:nth-child(3){animation-delay:.11s}.title-anim span:nth-child(4){animation-delay:.15s}.title-anim span:nth-child(5){animation-delay:.19s}.title-anim span:nth-child(6){animation-delay:.23s}.title-anim span:nth-child(7){animation-delay:.27s}.title-anim span:nth-child(8){animation-delay:.31s}.title-anim span:nth-child(9){animation-delay:.35s}.title-anim span:nth-child(10){animation-delay:.39s}.title-anim span:nth-child(11){animation-delay:.43s}.title-anim span:nth-child(12){animation-delay:.47s}.title-anim span:nth-child(13){animation-delay:.51s}.title-anim span:nth-child(14){animation-delay:.55s}.title-anim span:nth-child(15){animation-delay:.59s}.title-anim span:nth-child(16){animation-delay:.63s}.title-anim span:nth-child(17){animation-delay:.67s}.title-anim span:nth-child(18){animation-delay:.71s}.title-anim span:nth-child(19){animation-delay:.75s}.title-anim span:nth-child(20){animation-delay:.79s}.title-anim span.space{width:.3em}
-.theme,.reset{background:transparent;color:var(--muted);min-height:44px}.theme{width:44px;height:44px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--input-line);background:var(--surface)}.theme svg{width:21px;height:21px}.theme .sun{display:none}:root[data-theme=dark] .theme .moon{display:none}:root[data-theme=dark] .theme .sun{display:block}.reset{padding:0 4px;white-space:nowrap;font-size:14px}
-.hero{position:relative;overflow:hidden;display:flex;align-items:center;min-height:158px;margin-bottom:20px;border-radius:18px;background:var(--hero);color:var(--hero-text);padding:18px 15px 18px 17px;border:1px solid var(--card-line);box-shadow:0 10px 26px rgba(0,0,0,.05)}.hero-copy{position:relative;z-index:3;width:53%}.hero-kicker{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1.3px;color:#d24d38;margin:0 0 7px;overflow:hidden}.hero-kicker span{display:inline-block;opacity:0;transform:translateY(10px);animation:letterIn .55s ease forwards}.hero-kicker span:nth-child(n){animation-delay:calc(var(--i) * .03s)}
-.hero-title{font-weight:830;font-size:24px;letter-spacing:-1.18px;line-height:1.03;margin:0 0 9px}.hero-title .word{display:inline-block;opacity:0;transform:translateY(10px);animation:letterIn .6s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:var(--delay)}.hero-title em{font-style:normal;color:#d7302f}.hero-line{font-size:11px;line-height:1.35;color:var(--muted);margin:0;max-width:140px;opacity:0;animation:fadeUp .6s ease .52s forwards}
-.hero-art-wrap{position:absolute;right:-10px;bottom:-4px;width:49%;height:100%;z-index:2;animation:carDrive 7s ease-in-out infinite alternate}.hero-art{width:100%;height:100%;object-fit:contain;object-position:right bottom;display:block}.hero-road{position:absolute;left:14px;right:0;bottom:8px;height:2px;background:repeating-linear-gradient(to right,var(--road) 0 12px,transparent 12px 22px);opacity:.45;animation:roadMove 2s linear infinite}.hero-road:before{content:'';position:absolute;left:10px;right:18%;bottom:11px;height:1px;background:repeating-linear-gradient(to right,var(--road) 0 8px,transparent 8px 16px);opacity:.35}.hero-pulse{position:absolute;right:12%;top:11%;width:10px;height:10px;border:2px solid #f2a920;border-radius:50%;opacity:.7;animation:ring 2.2s ease-out infinite}.hero-shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 0 38%,rgba(255,255,255,.22) 46%,transparent 54%);transform:translateX(-120%);animation:shine 6s ease-in-out infinite;pointer-events:none;z-index:1}
-label{display:block;font-size:13px;font-weight:650;color:var(--muted);margin:0 0 9px}.entry{display:flex;gap:9px}input{width:100%;min-width:0;flex:1;border:1.5px solid var(--input-line);border-radius:14px;background:var(--surface);color:var(--ink);padding:15px;font-size:22px;line-height:1.2}input::placeholder{color:#9aa1aa}.add{background:var(--yellow);color:#171717;border-radius:14px;padding:0 22px;font-weight:790;white-space:nowrap;box-shadow:inset 0 -1px 0 rgba(0,0,0,.08)}.entries{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.entries:empty{margin:0}.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--chip);border-radius:11px;padding:3px 4px 3px 11px;font-size:14px;font-weight:550}.chip button{background:transparent;color:var(--muted);font-size:20px;min-height:36px;min-width:32px;border-radius:7px}.error{font-size:13px;color:#ff7d72;margin:8px 0 0}.error:empty{display:none}
-.result{background:var(--card);border:1px solid var(--card-line);border-radius:20px;padding:20px 19px 18px;margin-top:18px}.result label{color:var(--card-text);font-size:13px;margin:0}.number{font-size:clamp(38px,11vw,52px);font-weight:830;letter-spacing:-2px;line-height:1.1;margin:6px 0 8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:var(--ink)}.number.changed{animation:resultIn .22s ease-out}.sub{font-size:13px;color:var(--card-text);line-height:1.4}
-.actions{display:grid;gap:8px;margin-top:14px;grid-template-columns:1fr}.wa{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-weight:720;min-height:48px;border-radius:13px;padding:10px 4px;white-space:nowrap;background:var(--surface);color:var(--ink);border:1px solid var(--input-line)}.wa[aria-disabled=true]{background:var(--disabled-bg);color:var(--disabled-fg);pointer-events:none}.wa svg{width:18px;height:18px;flex:none}.details{margin-top:18px;border-top:1px solid var(--line);padding-top:5px}summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:15px 0;color:var(--muted);font-size:14px;font-weight:550}summary::-webkit-details-marker{display:none}summary:after{content:'+';font-size:21px;line-height:1}details[open]>summary:after{content:'−'}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 -apple-system,system-ui;margin:0 0 15px;color:var(--ink)}noscript{display:block;color:#ff7d72;font-size:14px}
-button:active,.wa:active{transform:scale(.97)}
-@keyframes letterIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@keyframes carDrive{0%{transform:translateX(0)}50%{transform:translateX(-12px)}100%{transform:translateX(6px)}}@keyframes roadMove{to{background-position:40px 0}}@keyframes ring{0%{opacity:.7;transform:scale(.8)}100%{opacity:0;transform:scale(3.4)}}@keyframes shine{0%,20%{transform:translateX(-120%)}35%{transform:translateX(120%)}100%{transform:translateX(120%)}}@keyframes resultIn{from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:350px){main{padding-left:14px;padding-right:14px}.brand-logo{width:60px}.heading{font-size:16px}.hero{min-height:145px;padding-left:14px;padding-right:12px}.hero-title{font-size:21px}.wa{font-size:14px}.reset{font-size:12px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-
-.version-footer{text-align:center;font-size:10px;line-height:1.4;color:var(--muted);opacity:.75;margin:22px 0 0;letter-spacing:.2px}
-
-[hidden]{display:none!important}.account{margin-bottom:20px}.account h2,#adminPanel h2{font-size:24px;margin:8px 0 14px}.account label{margin-top:12px}.account input{font-size:16px;padding:12px}.primary{display:block;width:100%;min-height:48px;background:var(--yellow);color:#171717;border-radius:12px;font-weight:750;margin-top:14px}.flat{background:transparent;color:var(--ink);padding:10px 4px;text-decoration:underline;font-size:14px}.small{font-size:13px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}.session{display:flex;align-items:center;justify-content:space-between;gap:8px}.session strong{overflow-wrap:anywhere}.account a,#adminPanel a{color:var(--ink)}.record{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;margin:9px 0;overflow-wrap:anywhere}.record p{margin:4px 0}.record button{margin:5px 5px 0 0;padding:8px;border-radius:7px;background:var(--yellow);color:#171717}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}.stats .record{margin:0}.wa{background:#146c43;color:white;font-size:15px}.wa[aria-disabled=true]{background:var(--disabled-bg);color:var(--disabled-fg)}@media(prefers-reduced-motion:reduce){.title-anim span,.hero-kicker span,.hero-title .word,.hero-line{opacity:1!important;transform:none!important}}
-</style></head><body><main><section id="account" class="account"><p id="boot">Connecting to Call Drivers…</p><div id="authUI" hidden><h2>Driver login</h2><form id="authForm"><div id="regFields" hidden><label for="fullName">Full name</label><input id="fullName" maxlength="80" autocomplete="name"><label for="phone">Mobile number</label><input id="phone" type="tel" maxlength="15" autocomplete="tel"></div><label for="email">Email</label><input id="email" type="email" autocomplete="email" required><label for="password">Password</label><input id="password" type="password" minlength="8" autocomplete="current-password" required><button class="primary" id="authSubmit">Sign in</button></form><button class="flat" id="switchAuth">Create driver account</button><button class="flat" id="forgot">Forgot password?</button><p class="small">Your profile and submitted calculations are shared with authorized Call Drivers administrators. Passwords are managed by Firebase.</p></div><div id="sessionUI" hidden><div class="session"><strong id="sessionName"></strong><button class="flat" id="logout">Sign out</button></div><p id="accountState" class="small"></p><button class="flat" id="verifyAgain" hidden>Resend verification email</button><button class="flat" id="refreshAccount" hidden>Refresh account status</button><a id="adminLink" hidden href="?admin=1">Admin dashboard</a></div><p id="accountError" role="status" class="small"></p></section><section id="calculator" hidden>
-<header><div class="brand"><img class="brand-logo" src="logo.png" alt="Call Drivers logo"><h1 class="heading title-anim" aria-label="Call Drivers Calculator"><span>C</span><span>a</span><span>l</span><span>l</span><span class="space"></span><span>D</span><span>r</span><span>i</span><span>v</span><span>e</span><span>r</span><span>s</span><br><span>C</span><span>a</span><span>l</span><span>c</span><span>u</span><span>l</span><span>a</span><span>t</span><span>o</span><span>r</span></h1></div><button class="reset" id="reset" type="button">Reset</button><button class="theme" id="theme" type="button" aria-label="Toggle theme" aria-pressed="true" title="Toggle dark mode"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button></header>
-<section class="hero" aria-label="Call Drivers: Anytime, anywhere"><div class="hero-copy"><p class="hero-kicker"><span style="--i:0">D</span><span style="--i:1">r</span><span style="--i:2">i</span><span style="--i:3">v</span><span style="--i:4">e</span><span style="--i:5">r</span><span style="--i:6">s</span><span class="space"></span><span style="--i:7">a</span><span style="--i:8">v</span><span style="--i:9">a</span><span style="--i:10">i</span><span style="--i:11">l</span><span style="--i:12">a</span><span style="--i:13">b</span><span style="--i:14">l</span><span style="--i:15">e</span></p><p class="hero-title"><span class="word" style="--delay:.18s">Anytime,</span><br><em class="word" style="--delay:.34s">anywhere.</em></p><p class="hero-line">Safe, hassle-free rides.</p></div><span class="hero-pulse" aria-hidden="true"></span><span class="hero-road" aria-hidden="true"></span><span class="hero-shine" aria-hidden="true"></span><div class="hero-art-wrap"><img class="hero-art" src="driver.webp" alt="Smiling driver holding car keys beside a yellow car"></div></section>
-<form id="entryForm"><label for="amount">Amount (₹)</label><div class="entry"><input id="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off" enterkeyhint="done" aria-describedby="error"><button class="add" type="submit">+ Add</button></div></form><div class="entries" id="entries" aria-label="Added amounts"></div><p id="error" class="error" role="alert"></p>
-<section class="result" aria-live="polite" aria-atomic="true"><label>Final total · 13%</label><div id="result" class="number">₹0.00</div><div class="sub" id="sub">₹50 deducted per amount</div></section>
-<div class="actions" aria-label="Send calculation to WhatsApp"><a class="wa" id="wa1" role="button" aria-label="Send to CD on WhatsApp" aria-disabled="true" tabindex="-1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.5l-4.4 1.2 1.2-4.3a8.5 8.5 0 1 1 15.8-4.4Z"/><path d="M9 8.3c-.2-.4-.4-.5-.7-.5h-.5c-.4 0-.8.4-1 1-.5 1.7 1.1 3.8 2.9 5.2 1.6 1.2 3.7 2 4.8 1.1.5-.4.7-1.2.6-1.5l-2-1c-.2-.1-.4 0-.6.2l-.6.7c-1.2-.5-2.2-1.3-2.8-2.5l.5-.6c.2-.2.2-.4.1-.6L9 8.3Z"/></svg><span>Send to CD</span></a></div>
-<details class="details"><summary>View calculation</summary><pre id="steps">Enter an amount to begin.</pre></details>
-<p id="saveStatus" role="status" class="small"></p><a id="continueWA" class="wa" hidden target="_blank" rel="noopener noreferrer">Open WhatsApp</a><details class="details"><summary>My calculation history</summary><div id="history"></div></details></section><section id="adminPanel" hidden><h2>Call Drivers Admin</h2><a href="./">Back to driver app</a><div id="stats" class="stats"></div><h3>Drivers</h3><div id="drivers"></div><h3>Recent submissions (latest 100)</h3><div id="records"></div></section><noscript>Open the published website in Safari or Chrome to calculate.</noscript><footer class="version-footer">v2.0.0</footer></main>
-<script>
-(()=>{'use strict';const $=id=>document.getElementById(id),input=$('amount'),recipient='919388813777',link=$('wa1');let saved=[];const money=p=>'₹'+(p/100).toFixed(2),plain=p=>(p/100).toFixed(p%100?2:0);function parse(){const t=input.value.trim();if(!t)return {values:[],bad:[]};const values=[],bad=[];for(const s of t.split(/[+\s,]+/).filter(Boolean)){const p=Math.round(Number(s)*100);if(/^\d+(\.\d{1,2})?$/.test(s)&&Number.isSafeInteger(p)&&p>=5000&&p<=100000000000)values.push(p);else bad.push(s)}if(!values.length&&!bad.length)bad.push(t);return {values,bad}}
-function render(){const draft=parse(),v=saved.concat(draft.values),valid=v.length>0&&v.length<=20&&!draft.bad.length;const gross=v.reduce((a,b)=>a+b,0),ded=v.length*5000,net=gross-ded,final=Math.round(net*13/100);$('error').textContent=draft.bad.length?'Enter valid amounts of ₹50 or more.':v.length>20?'Maximum 20 amounts per submission.':'';const result=$('result'),next=draft.bad.length?'—':money(final);if(result.textContent!==next){result.textContent=next;result.classList.remove('changed');void result.offsetWidth;result.classList.add('changed');}$('sub').textContent='₹50 deducted per amount'+(v.length?' · '+v.length+(v.length===1?' entry':' entries'):'')+(draft.values.length&&!draft.bad.length?' · includes current entry':'');$('steps').textContent=draft.bad.length?'Correct the current entry to continue.':!v.length?'Enter an amount to begin.':v.map((p,i)=>(i+1)+'. '+money(p)+' − ₹50 = '+money(p-5000)).join('\n')+'\n\nTotal entered = '+v.map(money).join(' + ')+' = '+money(gross)+'\nDeduction = '+v.length+' × ₹50 = '+money(ded)+'\nNet = '+money(gross)+' − '+money(ded)+' = '+money(net)+'\n\n'+money(net)+' × 13 ÷ 100 = '+money(final);
-const summary='('+v.map(plain).join(' + ')+' − '+plain(ded)+') × 13%\n*TOTAL = '+money(final)+'*';link.setAttribute('aria-disabled',String(!valid));link.tabIndex=valid?0:-1;link.removeAttribute('href');window.cdDraft=valid?{amounts:v.slice(),summary,final}:null;window.dispatchEvent(new Event('cd-draft-change'));}
-function renderChips(){const el=$('entries');el.replaceChildren();saved.forEach((p,i)=>{const chip=document.createElement('span');chip.className='chip';const text=document.createElement('span');text.textContent=money(p);const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remove '+money(p)+' entry '+(i+1));remove.addEventListener('click',()=>{saved.splice(i,1);renderChips();render()});chip.append(text,remove);el.append(chip)})}
-function commit(){const draft=parse();if(draft.bad.length||saved.length+draft.values.length>20){render();return false}if(draft.values.length){saved.push(...draft.values);input.value='';renderChips()}render();return true}
-$('entryForm').addEventListener('submit',e=>{e.preventDefault();commit();input.focus()});input.addEventListener('input',render);$('reset').addEventListener('click',()=>{saved=[];input.value='';renderChips();render()});link.addEventListener('click',e=>{if(link.getAttribute('aria-disabled')==='true')e.preventDefault()});render();
-const root=document.documentElement,theme=$('theme');function applyTheme(mode){root.dataset.theme=mode;const dark=mode==='dark';theme.setAttribute('aria-pressed',String(dark));theme.setAttribute('aria-label',dark?'Light mode':'Dark mode');$('themeColor').content=dark?'#111315':'#fffdf7';try{localStorage.setItem('calculator-theme',mode)}catch(e){}}
-applyTheme(root.dataset.theme||'dark');theme.addEventListener('click',()=>applyTheme(root.dataset.theme==='dark'?'light':'dark'));
-window.cdReset=()=>$('reset').click();const hosted=/^https?:$/.test(location.protocol);if(hosted&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-})();
-</script><script type="module" src="./accounts.js"></script></body></html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#111315" id="themeColor" />
+    <title>CD Drivers</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="./favicon.png" />
+    <meta name="apple-mobile-web-app-title" content="CD Drivers" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <script>
+      try {
+        const t = localStorage.getItem('calculator-theme');
+        document.documentElement.dataset.theme = t || 'dark';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
+    <link rel="stylesheet" href="./styles.css?v=2.1.0" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <img class="brand-logo" src="logo.png" alt="Call Drivers logo" />
+          <h1 class="heading title-anim" aria-label="Call Drivers Calculator">
+            <span>C</span><span>a</span><span>l</span><span>l</span><span class="space"></span
+            ><span>D</span><span>r</span><span>i</span><span>v</span><span>e</span><span>r</span
+            ><span>s</span><br /><span>C</span><span>a</span><span>l</span><span>c</span><span>u</span
+            ><span>l</span><span>a</span><span>t</span><span>o</span><span>r</span>
+          </h1>
+        </div>
+        <button class="reset" id="reset" hidden type="button">Reset</button
+        ><button
+          class="theme"
+          id="theme"
+          type="button"
+          aria-label="Toggle theme"
+          aria-pressed="true"
+          title="Toggle dark mode"
+        >
+          <svg
+            class="moon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z" /></svg
+          ><svg
+            class="sun"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+          </svg>
+        </button>
+      </header>
+      <section class="hero" aria-label="Call Drivers: Anytime, anywhere">
+        <div class="hero-copy">
+          <p class="hero-kicker">
+            <span style="--i: 0">D</span><span style="--i: 1">r</span><span style="--i: 2">i</span
+            ><span style="--i: 3">v</span><span style="--i: 4">e</span><span style="--i: 5">r</span
+            ><span style="--i: 6">s</span><span class="space"></span><span style="--i: 7">a</span
+            ><span style="--i: 8">v</span><span style="--i: 9">a</span><span style="--i: 10">i</span
+            ><span style="--i: 11">l</span><span style="--i: 12">a</span><span style="--i: 13">b</span
+            ><span style="--i: 14">l</span><span style="--i: 15">e</span>
+          </p>
+          <p class="hero-title">
+            <span class="word" style="--delay: 0.18s">Anytime,</span><br /><em
+              class="word"
+              style="--delay: 0.34s"
+              >anywhere.</em
+            >
+          </p>
+          <p class="hero-line">Safe, hassle-free rides.</p>
+        </div>
+        <span class="hero-pulse" aria-hidden="true"></span
+        ><span class="hero-road" aria-hidden="true"></span
+        ><span class="hero-shine" aria-hidden="true"></span>
+        <div class="hero-art-wrap">
+          <img
+            class="hero-art"
+            src="driver.webp"
+            alt="Smiling driver holding car keys beside a yellow car"
+          />
+        </div>
+      </section>
+      <section id="account" class="account">
+        <p id="boot">Connecting to Call Drivers…</p>
+        <div id="authUI" hidden>
+          <h2 id="loginTitle">Driver login</h2>
+          <form id="authForm">
+            <div id="regFields" hidden>
+              <label for="fullName">Full name</label
+              ><input id="fullName" maxlength="80" autocomplete="name" /><label for="phone"
+                >Mobile number</label
+              ><input id="phone" type="tel" maxlength="20" autocomplete="tel" />
+            </div>
+            <label for="email">Email</label
+            ><input id="email" type="email" autocomplete="email" required /><label for="password"
+              >Password</label
+            ><input
+              id="password"
+              type="password"
+              minlength="1"
+              autocomplete="current-password"
+              required
+            /><button class="primary" id="authSubmit">Sign in</button>
+          </form>
+          <button class="flat" id="switchAuth">Create driver account</button
+          ><button class="flat" id="forgot">Forgot password?</button>
+          <p class="small">
+            Your profile and submitted calculations are shared with authorized Call Drivers
+            administrators. Passwords are managed by Firebase.
+          </p>
+        </div>
+        <div id="sessionUI" hidden>
+          <div class="session">
+            <strong id="sessionName"></strong><button class="flat" id="logout">Sign out</button>
+          </div>
+          <p id="accountState" class="small"></p>
+          <button class="flat" id="verifyAgain" hidden>Resend verification email</button
+          ><button class="flat" id="refreshAccount" hidden>Refresh account status</button>
+        </div>
+        <form id="complete" hidden>
+          <h2>Complete your profile</h2>
+          <label for="profileName">Full name</label
+          ><input id="profileName" required maxlength="80" autocomplete="name" />
+          <label for="profilePhone">Mobile number</label
+          ><input id="profilePhone" type="tel" maxlength="20" required autocomplete="tel" />
+          <button class="primary">Save profile</button>
+        </form>
+        <p id="accountError" role="status" class="small"></p>
+      </section>
+      <section id="calculator" hidden>
+        <section id="duty">
+          <div>
+            <strong id="dutyState">Off duty</strong>
+            <p id="gps" role="status" class="small">GPS sharing is off.</p>
+          </div>
+          <button class="add" id="start">Start Duty</button
+          ><button class="add" id="end" hidden>End Duty</button>
+        </section>
+        <form id="entryForm">
+          <label for="amount">Amount (₹)</label>
+          <div class="entry">
+            <input
+              id="amount"
+              type="text"
+              inputmode="decimal"
+              placeholder="0"
+              autocomplete="off"
+              enterkeyhint="done"
+              aria-describedby="error"
+            /><button class="add" type="submit">+ Add</button>
+          </div>
+        </form>
+        <div class="entries" id="entries" aria-label="Added amounts"></div>
+        <p id="error" class="error" role="alert"></p>
+        <section class="result" aria-live="polite" aria-atomic="true">
+          <label>Final total · 13%</label>
+          <div id="result" class="number">₹0.00</div>
+          <div class="sub" id="sub">₹50 deducted per amount</div>
+        </section>
+        <div class="actions" aria-label="Send calculation to WhatsApp">
+          <a
+            class="wa"
+            id="wa1"
+            role="button"
+            aria-label="Send to CD on WhatsApp"
+            aria-disabled="true"
+            tabindex="-1"
+            target="_blank"
+            rel="noopener noreferrer"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.5l-4.4 1.2 1.2-4.3a8.5 8.5 0 1 1 15.8-4.4Z" />
+              <path
+                d="M9 8.3c-.2-.4-.4-.5-.7-.5h-.5c-.4 0-.8.4-1 1-.5 1.7 1.1 3.8 2.9 5.2 1.6 1.2 3.7 2 4.8 1.1.5-.4.7-1.2.6-1.5l-2-1c-.2-.1-.4 0-.6.2l-.6.7c-1.2-.5-2.2-1.3-2.8-2.5l.5-.6c.2-.2.2-.4.1-.6L9 8.3Z"
+              /></svg
+            ><span>Send to CD</span></a
+          >
+        </div>
+        <details class="details">
+          <summary>View calculation</summary>
+          <pre id="steps">Enter an amount to begin.</pre>
+        </details>
+        <p id="saveStatus" role="status" class="small"></p>
+        <a id="continueWA" class="wa" hidden target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+        <details id="past" class="details">
+          <summary>My calculation history</summary>
+          <div id="history"></div>
+        </details>
+      </section>
+      <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
+      <footer class="version-footer">v2.1.0</footer>
+    </main>
+    <script type="module">
+      import('./accounts.js?v=2.1.0').catch(
+        () =>
+          (document.getElementById('boot').textContent =
+            'Unable to load. Check your connection and reload.'),
+      );
+    </script>
+  </body>
+</html>

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Call Drivers Calculator",
-  "short_name": "Call Drivers",
+  "name": "CD Drivers",
+  "short_name": "CD Drivers",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
