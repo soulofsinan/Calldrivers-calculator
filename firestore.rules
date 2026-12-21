@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function verified() { return signed() && request.auth.token.email_verified == true; }
+    function own(uid) { return signed() && request.auth.uid == uid; }
+    function admin() { return verified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function approved() { return verified() && exists(/databases/$(database)/documents/drivers/$(request.auth.uid)) && get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.status == 'approved'; }
+    function validAt(a, i) { return a.size() <= i || (a[i] is int && a[i] >= 5000 && a[i] <= 100000000000); }
+    function validAmounts(a) { return a is list && a.size() >= 1 && a.size() <= 20 &&
+          validAt(a, 0) &&
+          validAt(a, 1) &&
+          validAt(a, 2) &&
+          validAt(a, 3) &&
+          validAt(a, 4) &&
+          validAt(a, 5) &&
+          validAt(a, 6) &&
+          validAt(a, 7) &&
+          validAt(a, 8) &&
+          validAt(a, 9) &&
+          validAt(a, 10) &&
+          validAt(a, 11) &&
+          validAt(a, 12) &&
+          validAt(a, 13) &&
+          validAt(a, 14) &&
+          validAt(a, 15) &&
+          validAt(a, 16) &&
+          validAt(a, 17) &&
+          validAt(a, 18) &&
+          validAt(a, 19); }
+    match /admins/{uid} {
+      allow get: if own(uid);
+      allow list, create, update, delete: if false;
+    }
+    match /drivers/{uid} {
+      allow get: if own(uid) || admin();
+      allow list: if admin();
+      allow create: if own(uid) && request.resource.data.keys().hasAll(['name','phone','email','status','createdAt']) && request.resource.data.keys().hasOnly(['name','phone','email','status','createdAt']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 && request.resource.data.phone is string && request.resource.data.phone.matches('^[+]?[0-9]{10,15}$') && request.resource.data.email == request.auth.token.email && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['pending','approved','blocked'];
+      allow delete: if false;
+    }
+    match /calculations/{id} {
+      allow read: if admin() || (verified() && resource.data.uid == request.auth.uid);
+      allow create: if approved() && request.resource.data.keys().hasAll(['uid','amounts','status','createdAt']) && request.resource.data.keys().hasOnly(['uid','amounts','status','createdAt']) && request.resource.data.uid == request.auth.uid && validAmounts(request.resource.data.amounts) && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['pending','paid'];
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
