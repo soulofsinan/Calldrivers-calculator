@@ -19,7 +19,7 @@ export function inboxTracker(role) {
 }
 
 export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
-  canNotify = () => true, onDenied = () => {}, network = window, controlsParent = parent }) {
+  canNotify = () => true, onDenied = () => {}, onInbox = () => {}, network = window, controlsParent = parent }) {
   const { collection, doc, onSnapshot } = sdk;
   const make = (tag, text, name) => {
     const el = parent.ownerDocument.createElement(tag);
@@ -200,6 +200,7 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
       const entries = docs
         .filter((s)=>!s.metadata.hasPendingWrites)
         .map((s)=>({uid:s.id,data:s.data()}));
+      onInbox(entries);
       announce(ingest(entries,canNotify),t);
     },error=>{
       if (active(t)) {

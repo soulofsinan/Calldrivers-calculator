@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { mountAppSettings, permissionIntro } from '../app-settings.js';
+import { mountAppSettings, permissionIntro, notificationPlatform } from '../app-settings.js';
 
 test('the setup introduction is saved per app, user and browser and survives broken storage', () => {
   const entries = new Map();
@@ -22,6 +22,7 @@ function fixture() {
   class DomNode {
     constructor(tag) { this.tag = tag; this.children = []; this.events = {}; this.attrs = {}; }
     append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
     setAttribute(name, val) { this.attrs[name] = val; }
     showModal() { this.open = true; }
     close() { this.open = false; }
@@ -32,7 +33,7 @@ function fixture() {
     body, defaultView: {
       get localStorage() { throw Error('private'); },
       get Notification() { assert.fail('Settings must not access Notification before explicit click'); },
-      get navigator() { assert.fail('Settings must not access geolocation'); },
+      navigator: { userAgent:'Desktop Browser', get geolocation() { assert.fail('Settings must not access geolocation'); } },
     },
     documentElement: { dataset: { theme: 'dark' } },
     getElementById: (id) => id === 'openSettings' ? gear : null,
@@ -69,4 +70,27 @@ test('admin Settings contains no location UI', () => {
   const { body,d } = fixture();
   mountAppSettings({app:'admin',document:d});
   assert.equal(body.children[0].children.length,3);
+});
+
+test('notification settings guide selects a platform but never requests permission', () => {
+  const { body, d } = fixture();
+  let requested = 0;
+  mountAppSettings({app:'admin',document:d,requestNotifications:()=>requested++});
+  const guide = body.children[0].children[2].children.at(-1);
+  const guideBody = guide.children[1];
+  const platform = guideBody.children[2];
+  const steps = guideBody.children[3];
+  assert.equal(platform.value, 'desktop');
+  assert.match(steps.children[1].textContent, /Safari/);
+  platform.value = 'apple';
+  platform.onchange();
+  assert.match(steps.children[0].textContent, /Add to Home Screen/);
+  platform.value = 'android';
+  platform.onchange();
+  assert.match(steps.children[0].textContent, /Permissions → Notifications/);
+  assert.equal(requested,0);
+  assert.equal(notificationPlatform('Mozilla iPhone'), 'apple');
+  assert.equal(notificationPlatform('Mozilla Macintosh',5), 'apple');
+  assert.equal(notificationPlatform('Mozilla Android',5), 'android');
+  assert.equal(notificationPlatform('Mozilla Macintosh',0), 'desktop');
 });

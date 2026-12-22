@@ -1,5 +1,5 @@
-import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,Bytes} from '../firebase.js?v=2.6.0';
-import {$,attempt,element} from '../session.js?v=2.6.0';
+import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,Bytes} from '../firebase.js?v=2.7.0';
+import {$,attempt,element} from '../session.js?v=2.7.0';
 const key='cd-admin-username:';
 const usernamePattern=/^[a-z][a-z0-9_]{2,23}$/;
 export function adminEmail(value) {

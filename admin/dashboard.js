@@ -1,13 +1,15 @@
-import {mountAppSettings} from '../app-settings.js?v=2.6.0';
-import { rangeBounds,overviewBounds,renderOverview,downloadContacts } from './overview.js?v=2.6.0';
-import { mountChatNotifications } from '../chat-notifications.js?v=2.6.0';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=2.6.0';
-import { mountChat } from '../chat.js?v=2.6.0';
-import { workbook } from './excel.js?v=2.6.0';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=2.6.0';
+import {mountDataReset} from './reset.js?v=2.7.0';
+import {mountAdminChatPage} from './chat-page.js?v=2.7.0';
+import {mountAppSettings} from '../app-settings.js?v=2.7.0';
+import { rangeBounds,downloadContacts } from './overview.js?v=2.7.0';
+import { mountChatNotifications } from '../chat-notifications.js?v=2.7.0';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=2.7.0';
+import { mountChat } from '../chat.js?v=2.7.0';
+import { workbook } from './excel.js?v=2.7.0';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=2.7.0';
 import {
   connect,
-  createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer,
+  createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
   supportsProfiles,
   doc,
   collection,
@@ -21,8 +23,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,
-} from '../firebase.js?v=2.6.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=2.6.0';
+} from '../firebase.js?v=2.7.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=2.7.0';
 import {
   money,
   total,
@@ -33,13 +35,14 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=2.6.0';
+} from '../model.js?v=2.7.0';
 
 const { auth, db } = connect('CD Admin');
 let permissionAlerts;
 const settings=mountAppSettings({app:'admin',requestNotifications:()=>permissionAlerts?.requestPermission(),enableSound:()=>permissionAlerts?.enableSound()});
 settings.setAccess(false);
 $('appSettings').append($('contactExports'));
+const reset=mountDataReset($('appSettings'),{db,auth,sdk:{doc,collection,query,limit,getDocFromServer,getDocsFromServer,runTransaction,writeBatch,serverTimestamp,onSnapshot,EmailAuthProvider,reauthenticateWithCredential}});
 const sessionHome=$('sessionUI').nextElementSibling;
 let roleStop,
   dispose,
@@ -50,7 +53,7 @@ function close() {
   dispose?.();
   dispose = null;
   show('dashboard', false);
-  settings.setAccess(false);show('contactExports',false);
+  settings.setAccess(false);show('contactExports',false);reset.close();
   $('account').insertBefore($('sessionUI'),sessionHome);show('adminProfileSession',false);
 }
 async function open(user) {
@@ -84,7 +87,7 @@ async function open(user) {
         show('dashboard', true);
         dispose = dashboard(modern);
         $('adminProfileSession').append($('sessionUI'));
-        settings.setAccess(true);show('contactExports',true);settings.showPermissions(user.uid);
+        settings.setAccess(true);show('contactExports',true);settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);
       }
     },
     (e) => {
@@ -108,7 +111,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refre
 setInterval(()=>{if(!document.hidden&&navigator.onLine)void refreshAdminAccess()},30000);
 setup(auth, { open, close, resolveEmail:adminEmail, displaySessionName:()=> 'Administrator', register:async(email,password)=>{if(password.length<10)throw Error('Use at least 10 characters.');const {user}=await createUserWithEmailAndPassword(auth,email.trim().toLowerCase(),password);await sendEmailVerification(user);}, themeKey: 'cd-admin-theme' });
 
-$('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('forgot').hidden=register;};
+$('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('authUI').dataset.authMode=register?'signup':'login';$('forgot').hidden=register;};
 function dashboard(modern) {
   const cleanupAccount=adminAccount(db,auth);
   const cleanupTeam=adminTeam(db,auth);
@@ -122,28 +125,24 @@ function dashboard(modern) {
     reportStop,
     rows = [],
     destroyed = false;
-  const chat = mountChat($('driverChat'), {db,auth,role:'admin',onBack:()=>{chatId='';},sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
+  const chat = mountChat($('driverChat'), {db,auth,role:'admin',onBack:()=>{chatId='';location.hash='chat';},onRead:(uid,id)=>chatPage.markRead(uid,id),sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
   let chatId = '';
   const readyNow = (uid) => navigator.onLine && approved(profiles.get(uid)) && recent(availability.get(uid));
   const openChat = (uid) => {
     const d = profiles.get(uid);
     if (!approved(d) || auth.currentUser?.uid === uid) return;
+    const path='#chat/'+encodeURIComponent(uid);
+    if(location.hash!==path){location.hash=path;return;}
     chatId = uid;
     chat.open(uid, {name:displayName(d), ready:readyNow(uid)});
 
   };
+  const chatPage=mountAdminChatPage($('adminChatPage'),{adminUid:auth.currentUser.uid,displayName,isApproved:approved,isReady:readyNow,onOpen:openChat});
   const alerts=mountChatNotifications($('chatAlerts'),{db,auth,role:'admin',controlsParent:settings.chatControls,sdk:{collection,doc,onSnapshot},
-    canNotify:uid=>approved(profiles.get(uid)),onOpen:uid=>{location.hash=routeFor(uid);openChat(uid);}});
+    canNotify:uid=>approved(profiles.get(uid)),onOpen:openChat,onInbox:e=>chatPage.setInbox(e)});
   permissionAlerts=alerts;
   if(modern)alerts.open(auth.currentUser.uid);
   const page = details(db, auth, changeAccess, removeDriver, openChat, modern);
-  let insightsStop, insightsRows=[], insightsLoading=false, insightsError=false, insightsEpoch=0;
-  const isOverview=()=>!location.hash||location.hash==='#overview';
-  const paintInsights=()=>{if(isOverview())renderOverview($('overviewInsights'),profiles,readyNow,insightsRows,{loading:insightsLoading,error:insightsError});};
-  function subscribeInsights(){
-    const version=++insightsEpoch;insightsStop?.();insightsStop=null;insightsRows=[];insightsError=false;insightsLoading=isOverview();paintInsights();if(!isOverview())return;
-    const [a,z]=overviewBounds();insightsStop=onSnapshot(query(collection(db,'calculations'),where('createdAt','>=',a),where('createdAt','<',z)),{includeMetadataChanges:true},snap=>{if(snap.metadata.fromCache||version!==insightsEpoch)return;insightsRows=snap.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>d.data());insightsLoading=false;paintInsights();},()=>{if(version===insightsEpoch){insightsLoading=false;insightsError=true;paintInsights();}});
-  }
   for(const [id,format] of [['contactsVcf','vcf'],['contactsCsv','csv']]) $(id).onclick=async()=>{const user=auth.currentUser,epoch=generation;if(!user?.emailVerified||!confirm('Download private driver contact details to this device?'))return;
     try{const role=await getDocFromServer(doc(db,'admins',user.uid));if(!role.exists()||auth.currentUser!==user||epoch!==generation||destroyed){return;}const n=downloadContacts(profiles,format);$('contactsStatus').textContent=n ? n+' contacts prepared for download.' : 'No driver contacts with valid numbers.';}
     catch{$('contactsStatus').textContent='Unable to verify access. Connect and try again.';}};
@@ -156,12 +155,16 @@ function dashboard(modern) {
     const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
     const historyOpen = location.hash === '#history' || !!historyUid;
     const profileOpen=location.hash==='#profile', findOpen=location.hash==='#find';
-    show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);show('overviewInsights',isOverview());subscribeInsights();
+    const chatUid=[...profiles.keys()].find(uid=>approved(profiles.get(uid))&&location.hash==='#chat/'+encodeURIComponent(uid));
+    const chatOpen=location.hash==='#chat'||location.hash.startsWith('#chat/');
+    show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);
     if(profileOpen) $('adminAccountSettings').open=true;
-    for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':isOverview()?'#overview':'#drivers';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+    for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':chatOpen?'#chat':'#home';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
-    if (chatId && chatId !== selectedId) { chatId = ''; chat.close(); }
-    show('overview', !historyOpen && !profileOpen && !isOverview());
+    if (chatId && chatId !== chatUid) { chatId = ''; chat.close(); }
+    show('overview', !historyOpen && !profileOpen && !chatOpen);
+    show('adminChatPage',chatOpen);
+    chatPage.render(profiles);
     show('overviewNav', !selectedId);
     $('overviewNav').querySelector('h2').textContent=findOpen?'Driver locations':'Manage drivers';
     show('report', historyOpen);
@@ -170,14 +173,15 @@ function dashboard(modern) {
     rows = [];
     $('records').replaceChildren();
     $('totals').replaceChildren();
-    if(profileOpen||isOverview()){page.clear();$('dashboard').classList.remove('personal');}
+    if(profileOpen||chatOpen){page.clear();$('dashboard').classList.remove('personal');}
+    if(chatOpen&&chatUid)openChat(chatUid);
     if (historyOpen) {
       page.clear();
-      $('backHistory').href = historyUid ? routeFor(historyUid) : '#overview';
-      $('backHistory').textContent = historyUid ? '‹ Driver details' : '‹ Dashboard';
+      $('backHistory').href = historyUid ? routeFor(historyUid) : '#home';
+      $('backHistory').textContent = historyUid ? '‹ Driver details' : '‹ Home';
       $('driver').value = historyUid || '';
       $('driver').disabled = !!historyUid;
-      $('basis').value = 'createdAt';
+      $('basis').value = 'createdAt';$('financeSort').value='newest';
       $('period').value = historyUid ? 'all' : 'day';
       $('date').value = today();$('endDate').value=today();
       report();
@@ -186,7 +190,7 @@ function dashboard(modern) {
       map?.invalidateSize();
       draw();
     }
-    if (location.hash !== '#drivers') window.scrollTo(0, 0);
+    if (location.hash !== '#home') window.scrollTo(0, 0);
   }
   const current = (uid) => readyNow(uid) && recent(positions.get(uid));
   const fail = (e) => {
@@ -240,13 +244,13 @@ function dashboard(modern) {
     batch.delete(doc(db, 'locations', uid));
     batch.delete(doc(db, 'availability', uid));
     await batch.commit();
-    location.hash = 'overview';
+    location.hash = 'home';
   }
   function draw() {
-    if(isOverview()){paintInsights();return;}
-    if (!$('report').hidden || location.hash==='#profile') return;
-    if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; }
+    if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; location.hash='chat'; }
     if (chatId) chat.setReady(readyNow(chatId));
+    chatPage.render(profiles);
+    if (!$('report').hidden || location.hash==='#profile'||location.hash.startsWith('#chat')) return;
     page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId), readyNow(selectedId),avatars.get(selectedId));
     const findOpen=location.hash==='#find';
     show('findPanel',findOpen);show('fleet',!findOpen&&!selectedId);
@@ -255,7 +259,7 @@ function dashboard(modern) {
     $('stats').replaceChildren(
       card(profiles.size, 'Registered drivers'),
       card([...profiles.keys()].filter(readyNow).length, 'Ready for trip'),
-      card(active.length, 'Sharing location'),
+      findOpen?card(active.length, 'Sharing location'):card([...profiles.values()].filter(d=>d.status==='pending').length,'Awaiting review'),
     );
     const search = $('search').value.trim().toLowerCase();
     const digits = search.replace(/[\s()+-]/g, '');
@@ -264,7 +268,7 @@ function dashboard(modern) {
     const bounds = [];
     for (const [uid, d] of profiles) {
       const filter=$('driverReadiness').value;
-      if(!findOpen && !selectedId && ((filter==='ready'&&!readyNow(uid))||(filter==='offline'&&readyNow(uid))))continue;
+      if(!findOpen && !selectedId && ((filter==='ready'&&!readyNow(uid))||(filter==='offline'&&(!approved(d)||readyNow(uid)))||(filter==='pending'&&d.status!=='pending')||(filter==='blocked'&&d.status!=='blocked')))continue;
       if (!findOpen && (
         selectedId
           ? uid !== selectedId
@@ -287,11 +291,14 @@ function dashboard(modern) {
       item.querySelector('strong').replaceChildren(link);
       item.prepend(element('span', label, 'badge ' + label));
       item.prepend(avatarImage(avatars.get(uid),displayName(d)));
+      if(modern && uid!==auth.currentUser.uid){
+        if(!approved(d)&&d.profileComplete&&!blocked)action(item,'Review and approve',()=>{location.hash=routeFor(uid);});
+        action(item,d.profileLocked?'Unlock profile edits':'Lock profile edits',async()=>{if(confirm((d.profileLocked?'Unlock':'Lock')+' profile editing for this driver?'))await updateDoc(doc(db,'drivers',uid),{profileLocked:!d.profileLocked});});
+      }
       action(item, 'History', () => (location.hash = historyFor(uid)));
       if (modern && uid !== auth.currentUser.uid)
         action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
       if (readyNow(uid) && uid !== auth.currentUser.uid) action(item, 'Message', () => {
-        location.hash = routeFor(uid);
         openChat(uid);
       });
       if (pos && !blocked && approved(d) && map && findOpen) {
@@ -411,12 +418,19 @@ function dashboard(modern) {
             saving: d.metadata.hasPendingWrites,
           }))
           .filter((r) => r[field] && (!uid || uid === r.uid))
-          .sort((a, b) => b[field].toMillis() - a[field].toMillis());
+          ;
+        sortReport();
         drawReport();
       },
       fail,
     );
   }
+  function sortReport(){
+    const field=$('basis').value, sort=$('financeSort').value;
+    const newest=(a,b)=>b[field].toMillis()-a[field].toMillis();
+    rows.sort(sort==='oldest'?(a,b)=>newest(b,a):sort==='largest'?(a,b)=>total(b.amounts)-total(a.amounts)||newest(a,b):newest);
+  }
+  $('financeSort').onchange=()=>{if(!rows.length)return;sortReport();drawReport();};
   $('export').onclick = () => {
     const blob = workbook(rows, profiles, $('range').textContent);
     const a = document.createElement('a');
@@ -498,16 +512,17 @@ function dashboard(modern) {
     driverStop();
     locationStop();
     availabilityStop?.();
-    chat.dispose();
+    chat.dispose();chatPage.dispose();
     alerts.dispose();permissionAlerts=null;
     cleanupAccount();
-    insightsEpoch++;insightsStop?.();show('contactExports',false);show('overviewInsights',false);$('overviewInsights').replaceChildren();$('contactsStatus').textContent='';$('contactsVcf').onclick=$('contactsCsv').onclick=null;
+    show('contactExports',false);$('contactsStatus').textContent='';$('contactsVcf').onclick=$('contactsCsv').onclick=null;
     cleanupTeam();
     $('driverReadiness').onchange=null;
     avatarStop?.();
     for(const url of avatars.values())URL.revokeObjectURL(url);
     avatars.clear();
     reportStop?.();
+    $('financeSort').onchange=null;
     clearInterval(timer);
     window.removeEventListener('hashchange', route);
     page.clear();

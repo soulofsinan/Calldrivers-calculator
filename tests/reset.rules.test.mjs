@@ -1,0 +1,60 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {initializeTestEnvironment,assertFails as deny,assertSucceeds as allow} from '@firebase/rules-unit-testing';
+import {doc,collection,getDoc,getDocsFromServer,setDoc,deleteDoc,writeBatch,runTransaction,query,limit,serverTimestamp,Timestamp,setLogLevel} from 'firebase/firestore';
+import {clearOperationalData,resetPhrase} from '../admin/reset.js';
+test('v2.7 protected reset preserves scope, authentication and reference counter',async t=>{
+ setLogLevel('silent');
+ const env=await initializeTestEnvironment({projectId:'demo-cd-reset',firestore:{host:'127.0.0.1',port:8787,rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});
+ t.after(()=>env.cleanup());await env.clearFirestore();
+ const now=Math.floor(Date.now()/1000);
+ const client=(uid,seconds=now,verified=true)=>env.authenticatedContext(uid,{email_verified:verified,email:uid+'@example.test',auth_time:seconds}).firestore();
+ const owner=client('owner'),oldOwner=client('owner',now-3600),managed=client('managed'),driver=client('driver'),guest=client('guest');
+ const path=(a,...parts)=>doc(a,...parts),marker=a=>path(a,'maintenance','dataReset');
+ const sdk={doc,collection,getDocsFromServer,writeBatch,runTransaction,query,limit,serverTimestamp};
+ const setup=async()=>env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore(),b=writeBatch(db),data=[
+   [['admins','owner'],{}],[['admins','managed'],{managed:true}],[['adminProfiles','owner'],{username:'owner1'}],
+   [['drivers','driver'],{status:'approved',profileComplete:true,username:'driver1',reviewedAt:Timestamp.now(),phone:'9876543210',name:'Synthetic Driver',email:'driver@example.test'}],
+   [['drivers','guest'],{status:'guest',email:'guest@example.test'}],
+   [['drivers','deleted'],{status:'deleted',deletedAt:Timestamp.now()}],
+   [['drivers','driver','private','identity'],{address:'Synthetic address'}],
+   [['drivers','driver','private','supplemental'],{currentAddress:'Synthetic address'}],
+   [['driverAvatars','driver'],{data:'synthetic'}],
+   [['usernames','driver1'],{uid:'driver'}],[['usernames','oldalias'],{uid:'deleted'}],
+   [['availability','driver'],{updatedAt:Timestamp.now()}],
+   [['locations','driver'],{latitude:1,longitude:2}],
+   [['chatInbox','driver'],{messageId:'synthetic'}],
+   [['driverChats','driver','messages','message'],{text:'synthetic'}],
+   [['driverChats','deleted','messages','old'],{text:'old synthetic'}],
+   [['calculations','cd-1'],{uid:'driver',number:1,amounts:[58000],status:'pending',createdAt:Timestamp.now()}],
+   [['counters','calculations'],{number:1}],
+  ];for(const [p,v] of data)b.set(path(db,...p),v);await b.commit();
+ });
+ await setup();
+ assert.equal(resetPhrase('all'),'CLEAR ALL DATA');
+ const payload=mode=>({mode,startedBy:'owner',startedAt:serverTimestamp()});
+ await deny(deleteDoc(path(owner,'calculations','cd-1')));await deny(deleteDoc(path(owner,'drivers','driver')));
+ await deny(setDoc(marker(oldOwner),payload('all')));
+ await deny(setDoc(marker(managed),{...payload('all'),startedBy:'managed'}));
+ await deny(setDoc(marker(guest),{...payload('all'),startedBy:'guest'}));
+ await allow(setDoc(marker(owner),payload('transactions')));
+ await deny(deleteDoc(path(managed,'calculations','cd-1')));
+ await deny(deleteDoc(path(owner,'drivers','driver')));
+ const next=writeBatch(driver);next.set(path(driver,'counters','calculations'),{number:2});next.set(path(driver,'calculations','cd-2'),{uid:'driver',number:2,amounts:[5000],status:'pending',createdAt:serverTimestamp()});await deny(next.commit());
+ await allow(clearOperationalData(owner,'transactions','owner',sdk));
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();assert.equal((await getDoc(path(db,'calculations','cd-1'))).exists(),false);assert.equal((await getDoc(path(db,'drivers','driver'))).exists(),true);assert.equal((await getDoc(path(db,'driverChats','driver','messages','message'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
+ });
+ await setup();
+ await allow(setDoc(marker(owner),payload('all')));
+ await deny(setDoc(path(client('newguest'),'drivers','newguest'),{email:'newguest@example.test',status:'guest',createdAt:serverTimestamp()}));
+ await deny(setDoc(path(driver,'availability','driver'),{updatedAt:serverTimestamp()}));
+ await deny(deleteDoc(path(managed,'drivers','driver')));
+ await deny(deleteDoc(path(owner,'admins','owner')));
+ await allow(clearOperationalData(owner,'all','owner',sdk));
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();for(const p of [['drivers','driver'],['drivers','guest'],['drivers','deleted'],['drivers','driver','private','identity'],['drivers','driver','private','supplemental'],['driverChats','deleted','messages','old'],['driverChats','driver','messages','message'],['usernames','oldalias'],['usernames','driver1'],['driverAvatars','driver'],['chatInbox','driver'],['availability','driver'],['locations','driver'],['calculations','cd-1']])assert.equal((await getDoc(path(db,...p))).exists(),false,p.join('/'));assert.equal((await getDoc(path(db,'admins','owner'))).exists(),true);assert.equal((await getDoc(path(db,'admins','managed'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
+ });
+});

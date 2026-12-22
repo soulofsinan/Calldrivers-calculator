@@ -1,0 +1,122 @@
+/* Shared visual language for both signed-out and authenticated Call Drivers views. */
+.cd-app {
+  --cd-amber:#ffd54a;
+  --cd-display:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --cd-ease:cubic-bezier(.2,.75,.25,1);
+  --cd-edge:color-mix(in srgb,var(--line) 68%,var(--cd-amber) 7%);
+  min-height:100vh;
+  background-image:radial-gradient(ellipse at 50% -16%,#e6af1617,transparent 54%);
+  background-repeat:no-repeat;
+}
+.cd-app > main > header {
+  min-height:52px;
+}
+.cd-app #authUI {
+  position:relative; isolation:isolate; overflow:hidden;
+  background:#121316;
+  color:#f7f7f9;
+  border:1px solid #37332a;
+  margin:16px 0 0; padding:clamp(16px,5vw,30px);
+  border-radius:24px;
+  box-shadow:0 16px 48px #0003;
+  animation:cd-reveal .38s var(--cd-ease) both;
+}
+.cd-app #authUI::before {
+  content:""; display:block; margin:0 0 18px; width:54px; height:54px;
+  border:1px solid #fff5; border-radius:17px;
+  background:#ffd54a url('./logo.png') center / 46px auto no-repeat;
+  box-shadow:0 6px 22px #eec52a39;
+}
+.cd-app #authUI::after {
+  content:""; pointer-events:none; position:absolute; z-index:-1; inset:0;
+  background:radial-gradient(circle at 100% 0%,#ffd54a2b,transparent 39%),
+             radial-gradient(ellipse at -18% -5%,#f7af3518,transparent 52%);
+}
+.cd-app #authUI h2 {
+  color:inherit; font-family:var(--cd-display);
+  font-size:clamp(24px,6.4vw,32px); font-weight:820; letter-spacing:-.055em; line-height:1.12;
+  margin:0 0 14px;
+}
+.cd-app #authForm {
+  display:grid; gap:6px; padding:0;
+}
+.cd-app #authForm label {
+  color:#e6e5ea; margin:6px 0 0; font-size:13px; font-weight:660;
+}
+.cd-app #authForm input {
+  min-width:0; box-sizing:border-box; width:100%; min-height:49px;
+  border-radius:12px; border:1px solid #414047; background:#232429; color:#faf9fc;
+  font-size:16px; padding:11px 12px;
+}
+.cd-app #authForm input:focus-visible {
+  border-color:#ffd54a; outline:2px solid #ffd54a; outline-offset:1px;
+}
+.cd-app #authForm #authSubmit {
+  width:100%; min-height:48px; border-radius:13px;
+  margin:12px 0 6px; background:#ffd54a; color:#17130a; font-weight:780;
+}
+.cd-app #authUI .flat { color:#ffdf70; min-height:44px; font-weight:670; padding-inline:3px; }
+.cd-app #authUI #forgot { color:#d7d6df; }
+.cd-app #authUI .small { color:#bcbac3; line-height:1.45; font-size:13px; margin-bottom:0; }
+.cd-app #authUI[data-auth-mode="signup"]::after {
+  background:radial-gradient(circle at 100% 0%,#eab30635,transparent 47%);
+}
+.cd-app #authUI[data-auth-mode="signup"] h2 {
+  animation:cd-reveal .25s var(--cd-ease) both;
+}
+.cd-app .hero {
+  border:1px solid var(--line);
+  border-radius:24px;
+}
+.cd-app .finance-grid .result,
+.cd-app .driver-panel #duty,
+.cd-app .driver-panel #managedProfileV24,
+.cd-app #dashboard .record,
+.cd-app #adminProfileSession,
+.cd-app #adminAccountSettings,
+.cd-app #adminTeam {
+  border-radius:18px;
+}
+.cd-app .finance-grid .result,
+.cd-app .driver-panel #duty,
+.cd-app #dashboard .record {
+  box-shadow:0 4px 18px #00000010;
+}
+.cd-app .driver-panel:not([hidden]),
+.cd-app #dashboard section:not([hidden]) > h2,
+.cd-app #adminProfileSession:not([hidden]),
+.cd-app .cd-settings-page[open],
+.cd-app .cd-settings-intro[open] {
+  animation:cd-reveal .28s var(--cd-ease) both;
+}
+.cd-app #driverTabs button,
+.cd-app #adminDock button,
+.cd-app #adminDock a,
+.cd-app #authSubmit {
+  transition:background-color .18s var(--cd-ease),color .18s var(--cd-ease);
+}
+.cd-app .driver-dock {
+  border-color:var(--line);
+}
+@keyframes cd-reveal {
+  from { opacity:0; translate:0 7px; }
+  to { opacity:1; translate:none; }
+}
+@media (max-width:450px) {
+  .cd-app #authUI { margin-top:12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .cd-app *, .cd-app *::before, .cd-app *::after {
+    animation-duration:.01ms !important; animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
+/* A focused Instagram-inspired authentication screen: no promotional banner
+   or animated letter strip competing with the actual sign-in form. */
+.cd-app main:has(#authUI:not([hidden])) .hero{display:none}
+.cd-app main:has(#authUI:not([hidden])) .title-anim span{animation:none;opacity:1;transform:none}
+.cd-app #authUI::before{margin:0 auto 20px;width:76px;height:76px;border-radius:22px;background-size:65px auto}
+.cd-app #authUI h2{text-align:center}
+.cd-app main:has(#authUI:not([hidden])) #account{margin-top:clamp(15px,5vh,56px)}
+.cd-app #authUI .flat{text-decoration:none}
+.cd-app #authUI #switchAuth,.cd-app #authUI #adminAcceptInvite{color:#ffd54a}

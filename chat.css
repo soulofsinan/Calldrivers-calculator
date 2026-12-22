@@ -161,3 +161,56 @@ body.cd-chat-open { overflow:hidden; overscroll-behavior:none; }
 body.cd-chat-open .chat-toast {inset-block-start:calc(76px + env(safe-area-inset-top))}
 .chat-toast button{border-radius:9px;border:1px solid #827031;background:#f8d34a;color:#17150c;font-weight:650;margin-inline-end:6px}
 .chat-toast button+button{background:transparent;color:#f8d34a}
+
+/* Move the real app dock into the viewport grid while a conversation is open.
+   Native tab/link handlers stay attached and the composer never sits behind it. */
+.driver-chat.chat-dock-visible {
+  grid-template-rows:auto minmax(0,1fr) auto auto auto;
+}
+.driver-chat.chat-dock-visible .chat-form {
+  padding-bottom:8px;
+}
+.driver-chat #adminDock,
+.driver-chat #driverTabs {
+  box-sizing:border-box;
+  position:static;
+  inset:auto;
+  transform:none;
+  justify-self:center;
+  width:min(100%,640px);
+  max-width:none;
+  border:0;
+  border-top:1px solid var(--chat-border);
+  border-radius:0;
+  box-shadow:none;
+  background:#080808;
+  color:var(--chat-text);
+  padding:4px max(8px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+}
+.driver-chat #adminDock a,
+.driver-chat #driverTabs button { color:inherit; }
+.driver-chat #adminDock a[aria-current="page"],
+.driver-chat #driverTabs button[aria-selected="true"] {
+  color:#12100a;
+  background:var(--chat-accent);
+}
+
+.admin-chat-page { min-width:0; padding:12px 0; }
+.admin-chat-page h2 { margin:2px 0 .35rem; }
+.admin-chat-page label { display:grid; gap:.35rem; }
+.admin-chat-page input[type="search"] { min-width:0; padding:.6rem; }
+.admin-chat-list { list-style:none; padding:0; margin:12px 0; display:grid; gap:8px; }
+#dashboard .admin-chat-row {
+  display:grid; grid-template-columns:40px minmax(0,1fr) auto; width:100%; gap:10px;
+  align-items:center; min-height:58px; text-align:start; color:inherit;
+  border:1px solid var(--line); background:var(--surface);
+}
+.admin-chat-initial {
+  display:grid; place-items:center; width:40px; height:40px; border-radius:50%;
+  background:#f8d34a; color:#181204; font-weight:750;
+}
+.admin-chat-person { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.admin-chat-flags { display:grid; gap:2px; justify-items:end; white-space:nowrap; }
+.chat-driver-ready { color:inherit; text-decoration:underline; text-underline-offset:.18em; }
+.chat-driver-off { opacity:.76; }
+.chat-driver-unread { color:#181204; background:#f8d34a; border-radius:999px; padding:1px 6px; }

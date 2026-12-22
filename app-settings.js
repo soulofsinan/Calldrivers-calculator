@@ -13,6 +13,29 @@ export function permissionIntro(app, store, remembered = new Set()) {
   };
 }
 
+export function notificationPlatform(agent = '', touchPoints = 0) {
+  if (/iPhone|iPad|iPod/i.test(agent) || (/Macintosh/i.test(agent) && touchPoints > 1)) return 'apple';
+  return /Android/i.test(agent) ? 'android' : 'desktop';
+}
+
+const notificationSteps = {
+  apple: [
+    'Open Call Drivers in Safari, tap Share, then Add to Home Screen. Launch it using the new icon.',
+    'If you previously blocked alerts, open iPhone or iPad Settings → Notifications → CD Drivers or CD Admin, then turn on Allow Notifications if the app appears.',
+    'Return to Call Drivers → Settings → Notifications to enable device alerts. If the Home Screen app is not listed yet, tap Enable device alerts once in that app.',
+  ],
+  android: [
+    'Open Call Drivers in Chrome. Tap the site information icon by the address bar, then Permissions → Notifications → Allow.',
+    'If Chrome notifications are off for the whole phone, enable them under Android Settings → Apps → Chrome → Notifications.',
+    'Return to Call Drivers → Settings → Notifications to enable device alerts.',
+  ],
+  desktop: [
+    'Open the website’s permissions from the site information icon by the address bar. Set Notifications to Allow.',
+    'In Safari on Mac, check Safari → Settings → Websites → Notifications instead.',
+    'If your computer has also blocked browser notifications, allow them in the computer’s system notifications settings. Return to Call Drivers → Settings → Notifications to enable device alerts.',
+  ],
+};
+
 const gear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M10 2.9h4l.6 2.2 1.8 1 2.2-.6 2 3.5-1.6 1.7v2l1.6 1.7-2 3.5-2.2-.6-1.8 1-.6 2.2h-4l-.6-2.2-1.8-1-2.2.6-2-3.5 1.6-1.7v-2L3.4 9l2-3.5 2.2.6 1.8-1z"/></svg>';
 
 export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => {},
@@ -47,7 +70,30 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   const chatControls = node('div', null, 'cd-settings-chat-controls');
   const chatHelp = node('p', 'Sound and device alerts are optional and only work while the app is open. Your device or browser controls notification permission.', 'cd-settings-note');
   const unavailable = node('p', 'Chat preferences unlock when your account has access to private chat.', 'cd-settings-note');
-  alerts.append(node('h3','Notifications'),chatControls,chatHelp,unavailable);
+  const guide = node('details',null,'cd-notification-guide');
+  const guideTitle = node('summary','Notification settings guide');
+  const guideBody = node('div',null,'cd-notification-guide-content');
+  const instructions = node('ol',null,'cd-notification-steps');
+  const platform = node('select',null,'cd-notification-platform');
+  const platformLabel = node('label','Device');
+  platform.id = 'cd-notification-platform';
+  platformLabel.htmlFor = platform.id;
+  for (const [key, label] of Object.entries({apple:'iPhone / iPad', android:'Android', desktop:'Computer'})) {
+    const option = node('option',label);
+    option.value = key;
+    platform.append(option);
+  }
+  const nav = d.defaultView?.navigator;
+  platform.value = notificationPlatform(nav?.userAgent, nav?.maxTouchPoints);
+  function refreshGuide() {
+    instructions.replaceChildren(...notificationSteps[platform.value].map((step) => node('li',step)));
+  }
+  platform.onchange = refreshGuide;
+  refreshGuide();
+  guideBody.append(node('p','This web app cannot open system settings. Follow these steps if notifications were denied or the browser did not ask.', 'cd-settings-note'),platformLabel,platform,instructions,
+    node('p','Device alerts require Call Drivers to be running; in-app alerts still work without notification permission.', 'cd-settings-note'));
+  guide.append(guideTitle,guideBody);
+  alerts.append(node('h3','Notifications'),chatControls,chatHelp,unavailable,guide);
   const location = node('section', null, 'cd-settings-group');
   let locationHelp, locationButton;
   if (hasLocation) {
@@ -96,7 +142,8 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
     };
   }
   addPermission('Enable chat sound', enableSound, 'Chat sound enabled while the app is running.', 'Chat sound was not enabled. You can turn it on in Settings.');
-  addPermission('Enable device alerts', requestNotifications, 'Device alerts enabled while the app is running.', 'Device alerts were not enabled. In-app alerts still work.');
+  addPermission('Enable device alerts', requestNotifications, 'Device alerts enabled while the app is running.',
+    'Device alerts were not enabled. Open settings and select Notification settings guide; in-app alerts still work.');
   if (hasLocation) addPermission('Allow location permission', requestLocation, 'Location permission granted. Your position was not saved or shared.', 'Location permission was not granted. You can review it in your phone or browser settings.');
   start.append(introTitle,introBody,permissionActions,feedback,startActions);
   d.body.append(dialog,start);

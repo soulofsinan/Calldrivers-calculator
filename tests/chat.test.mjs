@@ -155,10 +155,19 @@ test('fullscreen moves chat to the viewport, follows keyboard size, and restores
       const el = new Element(dom);
       el.focus = () => { dom.activeElement = el; };
       el.getClientRects = () => [1];
+      el.contains = (other) => el.children.includes(other);
+      el.append = (...children) => {
+        for (const child of children) {
+          if (child.parentNode) child.parentNode.children.splice(child.parentNode.children.indexOf(child),1);
+          child.parentNode = el;
+          el.children.push(child);
+        }
+      };
       return el;
     },
     createComment: () => ({
       replaceWith(el) {
+        if (el.parentNode) el.parentNode.children.splice(el.parentNode.children.indexOf(el),1);
         el.parentNode = this.parentNode;
         this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1, el);
       },
@@ -171,13 +180,15 @@ test('fullscreen moves chat to the viewport, follows keyboard size, and restores
     dom.body.children.push(el);
   };
   dom.body.classList = { add: (v) => bodyClasses.add(v), remove: (v) => bodyClasses.delete(v) };
-  const tab = dom.createElement(), originalTab = dom.createElement();
+  const tab = dom.createElement(), originalTab = dom.createElement(), dock = dom.createElement();
   originalTab.isConnected = true;
   dom.activeElement = originalTab;
   tab.insertBefore = (el, marker) => {
     el.parentNode = tab;
     tab.children.splice(tab.children.indexOf(marker),0,el);
   };
+  tab.append(dock);
+  dom.getElementById = (id) => id==='driverTabs' ? dock : null;
   const viewport = Object.assign(new EventTarget(),{width:375,height:780,offsetTop:0,offsetLeft:0});
   let backs = 0;
   const f = fixture('driver',dom,(box,network)=>{
@@ -189,6 +200,8 @@ test('fullscreen moves chat to the viewport, follows keyboard size, and restores
   f.chat.open('driver-a');
   assert.equal(f.box.parentNode,dom.body);
   assert.equal(bodyClasses.has('cd-chat-open'),true);
+  assert.equal(dock.parentNode,f.box);
+  assert.equal(f.box.children.at(-1),dock);
   assert.equal(props.get('--chat-height'),'780px');
   viewport.height = 420;
   viewport.dispatchEvent(new Event('resize'));
@@ -196,6 +209,8 @@ test('fullscreen moves chat to the viewport, follows keyboard size, and restores
   f.box.children[0].children[0].dispatchEvent(new Event('click'));
   assert.equal(backs,1);
   assert.equal(f.box.parentNode,tab);
+  assert.equal(dock.parentNode,tab);
+  assert.equal(tab.children[0],dock);
   assert.equal(f.box.hidden,true);
   assert.equal(bodyClasses.size,0);
   assert.equal(props.size,0);

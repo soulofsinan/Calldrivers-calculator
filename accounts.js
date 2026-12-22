@@ -1,9 +1,9 @@
-import { driverNavigation } from './navigation.js?v=2.6.0';
-import { mountAppSettings } from './app-settings.js?v=2.6.0';
-import { mountChatNotifications } from './chat-notifications.js?v=2.6.0';
-import { mountChat } from './chat.js?v=2.6.0';
-import { saveNumbered } from './numbered.js?v=2.6.0';
-import './calculator.js?v=2.6.0';
+import { driverNavigation } from './navigation.js?v=2.7.0';
+import { mountAppSettings } from './app-settings.js?v=2.7.0';
+import { mountChatNotifications } from './chat-notifications.js?v=2.7.0';
+import { mountChat } from './chat.js?v=2.7.0';
+import { saveNumbered } from './numbered.js?v=2.7.0';
+import './calculator.js?v=2.7.0';
 import {
   connect,
   supportsProfiles,
@@ -19,11 +19,11 @@ import {
   where,
   onSnapshot,
   serverTimestamp,
-} from './firebase.js?v=2.6.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=2.6.0';
-import { money, total, stamp, reference, enabled } from './model.js?v=2.6.0';
-import { locationSharing } from './location.js?v=2.6.0';
-import { onboarding, resolveEmail } from './profile.js?v=2.6.0';
+} from './firebase.js?v=2.7.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=2.7.0';
+import { money, total, stamp, reference, enabled } from './model.js?v=2.7.0';
+import { locationSharing } from './location.js?v=2.7.0';
+import { onboarding, resolveEmail } from './profile.js?v=2.7.0';
 
 const { auth, db } = connect('CD Drivers');
 const settings = mountAppSettings({app:'driver', hasLocation:true,
@@ -58,6 +58,7 @@ let signature, previousChatPage = 'finance', currentModern=false, refreshSeq=0,
   active = false,
   busy = false;
 function mode(register) {
+  $('authUI').dataset.authMode = register ? 'signup' : 'login';
   $('identifierLabel').textContent = register ? 'Email address' : 'Username or email';
   $('email').type = register ? 'email' : 'text';
   $('email').value = '';

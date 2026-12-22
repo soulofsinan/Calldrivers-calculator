@@ -1,10 +1,10 @@
-Call Drivers v2.6.0
+Call Drivers v2.7.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
-- v2.6 retains the existing v2.5 Firestore rules. Do not overwrite production
-  rules or change permissions for this UI/reporting update. Test on a local
-  emulator with synthetic accounts/photos before deploying.
+- v2.7 requires the updated Firestore rules specifically for the original-admin
+  reset controls. Existing profiles and transactions are preserved during
+  deployment. Test on the isolated emulator; never test deletion on production.
 - Prepare existing drivers for a review: profiles with uploaded photos still
   need inspection and approval in CD Admin; incomplete profiles need all three
   photos first. Existing waivers no longer unlock the calculator. Roll the web
@@ -155,3 +155,22 @@ v2.6 Settings, chat and reporting
 - Admin Settings exports supplied driver names and currently saved mobile
   numbers as private .vcf (import into contacts) or CSV. It does not access
   your contact book or automatically send contact data to any service.
+
+v2.7 Navigation, redesign and data maintenance
+- The Admin Home is the driver management list (including review, lock and
+  block actions); review still requires identity inspection before approval.
+  Finance history is first, with filters, sorting and Excel export beneath.
+- Admin Chat lists approved drivers and shows local unread state. In both
+  apps the bottom navigation remains visible in chat. Off-duty driver
+  threads are readable by authorized admins; sending requires Ready status.
+- Both apps have refreshed dark/gold screens and login/registration. Settings
+  includes device-specific instructions for enabling notification permissions;
+  websites cannot launch or change OS Settings directly.
+- The original admin can open Settings to clear transactions or all operational
+  driver data. Each reset requires exact typed confirmation and the admin's
+  password; an enforced server maintenance marker prevents concurrent writes.
+  If interrupted, resume the same reset. Export a backup first. A full reset
+  deletes driver and guest Firestore records, usernames, documents, avatars,
+  chats, GPS and calculation records. Firebase Authentication accounts and
+  the admin team are not deleted. Returning users may re-register a guest
+  profile. Transaction numbering is preserved to prevent old receipt ID reuse.

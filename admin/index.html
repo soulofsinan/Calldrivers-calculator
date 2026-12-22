@@ -18,7 +18,7 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=2.6.0" />
+    <link rel="stylesheet" href="../styles.css?v=2.7.0" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -31,11 +31,12 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=2.6.0" />
-    <link rel="stylesheet" href="../chat.css?v=2.6.0" />
-    <link rel="stylesheet" href="../app-settings.css?v=2.6.0" />
+    <link rel="stylesheet" href="./admin.css?v=2.7.0" />
+    <link rel="stylesheet" href="../chat.css?v=2.7.0" />
+    <link rel="stylesheet" href="../app-settings.css?v=2.7.0" />
+    <link rel="stylesheet" href="../app-visual.css?v=2.7.0" />
   </head>
-  <body>
+  <body class="cd-app">
     <main>
       <header>
         <div class="brand">
@@ -79,18 +80,18 @@
 <button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p></details>
 <section class="cd-settings-group" id="contactExports" hidden><h3>Export driver contacts</h3><p class="small">Downloads supplied driver names and numbers only. Save the file somewhere private.</p><button id="contactsVcf" class="cd-settings-action" type="button">Download vCard</button> <button id="contactsCsv" class="cd-settings-action" type="button">Download CSV</button><p id="contactsStatus" role="status"></p></section>
 <section id="adminTeam" class="account" hidden><h2>Admin team</h2><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></section>
-<div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Overview</span></a>
-<a href="#drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Drivers</span></a>
+<div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Home</span></a>
 <a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Find Drivers</span></a>
 <a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8m-8 5h8m-8 5h4"/></svg><span>Finance</span></a>
+<a href="#chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.4a8.5 8.5 0 0 1-8.8 8.6 9.7 9.7 0 0 1-3.7-.8L3 21l1.6-4.8A8.3 8.3 0 0 1 3 11.4 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.4Z"/><path d="M8 11h8m-8 3h5"/></svg><span>Chats</span></a>
 <a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Profile</span></a></nav>
-        <section class="panel" id="overviewInsights" hidden></section><div id="overview">
+        <div id="overview">
           <div class="section-title" id="overviewNav">
-            <h2>Overview</h2>
+            <h2>Manage drivers</h2>
             <button id="showHistory">History</button>
           </div>
           <section id="driverDetails" hidden>
-            <a class="back" href="#drivers">‹ All drivers</a>
+            <a class="back" href="#home">‹ Home</a>
             <h2>Driver details</h2>
             <div id="contact"></div>
             <div id="identity" class="small"></div>
@@ -115,16 +116,26 @@
                 aria-label="Find by name, username or mobile"
                 placeholder="Search name, username or mobile"
               />
-              <label>Availability <select id="driverReadiness"><option value="all">All drivers</option><option value="ready">Ready for trip</option><option value="offline">Offline</option></select></label><div id="drivers"></div>
+              <label>Availability <select id="driverReadiness"><option value="all">All drivers</option><option value="ready">Ready for trip</option><option value="offline">Offline</option><option value="pending">Awaiting review</option><option value="blocked">Blocked</option></select></label><div id="drivers"></div>
             </section>
           </div>
         </div>
+        <section id="adminChatPage" class="panel" hidden></section>
         <section class="panel" id="report" hidden>
-          <a class="back" id="backHistory" href="#overview">‹ Dashboard</a>
+          <a class="back" id="backHistory" href="#home">‹ Home</a>
           <div class="section-title">
             <h2>Transaction history</h2>
-            <button id="export" disabled>Excel (.xlsx)</button>
+
           </div>
+          <p class="small" id="range"></p>
+          <div id="totals" class="stats"></div>
+          <p class="small">
+            Dates use India time. “Marked paid” uses the time an administrator recorded payment. Older
+            payments without a recorded time appear under Calculations. Confirm receipt before marking
+            paid.
+          </p>
+          <div id="records"></div>
+          <div class="finance-controls"><h3>Filters and export</h3>
           <div class="filters">
             <label
               >Period<select id="period">
@@ -145,22 +156,18 @@
                 <option value="">All drivers</option>
               </select></label
             >
+            <label>Sort <select id="financeSort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="largest">Highest amount first</option></select></label>
           </div>
-          <p class="small" id="range"></p>
-          <div id="totals" class="stats"></div>
-          <p class="small">
-            Dates use India time. “Marked paid” uses the time an administrator recorded payment. Older
-            payments without a recorded time appear under Calculations. Confirm receipt before marking
-            paid.
-          </p>
-          <div id="records"></div>
+
+            <button id="export" disabled>Excel (.xlsx)</button>
+          </div>
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v2.6.0</footer>
+      <footer class="version-footer">v2.7.0</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=2.6.0').catch(
+      import('./dashboard.js?v=2.7.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

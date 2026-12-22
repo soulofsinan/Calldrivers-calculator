@@ -57,3 +57,18 @@ button.theme.cd-settings-switch {
 .cd-settings-page .chat-alert-controls button[aria-pressed=true]::after{background:radial-gradient(circle at 36px 15px,#fff 0 11px,transparent 12px),#238443}
 .cd-settings-page .chat-alert-controls button:disabled{opacity:.5}
 .cd-settings-page .chat-alert-controls button[hidden]{display:none}
+.cd-reset-zone{border-color:#b84040;color:var(--ink)}
+.cd-danger{color:#ad1b1b!important;border-color:#bf4545!important;font-weight:700}
+[data-theme=dark] .cd-danger{color:#ff8f8f!important}
+.cd-reset-confirm label{display:block;margin:10px 0}
+.cd-reset-confirm input{display:block;width:100%;box-sizing:border-box;padding:10px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-top:5px;min-height:44px}
+.cd-reset-confirm button{margin:8px 6px 0 0}
+.cd-notification-guide { border-top:1px solid var(--line); margin-top:9px; }
+.cd-notification-guide summary { font-size:14px; color:var(--ink); padding:12px 0; cursor:pointer; font-weight:650; }
+.cd-notification-guide-content label { display:grid; gap:6px; font-size:13px; margin:10px 0 8px; }
+.cd-notification-platform {
+  min-height:44px; width:100%; padding:7px 9px; color:var(--ink); background:var(--bg);
+  border:1px solid var(--line); border-radius:10px; font:inherit; font-size:16px;
+}
+.cd-notification-steps { margin:8px 0; padding-inline-start:22px; font-size:14px; line-height:1.4; }
+.cd-notification-steps li+li { margin-top:7px; }

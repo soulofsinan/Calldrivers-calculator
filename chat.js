@@ -20,7 +20,7 @@ function node(container, tag, text, className) {
 }
 
 /** Reusable single-thread view, one document subtree per driver. */
-export function mountChat(container, { db, auth, sdk, role, network = window, onBack = () => {} }) {
+export function mountChat(container, { db, auth, sdk, role, network = window, onBack = () => {}, onRead = () => {} }) {
   const { collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp } = sdk;
   if (!['driver', 'admin'].includes(role)) throw new TypeError('Invalid chat role');
   const title = node(container, 'h2', '', 'chat-title');
@@ -59,7 +59,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   let opened = null, stop = null, about = '';
   let disposed = false;
   const document = container.ownerDocument;
-  let anchor = null, opener = null;
+  let anchor = null, opener = null, dock = null, dockAnchor = null;
   const viewport = network.visualViewport;
   function fit() {
     if (!anchor || !viewport || !container.style) return;
@@ -74,6 +74,13 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     opener = document.activeElement;
     container.parentNode.insertBefore(anchor,container);
     document.body.append(container);
+    dock = document.getElementById?.(role === 'admin' ? 'adminDock' : 'driverTabs');
+    if (dock?.parentNode && !dock.hidden && !container.contains(dock)) {
+      dockAnchor = document.createComment('chat dock anchor');
+      dock.parentNode.insertBefore(dockAnchor,dock);
+      container.append(dock);
+      container.classList.add('chat-dock-visible');
+    } else dock = null;
     document.body.classList.add('cd-chat-open');
     viewport?.addEventListener('resize',fit);
     viewport?.addEventListener('scroll',fit);
@@ -87,12 +94,17 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     for (const key of ['--chat-top','--chat-left','--chat-height','--chat-width'])
       container.style?.removeProperty(key);
     document.body.classList.remove('cd-chat-open');
+    const focusInDock = dock?.contains(document.activeElement);
+    if (dockAnchor?.parentNode) dockAnchor.replaceWith(dock);
+    else if (dockAnchor) dock.remove();
+    dockAnchor = dock = null;
+    container.classList.remove?.('chat-dock-visible');
     if (anchor.parentNode) anchor.replaceWith(container);
     else container.remove();
     anchor = null;
     const prior = opener;
     opener = null;
-    if (prior?.isConnected && prior.getClientRects().length) prior.focus({preventScroll:true});
+    if (!focusInDock && prior?.isConnected && prior.getClientRects().length) prior.focus({preventScroll:true});
   }
   function dismiss() {
     if (!opened) return;
@@ -107,8 +119,9 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
       dismiss();
     } else if (event.key === 'Tab' && anchor) {
       const liveToast = document.querySelector('.chat-toast:not([hidden])');
-      const buttons = [back,input,send,...(liveToast?.querySelectorAll('button') || [])].filter(
-        (e)=>!e.disabled && e.getClientRects().length);
+      const buttons = [back,input,send,...(dock?.querySelectorAll('a[href],button') || []),
+        ...(liveToast?.querySelectorAll('button') || [])].filter(
+        (e)=>!e.disabled && e.tabIndex !== -1 && e.getClientRects().length);
       if (!buttons.length) return;
       const i = buttons.indexOf(document.activeElement);
       event.preventDefault();
@@ -118,6 +131,11 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     }
   }
   network.addEventListener('keydown',keydown);
+  function reportRead() {
+    if (opened?.latest && opened.verified && auth.currentUser?.uid === opened.self && !document.hidden)
+      onRead(opened.uid,opened.latest);
+  }
+  document.addEventListener?.('visibilitychange',reportRead);
 
   function online() {
     return network.navigator?.onLine !== false;
@@ -201,6 +219,8 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
         transcript.scrollTop = nearBottom ? transcript.scrollHeight : oldOffset;
         about = messages.length ? '' : 'No messages yet.';
         sync();
+        thread.latest = messages[0]?.id;
+        reportRead();
       },
       () => {
         if (opened !== thread) return;
@@ -269,6 +289,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
       network.removeEventListener('online', sync);
       network.removeEventListener('offline', sync);
       network.removeEventListener('keydown',keydown);
+      document.removeEventListener?.('visibilitychange',reportRead);
     },
   };
 }

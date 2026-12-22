@@ -1,0 +1,133 @@
+// This module is invoked only by the original admin after explicit confirmation
+// and reauthentication. It never runs a reset on page load.
+const PAGE=80;
+const modes={transactions:'CLEAR TRANSACTIONS',all:'CLEAR ALL DATA'};
+export const resetPhrase=mode=>modes[mode];
+export const resetCopy={
+ transactions:'Permanently delete calculation and payment history. Keep driver profiles, licence documents, contacts, messages, GPS and admin accounts. Reference numbering continues to avoid duplicate receipts.',
+ all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, locations, availability and transactions. Admin accounts and the reference counter remain. Firebase sign-in accounts are not deleted and can reapply as guests.',
+};
+export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stillOwner=()=>true}={}){
+ if(!modes[mode]||!uid)throw Error('Invalid reset');
+ const {doc,collection,query,limit,getDocsFromServer,runTransaction,writeBatch,serverTimestamp}=sdk;
+ const marker=doc(db,'maintenance','dataReset');
+ const guard=()=>{if(!stillOwner())throw Error('Account changed. Sign in as original admin to resume.');};
+ guard();
+ await runTransaction(db,async tx=>{
+  guard();const old=await tx.get(marker);
+  if(old.exists()){if(old.data().mode!==mode)throw Error('A different reset is in progress. Resume it first.');return;}
+  tx.set(marker,{mode,startedBy:uid,startedAt:serverTimestamp()});
+ });
+ let count=0;
+ async function commitRemove(refs){
+  guard();const batch=writeBatch(db);for(const ref of refs)batch.delete(ref);
+  await batch.commit();count+=refs.length;progress(count);
+ }
+ async function purge(path,filter=()=>true){
+  while(true){
+   guard();const snap=await getDocsFromServer(query(collection(db,...path),limit(PAGE)));
+   if(snap.empty)return;
+   const selected=snap.docs.filter(filter);
+   if(!selected.length)return;
+   await commitRemove(selected.map(d=>d.ref));
+  }
+ }
+ await purge(['calculations']);
+ if(mode==='all'){
+  // Firestore does not cascade subcollections. Keep each parent until both
+  // private documents and all message pages are gone so retries can find it.
+  while(true){
+   guard();const drivers=await getDocsFromServer(query(collection(db,'drivers'),limit(PAGE)));
+   if(drivers.empty)break;
+   for(const driver of drivers.docs){
+    guard();await purge(['driverChats',driver.id,'messages']);
+    await commitRemove(['identity','supplemental'].map(key=>doc(db,'drivers',driver.id,'private',key)));
+    await commitRemove([driver.ref]);
+   }
+  }
+  for(const name of ['driverAvatars','locations','availability','chatInbox'])await purge([name]);
+  // Username reservation IDs are the only docs in this collection permitted
+  // by its original create rule. Protect internal capability marker names.
+  await purge(['usernames'],d=>/^[a-z][a-z0-9_]{2,23}$/.test(d.id));
+ }
+ guard();
+ await runTransaction(db,async tx=>{guard();const state=await tx.get(marker);if(state.exists()){if(state.data().mode!==mode)throw Error('Reset changed.');tx.delete(marker);}});
+ return count;
+}
+export function mountDataReset(parent,{db,auth,sdk}){
+ const d=parent.ownerDocument,make=(tag,text,cls)=>{const el=d.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;};
+ const box=make('section',null,'cd-settings-group cd-reset-zone');box.hidden=true;
+ const status=make('p',null,'small');status.setAttribute('role','status');
+ box.append(make('h3','Data reset · Original administrator'),make('p','These actions cannot be undone. Export a backup in Finance before clearing.','cd-settings-note'));
+ const choices={};
+ for(const [mode,label] of [['transactions','Clear all transactions data'],['all','Clear all data']]){
+   const btn=choices[mode]=make('button',label,'cd-settings-action cd-danger');btn.type='button';
+   box.append(btn,make('p',resetCopy[mode],'cd-settings-note'));
+ }
+ box.append(status);parent.append(box);
+ let current=null,busy=false,seq=0,stop,activeDialog,lastResult='';
+ const {doc,getDocFromServer,onSnapshot,EmailAuthProvider,reauthenticateWithCredential}=sdk;
+ function update(state){
+  const mode=state?.mode;
+  for(const [key,button] of Object.entries(choices)){
+   button.disabled=busy||!!mode&&key!==mode;
+   button.textContent=mode===key?'Resume '+(key==='all'?'full data reset':'transaction reset'):(key==='all'?'Clear all data':'Clear all transactions data');
+  }
+  if(!busy){
+   if(mode)status.textContent='A reset is paused or in progress. Reauthenticate and resume it before normal writes can continue.';
+   else status.textContent=lastResult;
+  }
+ }
+ async function open(user,original){
+  close();
+  if(!original||!user?.emailVerified)return;
+  current=user;const n=seq;
+  try{
+   const state=await getDocFromServer(doc(db,'maintenance','dataReset'));
+   if(current!==user||seq!==n)return;
+   box.hidden=false;update(state.data());
+   stop=onSnapshot(doc(db,'maintenance','dataReset'),{includeMetadataChanges:true},s=>{if(current===user&&!s.metadata.fromCache)update(s.data());},()=>{});
+  }catch{ /* Previous rules do not permit reset. Leave controls hidden. */ }
+ }
+ function close(){seq++;current=null;stop?.();stop=null;box.hidden=true;status.textContent='';lastResult='';if(activeDialog){activeDialog.querySelector('input[type=password]').value='';activeDialog.close();activeDialog.remove();activeDialog=null;}}
+ function confirmReset(mode){
+  if(busy||!current||auth.currentUser!==current||!auth.currentUser.email)return;
+  const user=current,expected=resetPhrase(mode);
+  const dialog=make('dialog',null,'cd-settings-intro cd-reset-confirm');
+  const title=make('h2',mode==='all'?'Clear all driver data?':'Clear all transactions?');
+  const form=make('form');const info=make('p',resetCopy[mode]);
+  const instruction=make('label','Type '+expected);const phrase=make('input');phrase.type='text';phrase.autocomplete='off';phrase.required=true;instruction.append(phrase);
+  const passLabel=make('label','Admin password');const pass=make('input');pass.type='password';pass.autocomplete='current-password';pass.required=true;passLabel.append(pass);
+  const cancel=make('button','Cancel','cd-settings-action');cancel.type='button';
+  const go=make('button','Permanently clear','cd-settings-action cd-danger');go.type='submit';
+  const feedback=make('p',null,'small');feedback.setAttribute('role','status');
+  form.append(info,instruction,passLabel,go,cancel,feedback);dialog.append(title,form);d.body.append(dialog);activeDialog=dialog;
+  function dismiss(){pass.value='';if(dialog.isConnected){dialog.close();dialog.remove();}if(activeDialog===dialog)activeDialog=null;}
+  cancel.onclick=dismiss;dialog.addEventListener('cancel',ev=>{ev.preventDefault();if(!busy)dismiss();});
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(phrase.value!==expected){feedback.textContent='The confirmation text does not match.';return;}
+   if(auth.currentUser!==user||current!==user){dismiss();return;}
+   go.disabled=cancel.disabled=true;busy=true;lastResult='';status.textContent='Verifying administrator…';
+   const password=pass.value;pass.value='';
+   try{
+    await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));
+    await user.getIdToken(true);
+    const role=await getDocFromServer(doc(db,'admins',user.uid));
+    if(!role.exists()||role.data().managed===true||auth.currentUser!==user||current!==user||!dialog.isConnected)throw Error('Original admin required.');
+    dismiss();update({mode});status.textContent='Clearing selected data…';
+    const count=await clearOperationalData(db,mode,user.uid,sdk,{stillOwner:()=>current===user&&auth.currentUser===user,progress:n=>status.textContent='Reset in progress · '+n+' record operations. Keep this app open.'});
+    lastResult='Reset completed. '+count+' delete operations. Reference numbering retained.';status.textContent=lastResult;
+   }catch(error){
+    if(dialog.isConnected){feedback.textContent='Could not verify or begin the reset. Check the password and connection.';go.disabled=cancel.disabled=false;}
+    else {lastResult='Reset interrupted. It is safe to resume the same reset after reconnecting and reauthenticating.';status.textContent=lastResult;}
+   }finally{
+    busy=false;
+    if(current===user)try{const state=await getDocFromServer(doc(db,'maintenance','dataReset'));update(state.data());}catch{}
+   }
+  };
+  dialog.showModal();phrase.focus();
+ }
+ for(const [mode,button] of Object.entries(choices))button.onclick=()=>confirmReset(mode);
+ return {open,close};
+}

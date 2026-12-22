@@ -88,6 +88,10 @@ const server = http.createServer((req, res) => {
     await settingsPage.waitFor();
     assert.equal((await settingsPage.boundingBox()).width,390);
     assert.equal(await settingsPage.getByRole('switch',{name:'Night mode'}).getAttribute('aria-checked'),'true');
+    await settingsPage.getByText('Notification settings guide').click();
+    await settingsPage.getByLabel('Device',{exact:true}).selectOption('apple');
+    await settingsPage.getByText(/Add to Home Screen/).waitFor();
+    assert.deepEqual(await page.evaluate(() => requests), ['location','notification']);
     await settingsPage.getByRole('button',{name:'Open Ride'}).click();
     assert.equal(await settingsPage.isVisible(),false);
     assert.equal(await page.isVisible('#panel-ride'),true);
@@ -106,6 +110,12 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => mode('off'));
     assert.equal(await page.isVisible('#driverWorkspace'), false);
     assert.equal(await page.locator('#sessionUI').evaluate((el) => el.parentElement.id), 'account');
+    const authUI = page.locator('#authUI');
+    const computed = prop => authUI.evaluate((el, key) => getComputedStyle(el)[key], prop);
+    await authUI.evaluate((el) => { el.hidden = false; el.dataset.authMode = 'signup'; });
+    assert.equal(await computed('backgroundColor'), 'rgb(18, 19, 22)');
+    assert.equal(await computed('borderRadius'), '24px');
+    assert.ok((await authUI.boundingBox()).width < 390);
     assert.deepEqual(issues, []);
     console.log('Driver navigation: seven viewports, keyboard, Settings setup, and pending/off gates passed.');
   } finally {

@@ -174,8 +174,7 @@ async function main() {
     await a.locator('.cd-settings-intro [role=status]').filter({hasText:/Device alerts (?:enabled|were not enabled)/}).waitFor();
     console.log('Browser permission:',await a.evaluate(()=>Notification.permission),await a.locator('.cd-settings-intro [role=status]').textContent());
     await dismissSetup(a);
-    await a.waitForSelector('#overviewInsights');
-    await a.locator('#adminDock a[href="#drivers"]').click();
+    await a.waitForSelector('#fleet');
     a.on('dialog', (d) => d.type() === 'prompt' ? d.accept('DELETE') : d.accept());
     await a.fill('#search', username);
     await a.locator('#drivers .driverLink').click();
@@ -199,7 +198,8 @@ async function main() {
     await p.click('#dutyToggle');
     await p.waitForFunction(()=>document.querySelector('#gps').textContent.includes('Location shared at'));
     await a.locator('#contact').getByText('Ready for trip',{exact:true}).waitFor();
-    await a.getByRole('button',{name:'Open private chat'}).click();
+    await a.locator('#adminDock a[href="#chat"]').click();
+    await a.locator('#adminChatPage').getByRole('button',{name:/Dia Thomas/}).click();
     await a.locator('#driverChat textarea').fill('Synthetic admin message');
     await a.locator('#driverChat .chat-send').click();
     await p.getByText('New private message from Admin.').waitFor();
@@ -213,6 +213,11 @@ async function main() {
     for(const page of [p,a]){
       const bounds=await page.locator('#driverChat').boundingBox();
       assert.ok(bounds.width>=374&&bounds.height>=819);
+      const dock=page===p?'#driverTabs':'#adminDock';
+      assert.ok(await page.locator('#driverChat '+dock).isVisible());
+      const navBounds=await page.locator(dock).boundingBox();
+      const composer=await page.locator('#driverChat .chat-form').boundingBox();
+      assert.ok(composer.y+composer.height<=navBounds.y+2);
       if(process.env.CD_TEST_CACHE)await page.screenshot({path:process.env.CD_TEST_CACHE+(page===p?'/driver-chat.png':'/admin-chat.png')});
       await page.locator('#driverChat').getByRole('button',{name:'Back from chat'}).click();
     }
@@ -231,7 +236,7 @@ async function main() {
     if(await p.locator('#consent').isVisible())await p.click('#consent [value="allow"]');
     else if(await p.locator('#gpsEnable').isVisible()){await p.click('#gpsEnable');await p.click('#consent [value="allow"]');}
     await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
-    await a.locator('#driverDetails a.back').click();
+    await a.locator('#adminDock a[href="#home"]').click();
     console.log('Registration and verification OK');
     await p.click('#tab-finance');
     await p.fill('#amount', '730');
@@ -276,16 +281,14 @@ async function main() {
     assert.equal(await a.inputValue('#driver'), '');
     assert.ok(!(await a.isVisible('#overview')));
     await a.click('#backHistory');
-    await a.waitForSelector('#overviewInsights');
-    await a.locator('#overviewInsights').getByText('₹120.90',{exact:true}).first().waitFor();
-    await a.locator('#adminDock a[href="#drivers"]').click();
+    await a.waitForSelector('#fleet');
     await a.waitForSelector('#overview');
     assert.equal(await a.locator('#records .record').count(), 0);
     await a.fill('#search', username);
     await a.locator('#drivers .badge').filter({hasText:'Ready for trip'}).waitFor();
     await a.locator('#adminDock a[href="#find"]').click();
     await a.waitForSelector('#map .driver-pin');
-    await a.locator('#adminDock a[href="#drivers"]').click();
+    await a.locator('#adminDock a[href="#home"]').click();
     if (process.env.CD_TEST_CACHE)
       await a.screenshot({ path: process.env.CD_TEST_CACHE + '/admin.png', fullPage: true });
     await a.locator('#drivers .driverLink').click();
@@ -318,6 +321,8 @@ async function main() {
     assert.ok(data.includes(code));
     if (process.env.CD_TEST_CACHE) fs.writeFileSync(process.env.CD_TEST_CACHE + '/report.xlsx', data);
     await a.selectOption('#basis', 'createdAt');
+    await a.selectOption('#financeSort','largest');
+    assert.equal(await a.locator('#report').evaluate(e=>Array.from(e.children).findIndex(x=>x.id==='records')<Array.from(e.children).findIndex(x=>x.classList.contains('finance-controls'))),true);
     await a.selectOption('#period','custom');
     await a.fill('#date',new Date(Date.now()+19800000).toISOString().slice(0,10));
     await a.fill('#endDate',new Date(Date.now()+19800000).toISOString().slice(0,10));
@@ -370,7 +375,7 @@ async function main() {
     await signIn(p, username.toUpperCase());
     await p.waitForSelector('#calculator');
     await a.getByRole('button',{name:'Delete driver',exact:true}).click();
-    await a.waitForURL(/#overview$/,{timeout:20000});
+    await a.waitForURL(/#home$/,{timeout:20000});
     await p.bringToFront();
     await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
     const deleted = await request(db+'drivers/'+id,undefined,'GET');
@@ -435,9 +440,35 @@ async function main() {
       await invitePage.getByText('Administrator access required.').waitFor({timeout:25000});
       console.log('Verified admin invitation and revocation OK');
     }finally{await inviteContext.close();}
+    // Irreversible reset UI is tested only against the isolated demo emulator.
+    await p.close();
+    await a.click('#openSettings');
+    await a.getByRole('button',{name:'Clear all transactions data',exact:true}).click();
+    let resetDialog=a.locator('.cd-reset-confirm');
+    await resetDialog.locator('input[type=text]').fill('CLEAR TRANSACTIONS');
+    await resetDialog.locator('input[type=password]').fill(password);
+    await resetDialog.getByRole('button',{name:'Permanently clear'}).click();
+    await a.getByText(/Reset completed/).waitFor({timeout:25000});
+    const readStatus=async path=>(await fetch(db+path,{headers:{Authorization:'Bearer owner'}})).status;
+    assert.equal(await readStatus('calculations/'+rec.name.split('/').pop()),404);
+    assert.equal(await readStatus('drivers/'+id),200);
+    await a.getByRole('button',{name:'Clear all data',exact:true}).click();
+    resetDialog=a.locator('.cd-reset-confirm');
+    await resetDialog.locator('input[type=text]').fill('CLEAR ALL DATA');
+    await resetDialog.locator('input[type=password]').fill(password);
+    await resetDialog.getByRole('button',{name:'Permanently clear'}).click();
+    await a.getByText(/Reset completed/).waitFor({timeout:25000});
+    assert.equal(await readStatus('drivers/'+id),404);
+    assert.equal(await readStatus('usernames/'+username),404);
+    assert.equal(await readStatus('admins/'+acct.localId),200);
+    assert.equal(await readStatus('counters/calculations'),200);
+    assert.equal(await readStatus('maintenance/dataReset'),404);
+    await a.getByRole('button',{name:'Done',exact:true}).click();
+    console.log('Original-admin authenticated data reset controls and scope OK');
+
 
   } catch (e) {
-    for (const page of [p, a]) {console.log((await page.locator('body').innerText()).slice(0, 900));console.log('Setup:',await page.locator('.cd-settings-intro').textContent().catch(()=>''));}
+    for (const page of [p, a]) {if(page.isClosed())continue;console.log((await page.locator('body').innerText()).slice(0, 900));console.log('Setup:',await page.locator('.cd-settings-intro').textContent().catch(()=>''));}
     throw e;
   } finally {
     await b.close();

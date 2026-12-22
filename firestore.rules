@@ -11,6 +11,29 @@ service cloud.firestore {
       return verified() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    // Only the original admin, freshly authenticated, may start or resume a reset.
+    // A reset marker pauses new writes while the owner removes data in small batches.
+    function originalAdmin() {
+      return admin() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('managed',false) != true;
+    }
+    function freshOwner() {
+      let seconds = request.auth.token.get('auth_time',0);
+      return originalAdmin() && seconds is int && seconds > 0 &&
+        request.time.toMillis() >= seconds * 1000 &&
+        request.time.toMillis() - seconds * 1000 < 900000;
+    }
+    function resetPath() { return /databases/$(database)/documents/maintenance/dataReset; }
+    function resetting() { return exists(resetPath()); }
+    function fullReset() { return resetting() && get(resetPath()).data.mode == 'all'; }
+    function resetOwner() { return freshOwner() && resetting(); }
+    function fullResetOwner() { return freshOwner() && fullReset(); }
+    match /maintenance/dataReset {
+      allow get: if originalAdmin();
+      allow create: if freshOwner() && request.resource.data.keys().hasOnly(['mode','startedAt','startedBy']) &&
+        request.resource.data.mode in ['transactions','all'] &&
+        request.resource.data.startedAt == request.time && request.resource.data.startedBy == request.auth.uid;
+      allow delete: if resetOwner();
+    }
     function validContact(d) {
       return d.name is string && d.name.size() <= 80 &&
         d.name.matches('.*[^\\s].*') &&
@@ -192,10 +215,12 @@ service cloud.firestore {
     // No public directory or readable mapping of usernames to email addresses.
     match /usernames/{name} {
       allow get: if verified() && name in ['_schema','_review_v23','_review_v24','_review_v25'];
-      allow create: if verified() && validUsername(name) &&
+      allow create: if verified() && !fullReset() && validUsername(name) &&
         request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username == name;
-      allow delete: if verified() && own(resource.data.uid) &&
+      allow list: if fullResetOwner();
+      allow delete: if fullResetOwner() && validUsername(name);
+      allow delete: if verified() && !fullReset() && own(resource.data.uid) &&
         active(getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username != name;
     }
@@ -226,14 +251,15 @@ service cloud.firestore {
     match /drivers/{uid} {
       allow get: if own(uid) || admin();
       allow list: if admin();
-      allow create: if verified() && own(uid) &&
+      allow delete: if fullResetOwner();
+      allow create: if verified() && !fullReset() && own(uid) &&
         request.resource.data.keys().hasOnly(['username','email','status','createdAt']) &&
         request.resource.data.email == request.auth.token.email &&
         request.resource.data.email is string && request.resource.data.email.size() <= 254 &&
         request.resource.data.createdAt == request.time &&
         ((request.resource.data.status == 'guest' && !('username' in request.resource.data)) ||
           (request.resource.data.status in ['guest','pending'] && reserved(uid,request.resource.data)));
-      allow update: if verified() && own(uid) && active(resource.data) && (
+      allow update: if verified() && !fullReset() && own(uid) && active(resource.data) && (
         finishProfile(uid,request.resource.data) || renameDriver(uid,request.resource.data) ||
         reviseDocuments(uid,request.resource.data) ||
         (validContact(request.resource.data) && validEdit(resource.data,request.resource.data) &&
@@ -242,7 +268,7 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['editCount','editWindowAt']) &&
           changedAvatar(uid))
       );
-      allow update: if admin() && !own(uid) && resource.data.status != 'deleted' && (
+      allow update: if admin() && !fullReset() && !own(uid) && resource.data.status != 'deleted' && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileLocked']) &&
           request.resource.data.profileLocked is bool) ||
         (active(resource.data) &&
@@ -264,19 +290,21 @@ service cloud.firestore {
       match /private/identity {
         allow get: if admin() || (verified() && own(uid) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data));
+        allow delete: if fullResetOwner();
         allow delete: if admin() && !own(uid) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
-        allow create: if verified() && own(uid) && validIdentity(request.resource.data) &&
+        allow create: if verified() && !fullReset() && own(uid) && validIdentity(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.profileComplete == true && applying(uid);
-        allow update: if verified() && own(uid) && validIdentity(request.resource.data) &&
+        allow update: if verified() && !fullReset() && own(uid) && validIdentity(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid) && driverEdit(uid);
       }
       match /private/supplemental {
         allow get: if admin() || (verified() && own(uid) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data));
-        allow create, update: if verified() && own(uid) && validSupplemental(request.resource.data) &&
+        allow create, update: if verified() && !fullReset() && own(uid) && validSupplemental(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid) && (applying(uid) || driverEdit(uid));
+        allow delete: if fullResetOwner();
         allow delete: if admin() && !own(uid) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
       }
@@ -285,10 +313,11 @@ service cloud.firestore {
       allow get: if admin() || (verified() && own(uid) &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data));
       allow list: if admin();
-      allow create, update: if verified() && own(uid) &&
+      allow create, update: if verified() && !fullReset() && own(uid) &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
         request.resource.data.keys().hasOnly(['photo','updatedAt']) &&
         validAvatar(request.resource.data) && request.resource.data.updatedAt == request.time && driverEdit(uid);
+      allow delete: if fullResetOwner();
       allow delete: if (verified() && own(uid) &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data) && driverEdit(uid)) ||
         (admin() && !own(uid) && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted');
@@ -306,12 +335,13 @@ service cloud.firestore {
     }
     match /counters/calculations {
       allow get: if verified() && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data);
-      allow create, update: if verified() && request.resource.data.keys().hasOnly(['number']) &&
+      allow create, update: if verified() && !resetting() && request.resource.data.keys().hasOnly(['number']) &&
         nextNumber(request.resource.data.number) && pairedCalculation(request.resource.data.number);
     }
     match /calculations/{id} {
       allow read: if admin() || (verified() && own(resource.data.uid) && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
-      allow create: if verified() && own(request.resource.data.uid) &&
+      allow delete: if resetOwner();
+      allow create: if verified() && !resetting() && own(request.resource.data.uid) &&
         enabled(request.auth.uid) &&
         request.resource.data.keys().hasOnly(['uid','amounts','status','createdAt','number']) &&
         nextNumber(request.resource.data.number) &&
@@ -320,7 +350,7 @@ service cloud.firestore {
         validAmounts(request.resource.data.amounts) &&
         request.resource.data.status == 'pending' &&
         request.resource.data.createdAt == request.time;
-      allow update: if admin() && !own(resource.data.uid) &&
+      allow update: if admin() && !resetting() && !own(resource.data.uid) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paidAt']) &&
         ((resource.data.status == 'pending' && request.resource.data.status == 'paid' &&
           request.resource.data.paidAt == request.time) ||
@@ -330,7 +360,7 @@ service cloud.firestore {
     match /locations/{uid} {
       allow get: if admin() || (verified() && own(uid));
       allow list: if admin();
-      allow create, update: if verified() && own(uid) &&
+      allow create, update: if verified() && !fullReset() && own(uid) &&
         enabled(uid) && getAfter(/databases/$(database)/documents/availability/$(uid)).data.updatedAt == request.time &&
         validLocation(request.resource.data);
       // Permit cleanup even after a block or a verification change.
@@ -339,7 +369,7 @@ service cloud.firestore {
     match /availability/{uid} {
       allow get: if admin() || (verified() && own(uid));
       allow list: if admin();
-      allow create, update: if verified() && own(uid) && enabled(uid) &&
+      allow create, update: if verified() && !fullReset() && own(uid) && enabled(uid) &&
         request.resource.data.keys().hasOnly(['updatedAt']) &&
         request.resource.data.updatedAt == request.time;
       allow delete: if own(uid) || admin();
@@ -347,7 +377,7 @@ service cloud.firestore {
     match /chatInbox/{uid} {
       allow get: if admin() || (verified() && own(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data));
       allow list: if admin();
-      allow create, update: if verified() && enabled(uid) &&
+      allow create, update: if verified() && !fullReset() && enabled(uid) &&
         request.resource.data.keys().hasOnly(['messageId','senderRole','updatedAt']) &&
         request.resource.data.messageId is string && request.resource.data.messageId.matches('^[A-Za-z0-9]{20}$') &&
         request.resource.data.updatedAt == request.time &&
@@ -355,12 +385,13 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.senderUid == request.auth.uid &&
         getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.role == request.resource.data.senderRole &&
         getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.createdAt == request.time;
-      allow delete: if admin() && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
+      allow delete: if fullResetOwner() || (admin() && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted');
     }
     match /driverChats/{uid}/messages/{id} {
       allow read: if approved(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
         (admin() || (verified() && own(uid)));
-      allow create: if verified() && enabled(uid) &&
+      allow list, delete: if fullResetOwner();
+      allow create: if verified() && !fullReset() && enabled(uid) &&
         request.resource.data.keys().hasOnly(['senderUid','role','text','createdAt']) &&
         request.resource.data.senderUid == request.auth.uid &&
         request.resource.data.text is string &&
