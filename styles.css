@@ -909,3 +909,36 @@ dialog .flat {
 #duty details p {
   margin-top: 8px;
 }
+
+#duty {
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+#dutyState, #duty #gps {
+  flex-basis: 100%;
+  margin: 0;
+}
+#dutyState {
+  font-size: 18px;
+}
+#duty.sharing #dutyState::before {
+  content: '';
+  display: inline-block;
+  border-radius: 50%;
+  background: #18a558;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+}
+#manageProfile {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+#manageProfile button, #consent button {
+  min-height: 44px;
+  padding: 0 14px;
+}
+#consent button + button {
+  margin-inline-start: 8px;
+}

@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { assertFails as deny, assertSucceeds as allow, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import {
+  collection, deleteDoc, doc, getDocsFromServer, limit, orderBy, query,
+  runTransaction, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc,
+} from 'firebase/firestore';
+
+test('private driver chat security and duty gates', async (t) => {
+  setLogLevel('silent');
+  const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8787').split(':');
+  const env = await initializeTestEnvironment({
+    projectId: 'demo-cd-private-chat',
+    firestore: {
+      host, port: Number(port),
+      rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'),
+    },
+  });
+  t.after(() => env.cleanup());
+  await env.clearFirestore();
+  const db = (id, verified = true) => env.authenticatedContext(id, {
+    email: id + '@example.test',
+    email_verified: verified,
+  }).firestore();
+  const admin = db('ops'), impostor = db('impostor'), alice = db('alice'), bob = db('bob');
+  const unverified = db('alice', false), pending = db('pending'), legacy = db('legacy');
+  const profile = (uid, extra) => ({
+    username: uid, profileComplete: true, status: 'approved', reviewedAt: serverTimestamp(), ...extra,
+  });
+  const adminWrite = (fn) => env.withSecurityRulesDisabled((ctx) => fn(ctx.firestore()));
+  await adminWrite(async (store) => {
+    const set = (path, data) => setDoc(doc(store, path), data);
+    await Promise.all([
+      set('admins/ops', {}),
+      set('drivers/alice', profile('alice')),
+      set('drivers/bob', profile('bob')),
+      set('drivers/pending', profile('pending', { status: 'pending' })),
+      set('drivers/legacy', { username: 'legacy', profileComplete: true, status: 'approved' }),
+      set('availability/alice', { updatedAt: serverTimestamp() }),
+    ]);
+  });
+  const txSend = (store, to, senderUid, role, rest) => {
+    const ref = doc(collection(store, 'driverChats', to, 'messages'));
+    return runTransaction(store, (tx) => tx.set(ref, {
+      senderUid, role, text: 'Hi', createdAt: serverTimestamp(), ...rest,
+    })).then(() => ref.id);
+  };
+  const path = (store, uid, id) => doc(store, 'driverChats', uid, 'messages', id);
+  const transcript = (store, uid) => getDocsFromServer(
+    query(collection(store, 'driverChats', uid, 'messages'), orderBy('createdAt', 'desc'), limit(50)),
+  );
+  const sent = await allow(txSend(admin, 'alice', 'ops', 'admin'));
+  await allow(txSend(alice, 'alice', 'alice', 'driver'));
+  assert.equal((await allow(transcript(alice, 'alice'))).size, 2);
+  await deny(transcript(bob, 'alice'));
+  await deny(transcript(impostor, 'alice'));
+  await deny(transcript(unverified, 'alice'));
+  await deny(txSend(bob, 'alice', 'bob', 'driver'));
+  await deny(txSend(alice, 'alice', 'alice', 'admin'));
+  await deny(txSend(alice, 'alice', 'ops', 'driver'));
+  await deny(txSend(impostor, 'alice', 'impostor', 'admin'));
+  await deny(txSend(admin, 'alice', 'ops', 'admin', { text: ' ' }));
+  await deny(txSend(admin, 'alice', 'ops', 'admin', { text: 'x'.repeat(1001) }));
+  await deny(txSend(admin, 'alice', 'ops', 'admin', { recipients: ['alice', 'bob'] }));
+  await deny(txSend(admin, 'alice', 'ops', 'admin', { createdAt: Timestamp.fromMillis(1) }));
+  await deny(txSend(pending, 'pending', 'pending', 'driver'));
+  await deny(txSend(legacy, 'legacy', 'legacy', 'driver'));
+  await deny(txSend(admin, 'bob', 'ops', 'admin'));
+  await deny(updateDoc(path(admin, 'alice', sent), { text: 'edit' }));
+  await deny(deleteDoc(path(admin, 'alice', sent)));
+  await adminWrite((store) => setDoc(doc(store, 'availability/alice'), {
+    updatedAt: Timestamp.fromMillis(Date.now() - 6 * 60_000),
+  }));
+  await deny(txSend(admin, 'alice', 'ops', 'admin'));
+  await allow(txSend(alice, 'alice', 'alice', 'driver'));
+  await allow(transcript(admin, 'alice'));
+  await adminWrite((store) => updateDoc(doc(store, 'drivers/alice'), { status: 'blocked' }));
+  await deny(transcript(alice, 'alice'));
+  await deny(txSend(alice, 'alice', 'alice', 'driver'));
+  await deny(txSend(admin, 'alice', 'ops', 'admin'));
+});

@@ -1,6 +1,6 @@
-import { Bytes, setDoc, doc, writeBatch, serverTimestamp } from './firebase.js?v=2.2.0';
-import { $, show, attempt, message } from './session.js?v=2.2.0';
-import { enabled } from './model.js?v=2.2.0';
+import { Bytes, doc, writeBatch, serverTimestamp } from './firebase.js?v=2.3.0';
+import { $, show, attempt, message } from './session.js?v=2.3.0';
+import { enabled, approved } from './model.js?v=2.3.0';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {
@@ -47,9 +47,22 @@ async function jpeg(file) {
   }
 }
 export function onboarding(db, auth) {
+  $('manageProfile').onsubmit = (e) => {
+    e.preventDefault();
+    attempt(e.submitter, async () => {
+      const user = auth.currentUser;
+      if (!user || !approved(profile) || !navigator.onLine) throw Error('Reconnect to update your profile.');
+      const name = $('manageName').value.trim();
+      const phone = $('managePhone').value.replace(/[\s-]/g, '');
+      if (!name || !/^\+?[0-9]{10,15}$/.test(phone)) throw Error('Enter a name and valid mobile number.');
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'drivers', user.uid), { name, phone });
+      await batch.commit();
+      $('manageStatus').textContent = 'Profile saved.';
+    });
+  };
   const photos = ['portrait', 'front', 'back'];
-  let profile,
-    legacy = false;
+  let profile;
   function clearPhoto(input) {
     const preview = input.nextElementSibling;
     if (preview.hasAttribute('src')) URL.revokeObjectURL(preview.src);
@@ -86,7 +99,7 @@ export function onboarding(db, auth) {
         batch.set(ref, {
           username: name,
           email: user.email,
-          status: 'active',
+          status: 'pending',
           createdAt: serverTimestamp(),
         });
       try {
@@ -108,18 +121,9 @@ export function onboarding(db, auth) {
       const name = $('profileName').value.trim(),
         phone = $('profilePhone').value.replace(/[\s-]/g, ''),
         address = $('address').value.trim();
-      if (!name || (!legacy && address.length < 5) || !/^\+?[0-9]{10,15}$/.test(phone))
+      if (!name || address.length < 5 || !/^\+?[0-9]{10,15}$/.test(phone))
         throw Error('Check your name, full address and mobile number (10–15 digits).');
       if (!navigator.onLine) throw Error('Reconnect to submit your profile.');
-      if (legacy) {
-        return setDoc(doc(db, 'drivers', user.uid), {
-          name,
-          phone,
-          email: user.email,
-          createdAt: serverTimestamp(),
-          status: 'active',
-        });
-      }
       const files = photos.map((id) => $(id).files[0]);
       const data = { address, submittedAt: serverTimestamp() };
       try {
@@ -131,7 +135,7 @@ export function onboarding(db, auth) {
         $('uploadStatus').textContent = 'Saving your profile…';
         const batch = writeBatch(db);
         batch.set(doc(db, 'drivers', user.uid, 'private', 'identity'), data);
-        batch.update(doc(db, 'drivers', user.uid), { name, phone, profileComplete: true });
+        batch.update(doc(db, 'drivers', user.uid), { name, phone, profileComplete: true, status: 'pending' });
         await batch.commit();
       } finally {
         $('uploadStatus').textContent = '';
@@ -144,26 +148,29 @@ export function onboarding(db, auth) {
       reset();
       show('claim', false);
       show('complete', false);
+      show('manage', false);
+      $('manageStatus').textContent = '';
+      $('manageProfile').reset();
     },
     render(d, user, modern) {
-      legacy = !modern && !d?.username;
-      show('verification', !legacy);
-      show('exceptionHint', !legacy);
-      for (const id of ['address', ...photos]) $(id).disabled = legacy;
+      const previous = profile;
       profile = d;
       const blocked = d && !enabled(d.status);
-      const ready = legacy
-        ? !!d && !blocked
-        : !!d?.username && !blocked && (d.profileComplete === true || d.waived === true);
-      const complete = (legacy || !!d?.username) && !blocked && !ready;
-      show('claim', !legacy && !blocked && !d?.username);
+      const ready = modern && approved(d);
+      const complete = modern && !!d?.username && !blocked && !d.profileComplete;
+      show('claim', modern && !blocked && !d?.username);
       if (complete && $('complete').hidden) {
         $('profileName').value = d?.name || '';
         $('profilePhone').value = d?.phone || '';
-        $('contactEmail').textContent = legacy ? user.email : '@' + d.username + ' · ' + user.email;
+        $('contactEmail').textContent = '@' + d.username + ' · ' + user.email;
       }
       if (!complete) reset();
       show('complete', complete);
+      show('manage', ready);
+      if (ready && (!approved(previous) || previous.name !== d.name || previous.phone !== d.phone)) {
+        $('manageName').value = d.name || '';
+        $('managePhone').value = d.phone || '';
+      }
       if (d?.username) {
         try {
           localStorage.setItem(key(d.username), user.email);
@@ -172,12 +179,13 @@ export function onboarding(db, auth) {
         }
       }
       $('sessionName').textContent = d?.name || (d?.username ? '@' + d.username : user.email);
-      $('accountState').textContent = blocked
-        ? 'Account blocked. Contact Call Drivers.'
-        : legacy
-          ? 'Use email until the profile update is enabled.'
-          : '';
-      show('refreshAccount', !!blocked || legacy);
+      $('accountState').textContent = d?.status === 'deleted'
+        ? 'Driver profile removed. Contact Call Drivers if you need help.'
+        : blocked ? 'Account blocked. Contact Call Drivers.'
+        : !modern ? 'Driver review is not available until the new server rules are enabled.'
+        : d?.profileComplete && !ready ? 'Profile submitted. Awaiting admin inspection and approval.'
+        : '';
+      show('refreshAccount', !ready);
       return ready;
     },
   };

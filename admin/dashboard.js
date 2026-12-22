@@ -1,5 +1,6 @@
-import { workbook } from './excel.js?v=2.2.0';
-import { details, displayName, routeFor } from './details.js?v=2.2.0';
+import { mountChat } from '../chat.js?v=2.3.0';
+import { workbook } from './excel.js?v=2.3.0';
+import { details, displayName, routeFor } from './details.js?v=2.3.0';
 import {
   connect,
   supportsProfiles,
@@ -7,23 +8,27 @@ import {
   collection,
   onSnapshot,
   query,
+  limit,
+  orderBy,
+  runTransaction,
   where,
   updateDoc,
   serverTimestamp,
   deleteField,
   writeBatch,
-} from '../firebase.js?v=2.2.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=2.2.0';
+} from '../firebase.js?v=2.3.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=2.3.0';
 import {
   money,
   total,
   reference,
   enabled,
+  approved,
   recent,
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=2.2.0';
+} from '../model.js?v=2.3.0';
 
 const { auth, db } = connect('CD Admin');
 let roleStop,
@@ -58,7 +63,7 @@ function open(user) {
         if (token !== generation || auth.currentUser !== user) return;
         $('accountState').textContent = modern
           ? ''
-          : 'Publish the v2.2 Firestore rules and reload to enable usernames, private profiles, approval exceptions and payment dates.';
+          : 'Publish the v2.3 Firestore rules and reload to enable review, presence and private chat.';
         $('basis').querySelector('[value="paidAt"]').disabled = !modern;
         show('refreshAccount', false);
         show('dashboard', true);
@@ -75,14 +80,25 @@ setup(auth, { open, close, themeKey: 'cd-admin-theme' });
 
 function dashboard(modern) {
   const profiles = new Map(),
-    positions = new Map();
+    positions = new Map(),
+    availability = new Map();
   let map,
     markers,
     firstFix = true,
     reportStop,
     rows = [],
     destroyed = false;
-  const page = details(db, auth, changeAccess, modern);
+  const chat = mountChat($('driverChat'), {db,auth,role:'admin',sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
+  let chatId = '';
+  const readyNow = (uid) => navigator.onLine && approved(profiles.get(uid)) && recent(availability.get(uid));
+  const openChat = (uid) => {
+    const d = profiles.get(uid);
+    if (!approved(d) || auth.currentUser?.uid === uid) return;
+    chatId = uid;
+    chat.open(uid, {name:displayName(d), ready:readyNow(uid)});
+    $('driverChat').scrollIntoView({block:'nearest'});
+  };
+  const page = details(db, auth, changeAccess, removeDriver, openChat, modern);
   let selectedId = '',
     loaded = false;
   const historyFor = (uid) => '#history/' + encodeURIComponent(uid);
@@ -92,6 +108,7 @@ function dashboard(modern) {
     const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
     const historyOpen = location.hash === '#history' || !!historyUid;
     selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
+    if (chatId && chatId !== selectedId) { chatId = ''; chat.close(); }
     show('overview', !historyOpen);
     show('overviewNav', !selectedId);
     show('report', historyOpen);
@@ -117,7 +134,7 @@ function dashboard(modern) {
     }
     if (location.hash !== '#drivers') window.scrollTo(0, 0);
   }
-  const current = (uid) => enabled(profiles.get(uid)?.status) && recent(positions.get(uid));
+  const current = (uid) => readyNow(uid) && recent(positions.get(uid));
   const fail = (e) => {
     close();
     message('Dashboard unavailable. ' + e.code);
@@ -145,21 +162,39 @@ function dashboard(modern) {
     draw();
   }
   function changeAccess(uid, driver) {
+    if (!modern || driver.status === 'deleted') return;
     const blocking = enabled(driver.status);
     if (!confirm((blocking ? 'Block ' : 'Unblock ') + displayName(driver) + '?')) return;
+    const status = blocking ? 'blocked' : approved({...driver,status:'approved'}) ? 'approved' : 'pending';
     const batch = writeBatch(db);
-    batch.update(doc(db, 'drivers', uid), { status: blocking ? 'blocked' : 'active' });
-    if (blocking) batch.delete(doc(db, 'locations', uid));
+    batch.update(doc(db, 'drivers', uid), { status });
+    if (blocking) {
+      batch.delete(doc(db, 'locations', uid));
+      batch.delete(doc(db, 'availability', uid));
+    }
     return batch.commit();
+  }
+  async function removeDriver(uid, driver) {
+    if (!modern || !confirm('Remove '+displayName(driver)+'? This removes profile details and licence photos, and disables app access. Accounting records remain.')) return;
+    if (prompt('Type DELETE to confirm profile removal.') !== 'DELETE') return;
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'drivers', uid), { status:'deleted', deletedAt:serverTimestamp() });
+    batch.delete(doc(db, 'drivers', uid, 'private', 'identity'));
+    batch.delete(doc(db, 'locations', uid));
+    batch.delete(doc(db, 'availability', uid));
+    await batch.commit();
+    location.hash = 'overview';
   }
   function draw() {
     if (!$('report').hidden) return;
-    page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId));
+    if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; }
+    if (chatId) chat.setReady(readyNow(chatId));
+    page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId), readyNow(selectedId));
     const active = [...profiles.keys()].filter(current);
     $('stats').replaceChildren(
       card(profiles.size, 'Registered drivers'),
-      card(active.length, 'Recent GPS'),
-      card(profiles.size - active.length, 'Offline or stale'),
+      card([...profiles.keys()].filter(readyNow).length, 'Ready for trip'),
+      card(active.length, 'Sharing location'),
     );
     const search = $('search').value.trim().toLowerCase();
     const digits = search.replace(/[\s()+-]/g, '');
@@ -178,7 +213,7 @@ function dashboard(modern) {
       const pos = positions.get(uid),
         live = current(uid),
         blocked = !enabled(d.status);
-      const label = blocked ? 'Blocked' : live ? 'Sharing' : pos ? 'Stale' : 'Offline';
+      const label = blocked ? 'Blocked' : !approved(d) ? 'Awaiting review' : readyNow(uid) ? 'Ready for trip' : 'Off duty or offline';
       const item = card(
         displayName(d),
         [d.username && '@' + d.username, d.phone].filter(Boolean).join(' · ') || 'Profile incomplete',
@@ -189,8 +224,12 @@ function dashboard(modern) {
       item.querySelector('strong').replaceChildren(link);
       item.prepend(element('span', label, 'badge ' + label));
       action(item, 'History', () => (location.hash = historyFor(uid)));
-      if (uid !== auth.currentUser.uid)
+      if (modern && uid !== auth.currentUser.uid)
         action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
+      if (readyNow(uid) && uid !== auth.currentUser.uid) action(item, 'Message', () => {
+        location.hash = routeFor(uid);
+        openChat(uid);
+      });
       if (live && map) {
         const point = [pos.latitude, pos.longitude];
         bounds.push(point);
@@ -339,6 +378,7 @@ function dashboard(modern) {
         displayName(a.data()).localeCompare(displayName(b.data())),
       )) {
         const driver = d.data();
+        if (driver.status === 'deleted') continue;
         profiles.set(d.id, driver);
         $('driver').add(
           new Option([displayName(driver), driver.phone].filter(Boolean).join(' · '), d.id),
@@ -363,6 +403,12 @@ function dashboard(modern) {
     },
     fail,
   );
+  const availabilityStop = modern ? onSnapshot(
+    collection(db, 'availability'), {includeMetadataChanges:true}, (snap) => {
+      availability.clear();
+      if (!snap.metadata.fromCache) snap.forEach(d => availability.set(d.id,d.data()));
+      draw();
+    }, fail) : null;
   setupMap();
   window.addEventListener('hashchange', route);
   window.addEventListener('online', draw);
@@ -372,6 +418,8 @@ function dashboard(modern) {
     destroyed = true;
     driverStop();
     locationStop();
+    availabilityStop?.();
+    chat.dispose();
     reportStop?.();
     clearInterval(timer);
     window.removeEventListener('hashchange', route);

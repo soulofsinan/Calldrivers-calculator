@@ -1,6 +1,7 @@
 // Amounts and derived totals are integer paise. Round once, after all deductions.
 export const money = (p) => '₹' + (p / 100).toFixed(2);
 export const total = (amounts) => Math.round((amounts.reduce((sum, p) => sum + p - 5000, 0) * 13) / 100);
+export const approved = (d) => d?.status === 'approved' && d.profileComplete === true && !!d.username && typeof d.reviewedAt?.toMillis === 'function';
 export const enabled = (status) => ['active', 'pending', 'approved'].includes(status);
 export const recent = (location, now = Date.now()) => {
   const age = now - location?.updatedAt?.toMillis();

@@ -1,30 +1,32 @@
-import { saveNumbered } from './numbered.js?v=2.2.0';
-import './calculator.js?v=2.2.0';
+import { mountChat } from './chat.js?v=2.3.0';
+import { saveNumbered } from './numbered.js?v=2.3.0';
+import './calculator.js?v=2.3.0';
 import {
   connect,
   supportsProfiles,
   createUserWithEmailAndPassword,
   sendEmailVerification,
   doc,
-  setDoc,
   runTransaction,
   getDocFromServer,
   collection,
   query,
+  limit,
+  orderBy,
   where,
   onSnapshot,
   serverTimestamp,
-} from './firebase.js?v=2.2.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=2.2.0';
-import { money, total, stamp, reference } from './model.js?v=2.2.0';
-import { locationSharing } from './location.js?v=2.2.0';
-import { onboarding, resolveEmail } from './profile.js?v=2.2.0';
+} from './firebase.js?v=2.3.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=2.3.0';
+import { money, total, stamp, reference } from './model.js?v=2.3.0';
+import { locationSharing } from './location.js?v=2.3.0';
+import { onboarding, resolveEmail } from './profile.js?v=2.3.0';
 
 const { auth, db } = connect('CD Drivers');
+const chat = mountChat($('driverChat'), {db,auth,role:'driver',sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
 const gps = locationSharing(db, auth);
 const profile = onboarding(db, auth);
-let numbered = false,
-  signature,
+let signature,
   versionCheck = 0,
   unsubscribe,
   historyStop,
@@ -93,11 +95,15 @@ function access(allowed) {
   show('calculator', active);
   show('reset', active);
   if (!active) {
+    chat.close();
     gps.end();
     window.cdReset();
     $('past').open = false;
   }
-  if (active) gps.open();
+  if (active) {
+    gps.open();
+    chat.open(auth.currentUser.uid);
+  }
   history();
   syncSend();
 }
@@ -128,7 +134,6 @@ async function open(user) {
       if (version === lastProfile) return;
       lastProfile = version;
       message('');
-      numbered = modern;
       signature = snap.data()?.username ? '@' + snap.data().username : snap.data()?.name;
       access(profile.render(snap.data(), user, modern));
     },
@@ -167,18 +172,13 @@ $('wa1').onclick = async (e) => {
       status: 'pending',
       createdAt: serverTimestamp(),
     };
-    let code = '';
-    if (numbered) {
-      code = reference(
-        await saveNumbered(db, record, () => active && user === auth.currentUser, {
-          doc,
-          runTransaction,
-          getDocFromServer,
-        }),
-      );
-    } else {
-      await setDoc(doc(collection(db, 'calculations')), record);
-    }
+    const code = reference(
+      await saveNumbered(db, record, () => active && user === auth.currentUser, {
+        doc,
+        runTransaction,
+        getDocFromServer,
+      }),
+    );
     if (!active || user !== auth.currentUser) return;
     if (window.cdDraft === draft) window.cdReset();
     $('saveStatus').textContent = (code ? code + ' · ' : '') + 'Saved as pending. Opening WhatsApp…';

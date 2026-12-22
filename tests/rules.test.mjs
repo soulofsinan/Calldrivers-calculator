@@ -49,7 +49,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     username: 'alice',
     email: 'alice@example.org',
     createdAt: serverTimestamp(),
-    status: 'active',
+    status: 'pending',
   };
   const calc = {
     uid: 'alice',
@@ -136,9 +136,8 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await deny(setDoc(location(alice), fix));
     await deny(updateDoc(driver(alice), { waived: true }));
     await deny(updateDoc(driver(alice), { profileComplete: true }));
-    await allow(updateDoc(driver(admin), { waived: true }));
-    await allow(setDoc(location(alice), fix));
-    await allow(updateDoc(driver(admin), { waived: false }));
+    await deny(updateDoc(driver(admin), { waived: true }));
+    await deny(updateDoc(driver(admin), { status:'approved', reviewedAt:serverTimestamp() }));
     await deny(setDoc(location(alice), fix));
     await deny(finish({ address: ' ' }));
     await deny(finish({ portrait: 'bad' }));
@@ -147,6 +146,11 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await deny(finish({}, { phone: '123' }));
     await deny(finish({}, { status: 'blocked' }));
     await allow(finish());
+    await deny(submit(alice, 1));
+    await deny(updateDoc(driver(alice), { status:'approved', reviewedAt:serverTimestamp() }));
+    await allow(updateDoc(driver(admin), { status:'approved', reviewedAt:serverTimestamp() }));
+    await allow(updateDoc(driver(alice), { name:'Alice Updated', phone:'9876543211' }));
+    await deny(updateDoc(driver(alice), { reviewedAt:serverTimestamp() }));
     await allow(getDoc(identity(alice)));
     await allow(getDoc(identity(admin)));
     await deny(getDoc(identity(bob)));
@@ -205,18 +209,27 @@ test('access matrix against isolated Firestore emulator', async (t) => {
       { other: 1 },
     ])
       await deny(setDoc(location(alice), { ...fix, ...patch }));
-    await allow(setDoc(location(alice), fix));
+    await deny(setDoc(location(alice),fix));
+    const withDuty=writeBatch(alice);
+    withDuty.set(doc(alice,'availability/alice'),{updatedAt:serverTimestamp()});
+    withDuty.set(location(alice),fix);
+    await allow(withDuty.commit());
     await allow(getDoc(location(alice)));
     await deny(getDoc(location(bob)));
     await deny(getDocs(collection(alice, 'locations')));
     await allow(getDocs(collection(admin, 'locations')));
-    await allow(updateDoc(driver(admin), { status: 'blocked' }));
+    await deny(updateDoc(driver(admin), { status:'blocked' }));
+    const block = writeBatch(admin);
+    block.update(driver(admin),{status:'blocked'});
+    block.delete(location(admin));
+    block.delete(doc(admin,'availability/alice'));
+    await allow(block.commit());
     await deny(updateDoc(driver(alice), { status: 'active' }));
     await deny(deleteDoc(driver(alice)));
     await deny(submit(alice, 3));
     await deny(setDoc(location(alice), fix));
     await allow(deleteDoc(location(alice)));
-    await allow(updateDoc(driver(admin), { status: 'active' }));
+    await allow(updateDoc(driver(admin), { status: 'approved' }));
   });
   await t.test('existing profiles', async () => {
     await env.withSecurityRulesDisabled((ctx) =>
@@ -232,22 +245,35 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     adopt.set(doc(bob, 'usernames/bob'), { uid: 'bob' });
     await allow(adopt.commit());
     await deny(setDoc(doc(bob, 'locations/bob'), fix));
-    let n = 3;
-    for (const status of ['pending', 'approved', 'unknown']) {
-      await env.withSecurityRulesDisabled((ctx) => updateDoc(driver(ctx.firestore()), { status }));
-      const check = status === 'unknown' ? deny : allow;
-      await check(submit(alice, n++));
-      await check(setDoc(location(alice), fix));
+    for (const status of ['pending','active','approved']) {
+      await env.withSecurityRulesDisabled(ctx => updateDoc(driver(ctx.firestore()), {status,reviewedAt:deleteField()}));
+      await deny(submit(alice,3));
     }
   });
   await t.test('concurrent submissions reserve consecutive references', async () => {
-    await allow(updateDoc(driver(admin), { status: 'active' }));
-    await allow(updateDoc(doc(admin, 'drivers/bob'), { waived: true }));
+    await allow(updateDoc(driver(admin), { status:'approved', reviewedAt:serverTimestamp() }));
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(),'drivers/bob'),{status:'approved',profileComplete:true,reviewedAt:serverTimestamp()}));
     const save = (db, uid) =>
       saveNumbered(db, { ...calc, uid }, () => true, { doc, runTransaction, getDocFromServer });
     const result = await Promise.all([save(alice, 'alice'), save(bob, 'bob')]);
-    assert.deepEqual(result.sort(), [5, 6]);
-    await deny(updateDoc(doc(admin, 'calculations/cd-5'), { number: 100 }));
+    assert.deepEqual(result.sort(), [3, 4]);
+    await deny(updateDoc(doc(admin, 'calculations/cd-3'), { number: 100 }));
     await deny(getDoc(counter(anon)));
   });
+  await t.test('removal wipes identity but retains admin accounting records', async () => {
+    const data={ status:'deleted',deletedAt:serverTimestamp() };
+    await deny(setDoc(driver(alice),data));
+    await deny(setDoc(driver(admin),data));
+    const b=writeBatch(admin);
+    b.set(driver(admin),data);
+    b.delete(identity(admin));
+    b.delete(doc(admin,'availability/alice'));
+    b.delete(location(admin));
+    await allow(b.commit());
+    await deny(getDoc(identity(alice)));
+    await deny(submit(alice,5));
+    await deny(updateDoc(driver(admin),{status:'approved',reviewedAt:serverTimestamp()}));
+    await allow(getDoc(record(admin)));
+  });
+
 });

@@ -1,38 +1,67 @@
-Call Drivers v2.2.0
-Project call-drivers-app · GitHub Pages · Spark
+Call Drivers v2.3.0
+Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
-Release and setup
-1. Keep the existing Firebase Authentication users, default Cloud Firestore database in asia-south1, and admins/{uid} documents. No billing change or new admin account is needed. Confirm Email/Password is enabled and soulofsinan.github.io appears in Authentication > Settings > Authorized domains.
-2. Publish the site from main / (root) and coordinate the rules update. Under the v2.1 rules the site still supports the previous email, contact, calculation and manual payment flow. Usernames, private documents, waivers, payment timestamps and CD numbers need the new rules. A verified get on the reserved and empty usernames/_schema path checks support. Do not create that document.
-3. On iPhone open console.firebase.google.com in Safari. Request Desktop Website if needed. Select call-drivers-app > Firestore Database > Rules. Save the old rules and check for other collections. This ruleset denies all unlisted access. Paste all of firestore.rules and tap Publish. No Firebase admin credentials belong in the repository.
-4. Reopen both apps to load the new configuration. On iPhone, install each separately from Safari with Share > Add to Home Screen. On Android, use Install app in Chrome.
-   https://soulofsinan.github.io/Calldrivers-calculator/
-   https://soulofsinan.github.io/Calldrivers-calculator/admin/
-5. Verify v2.2.0 in both footers. Test an account with synthetic photos before onboarding drivers. Use 730 + 300 to check ₹120.90. Check GPS consent, username login, blocking, payment changes and Excel export. Confirm receipt independently before marking a calculation paid.
+Release checklist
+- This release needs the matching firestore.rules. Back up current rules and
+  verify collection requirements before publishing. Test on the local emulator
+  with synthetic accounts/photos before changing production.
+- Prepare existing drivers for a review: profiles with uploaded photos still
+  need inspection and approval in CD Admin; incomplete profiles need all three
+  photos first. Existing waivers no longer unlock the calculator. Roll the web
+  release and Firebase rules out together, since the newer client deliberately
+  keeps driver features closed on older rules. Reopen both apps after release.
+- Preserve Firebase Auth users, the default Firestore database, admins/{uid}
+  assignments, calculation history and counters. Keep the GitHub Pages origin
+  in Authentication > Authorized domains. Never add service credentials to Git.
+- Driver: https://soulofsinan.github.io/Calldrivers-calculator/
+  Admin:  https://soulofsinan.github.io/Calldrivers-calculator/admin/
+  Install both separately from the phone browser if desired.
 
-Driver sign-in and identity
-- Verify the email, then choose a permanent username. Existing verified drivers also choose one on their next visit. Names are unique across the project, case insensitive and reserved by an atomic write. Only the UID is stored under usernames/{name}. The index cannot be read by clients. Firebase still authenticates using email and password. The device remembers the email for each verified username in local storage. Enter email once per new browser, Home Screen storage area or after clearing site data. Use personal devices only. Sign-out clears the session and location consent. Clearing site data also removes remembered email addresses.
-- The driver session persists until explicit sign-out, unless Firebase invalidates it or the browser clears storage. Admin uses a separate tab session. Both paths share a web origin. Keep all code hosted on that origin trusted.
-- New and existing drivers complete a name, mobile number, address, portrait and both licence sides. Admin can open the driver and select Approve without documents to waive these details, or Require profile to revoke the exception. A waiver never bypasses email verification, username reservation or blocking. Existing accounts and older calculations are preserved. Legacy approved and pending statuses still require the new profile or waiver. An explicit unblock writes active.
-- Private address and JPEG bytes are in drivers/{uid}/private/identity. Only the verified owner and verified admins can read them. The app re-encodes locally, strips image metadata and limits each JPEG to 280 KiB. Firestore rules verify presence, types and sizes. They cannot check whether the pictures are genuine. Review documents yourself. Publish a privacy and retention notice before collecting personal data and arrange secure removal when no longer needed. There is no automatic expiry. Each complete profile can consume about 840 KiB before database overhead. Monitor Spark storage and downloads.
+Driver workflow and privacy
+- Verify email, claim a username, then submit name, phone, address, portrait,
+  licence front and licence back. Photos are re-encoded locally and metadata is
+  stripped. The registered user sees Awaiting admin inspection until approved.
+- Admin selects the driver > Inspect licence and profile, verifies each document,
+  then clicks Approve driver. Calculator, profile editing, duty, and private chat
+  unlock. Drivers can update name and mobile number without editing the licence.
+- Location is at the bottom. Ready for trip marks the driver available. On the
+  prompt choose Allow to request phone/browser permission, or Not now to be
+  available without GPS. Enable location is available again if permission was
+  skipped or denied. If no phone prompt appears, enable Location Services and
+  check the website's permission. GPS updates are limited to foreground,
+  on-duty use, and stop when going off duty. A locked or closed phone can pause
+  updates. Admin treats availability or position older than 5 minutes as stale.
+- Admin selects one approved driver. Admin can send only while that driver is
+  Ready for trip; a driver has only their own thread with Admin and can reply
+  while off duty. No broadcasts, WhatsApp chat integration, or push notifications.
+- Block removes active duty/GPS and revokes access. Unblock restores a previous
+  review only if one exists. Delete Driver removes the profile and the three
+  photos, clears duty/GPS, and leaves a disabled UID tombstone. It does not
+  delete the Firebase Auth login record, reserved username, historical chat
+  records, or accounting history. The app denies chat access for removed users.
+  Use an authorized administrative retention process for permanent deletion.
 
-GPS
-- On first eligible use the app asks to share location with administrators. Consent is remembered on that device. Not now leaves sharing off. Reopening prompts again after a decline. Revoke location permission in browser settings or sign out to stop sharing. Sign-out needs connectivity to clear a shared fix. A blocked account cannot submit or share. Admin blocking also removes the position.
-- Each successful fix replaces locations/{uid}. The app attempts an update about every two minutes and resumes when visible. A locked phone, background tab or closed app can stop updates. The map excludes fixes older than five minutes. Driver details show the timestamp and label stale fixes. A forced close can leave a stale position. Use one active device per driver. There is no background service or automatic server expiry.
-- Leaflet and OpenStreetMap supply the map. The tile provider sees the map area and viewer IP. Names, phone numbers and markers stay in the app. Observe the OpenStreetMap tile policy. Monitor Firestore usage, especially with multiple dashboards. Eight active hours cost roughly 240 location writes per driver.
+Where data lives
+- Firebase Authentication: credentials and verified email.
+- Cloud Firestore: drivers/{uid} is the managed profile; the address and three
+  private JPEGs are in drivers/{uid}/private/identity (max 280 KiB each).
+  Access is restricted to the verified owner and authorized admins.
+- availability/{uid} is the last Ready check-in; locations/{uid} is only the
+  latest opted-in fix, not a route history. Admin map uses OpenStreetMap tiles,
+  whose provider sees the viewer IP and map area.
+- driverChats/{uid}/messages stores one driver's private chat. No photo, address,
+  chat, or GPS data belongs in the public GitHub repo or financial exports.
+- Publish a clear privacy and retention notice before collecting real documents
+  or live location. Restrict admin accounts and monitor Firestore storage and
+  read/write limits. Off-duty and logged-out sessions do not refresh presence.
 
-Calculations and history
-- Enter 1–20 amounts of ₹50 to ₹1,000,000,000. Amounts are integer paise. Send to CD commits a pending calculation and advances counters/calculations in one transaction, then opens WhatsApp with the summary, @username and a reference such as CD00000001. Drivers still tap Send inside WhatsApp. Reopen WhatsApp retries the handoff without a duplicate calculation. No delivery or payment is inferred.
-- CD numbers start at 1 for the first new submission under the updated rules and are shared across all drivers. Do not reset the counter. Historical calculations retain their original IDs and have blank reference cells. Each numbered submission adds a counter read and write. No paid integrations are used.
-- In CD Admin, History opens today's transactions. History on a driver opens that driver's transactions. Switch among daily, monthly and all time. Calculations filters by submission date. Marked paid filters by the time an admin recorded receipt. All dates use India time. Reverting a payment to pending clears its paid timestamp. Old payments without timestamps remain under Calculations. Excel (.xlsx) downloads the selected records with Drivers and Calculations sheets. Restrict access to downloaded files. No licence image, address or GPS data is exported.
-
-Local verification from the repository root
-Use Node 22+ and Java 21. Testing dependencies are separate from the published site.
+Local verification (Node 22+, Java 21)
   npm install --no-save --package-lock=false firebase@11.10.0 @firebase/rules-unit-testing@4.0.1 firebase-tools@14.27.0 playwright
   npx playwright install chromium
-  node tests/model.test.mjs
-  node tests/pwa.test.mjs
-  node tests/excel.test.mjs
-  npx firebase emulators:exec --project demo-cd --only auth,firestore "node tests/rules.test.mjs && node tests/browser.cjs"
-
-The rules test resets the isolated local demo-cd emulator. Browser tests load the site's Firebase SDK 13.5.1, use local emulators, synthetic images and GPS and intercept WhatsApp navigation. Set CHROME_PATH for an installed Chromium. Verify production email delivery, real-device GPS permissions, WhatsApp handoff and Home Screen installation separately.
+  node --test tests/model.test.mjs tests/pwa.test.mjs tests/excel.test.mjs tests/location.test.mjs tests/chat.test.mjs
+  npx firebase emulators:exec --project demo-cd --only auth,firestore "node --test tests/rules.test.mjs tests/chat.rules.test.mjs && node tests/browser.cjs"
+Set CHROME_PATH if using system Chromium. Browser testing uses synthetic GPS
+and photos and intercepts WhatsApp navigation. On a physical iPhone separately
+verify the permission from Safari and the Home Screen app; verify production
+email delivery and the WhatsApp handoff using a test driver. Check 730 + 300 =
+₹120.90, and verify independently before marking any real calculation paid.

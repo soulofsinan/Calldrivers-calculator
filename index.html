@@ -18,7 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=2.2.0" />
+    <link rel="stylesheet" href="./styles.css?v=2.3.0" />
+    <link rel="stylesheet" href="./chat.css?v=2.3.0" />
   </head>
   <body>
     <main>
@@ -189,49 +190,13 @@
               /></label>
             </div>
           </div>
-          <button class="primary">Save and continue</button>
+          <button class="primary">Submit for approval</button>
           <p id="uploadStatus" class="small" role="status"></p>
-          <p class="small" id="exceptionHint">
-            Unable to provide these details? Ask Call Drivers to approve an exception using your
-            username. This page updates automatically.
-          </p>
+          <p class="small">The calculator and private chat unlock after an admin inspects all three photos and approves you.</p>
         </form>
         <p id="accountError" role="status" class="small"></p>
       </section>
       <section id="calculator" hidden>
-        <section id="duty">
-          <div>
-            <strong id="dutyState">Location</strong>
-            <p id="gps" role="status" class="small"></p>
-            <details>
-              <summary>Location privacy</summary>
-              <p class="small">
-                Only you and authorised Call Drivers administrators can see your latest precise location.
-                To stop sharing, revoke Location in browser settings or sign out. Updates may pause when
-                the app is hidden or locked.
-              </p>
-            </details>
-          </div>
-        </section>
-        <dialog id="consent" aria-labelledby="consentTitle">
-          <form method="dialog">
-            <h2 id="consentTitle">Share your location?</h2>
-            <p>
-              Call Drivers administrators will see your latest precise location, accuracy and update time
-              on their map.
-            </p>
-            <p>
-              Share every two minutes while this app is open, including in the background when your phone
-              allows it. Sharing resumes when you reopen the app on this device.
-            </p>
-            <p class="small">
-              To stop, sign out or revoke location access in browser settings. Closing the app may leave
-              your last position stored.
-            </p>
-            <button class="primary" value="allow">Allow location sharing</button>
-            <button class="flat" value="skip">Not now</button>
-          </form>
-        </dialog>
         <form id="entryForm">
           <label for="amount">Amount (₹)</label>
           <div class="entry">
@@ -291,12 +256,38 @@
           <summary>My calculation history</summary>
           <div id="history"></div>
         </details>
+        <section id="driverChat" hidden></section>
+        <details id="manage" class="details" hidden>
+          <summary>Manage profile</summary>
+          <form id="manageProfile">
+            <label for="manageName">Name</label>
+            <input id="manageName" required maxlength="80" autocomplete="name" />
+            <label for="managePhone">Mobile number</label>
+            <input id="managePhone" type="tel" required maxlength="20" autocomplete="tel" />
+            <button type="submit">Save profile</button>
+            <p class="small" id="manageStatus" role="status"></p>
+          </form>
+        </details>
+        <section id="duty">
+          <h2 id="dutyState">Off duty</h2>
+          <p id="gps" role="status" class="small"></p>
+          <button type="button" id="dutyToggle">Ready for trip</button>
+          <button type="button" id="gpsEnable" hidden>Enable location</button>
+        </section>
+        <dialog id="consent" aria-labelledby="consentTitle">
+          <form method="dialog">
+            <h2 id="consentTitle">Share your location?</h2>
+            <p>Only Call Drivers administrators can see your location while you're on duty. Select Allow to get the phone's location prompt. Going off duty stops sharing.</p>
+            <button value="skip">Not now</button>
+            <button value="allow">Allow</button>
+          </form>
+        </dialog>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v2.2.0</footer>
+      <footer class="version-footer">v2.3.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=2.2.0').catch(
+      import('./accounts.js?v=2.3.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

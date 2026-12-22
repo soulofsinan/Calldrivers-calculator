@@ -1,24 +1,20 @@
-import { doc, deleteDoc, runTransaction, serverTimestamp } from './firebase.js?v=2.2.0';
-import { $, message } from './session.js?v=2.2.0';
+import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=2.3.0';
+import { $, message } from './session.js?v=2.3.0';
 
 const interval = 120000;
 export function locationSharing(db, auth) {
-  const dialog = $('consent');
-  let session, asked, cleanup;
+  const dialog = $('consent'),
+    ready = $('dutyToggle'),
+    locate = $('gpsEnable');
+  let opened, session, cleanup, pendingCleanup;
   function status(title, detail, sharing = false) {
     $('duty').classList.toggle('sharing', sharing);
     $('dutyState').textContent = title;
     $('gps').textContent = detail;
-  }
-  function preference(uid, value) {
-    try {
-      const key = 'cd-location-consent:' + uid;
-      if (value === true) localStorage.setItem(key, 'yes');
-      if (value === false) localStorage.removeItem(key);
-      return localStorage.getItem(key) === 'yes';
-    } catch {
-      return false;
-    }
+    ready.textContent = session ? 'Go off duty' : 'Ready for trip';
+    ready.setAttribute('aria-pressed', String(!!session));
+    ready.disabled = !!cleanup;
+    locate.hidden = !session || session.gps;
   }
   function marker(uid, value) {
     try {
@@ -30,123 +26,206 @@ export function locationSharing(db, auth) {
       return false;
     }
   }
-  function stop(uid, force = false) {
+  function target(s) {
+    return session === s && auth.currentUser?.uid === s.uid && !$('calculator').hidden;
+  }
+  function disableGPS(s) {
+    s.gps = false;
+    s.fix = null;
+    if (s.permission) s.permission.onchange = null;
+    s.permission = null;
+  }
+  function remove(uid, onlyGPS = false) {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'locations', uid));
+    if (!onlyGPS) batch.delete(doc(db, 'availability', uid));
+    return batch.commit();
+  }
+  function stop(uid) {
     if (cleanup) return cleanup;
     const old = session;
-    clearInterval(old?.timer);
-    if (old?.permission) old.permission.onchange = null;
+    if (old) {
+      clearInterval(old.timer);
+      disableGPS(old);
+    }
     session = null;
-    if (!uid || (!old && !force && !marker(uid))) return;
+    if (dialog.open) dialog.close();
+    if (!uid || (!old && !marker(uid) && pendingCleanup !== uid)) return;
+    pendingCleanup = uid;
     cleanup = (async () => {
       await old?.write?.catch(() => {});
-      await deleteDoc(doc(db, 'locations', uid));
+      await old?.removeGPS?.catch(() => {});
+      await remove(uid);
       marker(uid, false);
-    })().finally(() => (cleanup = null));
+      if (pendingCleanup === uid) pendingCleanup = null;
+    })().finally(() => {
+      cleanup = null;
+      if (opened === uid && !session)
+        status('Off duty', pendingCleanup === uid ? 'Could not clear your last status. Try again online.' : 'Location is not shared.');
+    });
     return cleanup;
   }
-  function denied(s) {
-    if (session !== s) return;
-    preference(s.uid, false);
-    status('Location permission denied', 'Allow location in browser settings and reopen to share.');
-    stop(s.uid)?.catch(() =>
-      message('Could not remove the last position. Reconnect and sign out to retry.'),
+  function deny(s) {
+    if (!target(s) || !s.gps) return;
+    disableGPS(s);
+    status(
+      s.online ? 'Ready for trip' : 'Going on duty…',
+      'Location is off. Turn on Location Services and allow this site in your phone settings, then tap Enable location.',
+    );
+    const previous = s.write;
+    const removal = (async () => {
+      await previous?.catch(() => {});
+      if (target(s)) await remove(s.uid, true);
+    })();
+    s.removeGPS = removal;
+    removal.catch(() => message('Could not clear the previous position. Reconnect or go off duty to retry.'));
+  }
+  function getFix() {
+    if (!navigator.geolocation || !window.isSecureContext)
+      return Promise.resolve({ error: { message: 'Open the secure HTTPS site on a phone with Location Services.' } });
+    // Request from the button click, before awaiting network or permission checks.
+    return new Promise((done) => {
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (point) => done({ point }),
+          (error) => done({ error }),
+          { timeout: 20000, maximumAge: 0, enableHighAccuracy: true },
+        );
+      } catch (error) {
+        done({ error });
+      }
+    });
+  }
+  function commit(s, point) {
+    return runTransaction(
+      db,
+      async (tx) => {
+        if (!target(s)) throw Error('Off duty');
+        tx.set(doc(db, 'availability', s.uid), { updatedAt: serverTimestamp() });
+        if (point && s.gps && Date.now() - point.timestamp <= 60000) {
+          const { latitude, longitude, accuracy } = point.coords;
+          tx.set(doc(db, 'locations', s.uid), {
+            latitude, longitude, accuracy, updatedAt: serverTimestamp(),
+          });
+          return accuracy;
+        }
+      },
+      { maxAttempts: 1 },
     );
   }
   async function sample(s) {
-    if (session !== s || s.busy) return;
-    if (!navigator.onLine) return status('Offline', 'Updates paused until you reconnect.');
+    if (!target(s) || s.busy || document.hidden) return;
+    if (!navigator.onLine) return status('Offline', 'Updates paused until you reconnect. Go off duty to stop sharing.');
     s.busy = true;
     s.attempt = Date.now();
+    const initialFix = s.fix;
     try {
-      const point = await new Promise((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          timeout: 20000,
-          maximumAge: 0,
-          enableHighAccuracy: true,
-        }),
-      );
-      if (session !== s) return;
-      const { latitude, longitude, accuracy } = point.coords;
-      s.write = runTransaction(
-        db,
-        async (tx) => {
-          if (session !== s || auth.currentUser?.uid !== s.uid || Date.now() - point.timestamp > 60000)
-            throw Error('Expired fix');
-          tx.set(doc(db, 'locations', s.uid), {
-            latitude,
-            longitude,
-            accuracy,
-            updatedAt: serverTimestamp(),
-          });
-        },
-        { maxAttempts: 1 },
-      );
+      await s.removeGPS?.catch(() => {});
+      if (!target(s)) return;
+      s.write = commit(s);
       await s.write;
-      if (session === s)
-        status(
-          'Sharing location',
-          'Updated ' + new Date().toLocaleTimeString() + ' · ±' + Math.round(accuracy) + ' m',
-          true,
-        );
+      if (!target(s)) return;
+      s.online = true;
+      if (!s.gps) return status('Ready for trip', s.denied ? 'Location is off. Check your phone and browser location settings, then tap Enable location.' : 'Admin can see you are available. Location is off.');
+      status('Ready for trip', 'Waiting for a GPS fix…');
+      const fix = s.fix ?? getFix();
+      s.fix = fix;
+      const { point, error } = await fix;
+      if (!target(s) || !s.gps || s.fix !== fix) return;
+      s.fix = null;
+      if (error?.code === 1 || !window.isSecureContext || !navigator.geolocation) {
+        s.denied = true;
+        deny(s);
+      } else if (error) {
+        status('Ready for trip', 'No GPS fix. Check Location Services and move outdoors. Retrying in 2 minutes.');
+      } else {
+        s.write = commit(s, point);
+        const accuracy = await s.write;
+        if (target(s) && s.gps)
+          status('Ready for trip', accuracy === undefined ? 'Waiting for a fresh GPS fix…' : 'Location shared at ' + new Date().toLocaleTimeString() + ' · ±' + Math.round(accuracy) + ' m', accuracy !== undefined);
+      }
     } catch (e) {
-      if (session !== s) return;
-      if (e.code === 1) denied(s);
-      else if (e.code === 'permission-denied') {
-        status('Sharing stopped', 'Access denied. Contact Call Drivers.');
-        stop(s.uid)?.catch(() => message('Sign out to retry location removal.'));
-      } else status('Location unavailable', 'Check GPS and connection. Retrying in 2 minutes.');
+      if (target(s))
+        status('Availability not confirmed', e.code === 'permission-denied' ? 'Access denied. Contact Call Drivers or try going off duty.' : 'Could not confirm availability. Check your connection; retrying in 2 minutes.');
     } finally {
       s.busy = false;
+      if (target(s) && s.fix && s.fix !== initialFix) sample(s);
+      else if (s.fix === initialFix) s.fix = null;
     }
   }
-  async function start(uid) {
-    if (cleanup) await cleanup.catch(() => {});
-    if (session || uid !== auth.currentUser?.uid || $('calculator').hidden) return;
-    const s = (session = { uid, attempt: 0 });
-    marker(uid, true);
-    status('Location sharing enabled', 'Waiting for GPS…', true);
-    s.timer = setInterval(() => sample(s), interval);
+  function enable(s) {
+    if (!target(s) || s.gps) return;
+    s.denied = false;
+    s.gps = true;
+    s.fix = getFix();
+    status('Ready for trip', 'Allow location when your phone or browser asks.');
     sample(s);
-    try {
-      const permission = await navigator.permissions.query({ name: 'geolocation' });
-      if (session !== s) return;
+    navigator.permissions?.query({ name: 'geolocation' }).then((permission) => {
+      if (!target(s) || !s.gps) return;
       s.permission = permission;
       permission.onchange = () => {
-        if (permission.state !== 'granted') denied(s);
+        if (permission.state !== 'granted') {
+          s.denied = true;
+          deny(s);
+        }
       };
-      if (permission.state === 'denied') denied(s);
-    } catch {} // Some versions of Safari rely on the geolocation callback instead.
+    }).catch(() => {}); // The geolocation callback is authoritative for the initial request.
   }
-  dialog.onclose = () => {
-    if (!asked || asked !== auth.currentUser?.uid || $('calculator').hidden) return;
-    if (dialog.returnValue === 'allow') {
-      preference(asked, true);
-      start(asked);
-    } else status('Location not shared', 'Reopen the app to review location permission.');
-  };
-  function open() {
-    const uid = auth.currentUser.uid;
-    if (session || asked === uid) return;
-    asked = uid;
-    if (!navigator.geolocation)
-      return status('Location unavailable', 'Your browser does not support GPS.');
-    if (preference(uid)) return start(uid);
-    stop(uid)?.catch(() => message('Could not remove your previous location.'));
-    status('Location not shared', 'Waiting for consent.');
+  function start() {
+    const uid = opened;
+    if (cleanup || session || !uid || auth.currentUser?.uid !== uid || $('calculator').hidden) return;
+    if (!navigator.onLine) return status('Off duty', 'Reconnect before going on duty.');
+    const s = (session = { uid, attempt: 0 });
+    marker(uid, true);
+    status('Going on duty…', 'Confirming your availability.');
+    s.timer = setInterval(() => sample(s), interval);
+    sample(s);
     dialog.returnValue = 'skip';
     dialog.showModal();
   }
-  function end() {
-    const uid = session?.uid || asked;
-    asked = null;
+  ready.onclick = () => {
+    if (!session) {
+      if (pendingCleanup === opened) {
+        stop(opened)?.catch(() => message('Could not clear your last status. Reconnect and try again.'));
+        return;
+      }
+      start();
+      return;
+    }
+    const uid = session.uid;
+    stop(uid)?.catch(() => message('Could not clear your last status. Reconnect and try again.'));
+    status('Going off duty…', 'Stopped GPS updates. Clearing your last status.');
+  };
+  locate.onclick = () => {
+    if (session && !dialog.open) {
+      dialog.returnValue = 'skip';
+      dialog.showModal();
+    }
+  };
+  dialog.querySelector('button[value="allow"]').onclick = (event) => {
+    event.preventDefault();
+    if (session) enable(session);
     dialog.close();
-    stop(uid)?.catch(() => message('Reconnect to clear your last position.'));
+  };
+  function open() {
+    const uid = auth.currentUser?.uid;
+    if (!uid || opened === uid) return;
+    opened = uid;
+    stop(uid)?.catch(() => message('Could not clear your previous duty status. Reconnect and try again.'));
+    status('Off duty', cleanup ? 'Clearing your previous duty status…' : 'Choose Ready for trip to tell admin you are available.');
+  }
+  function end() {
+    const uid = session?.uid || opened;
+    opened = null;
+    stop(uid)?.catch(() => message('Reconnect to clear your last duty status.'));
   }
   window.addEventListener('offline', () => {
-    if (session) status('Offline', 'Updates paused until you reconnect.');
+    if (session) status('Offline', 'Updates paused until you reconnect. Go off duty to stop sharing.');
   });
   window.addEventListener('online', () => {
     if (session) sample(session);
+    else if (pendingCleanup && auth.currentUser?.uid === pendingCleanup)
+      stop(pendingCleanup)?.catch(() => {});
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && session && Date.now() - session.attempt >= interval) sample(session);
@@ -155,14 +234,8 @@ export function locationSharing(db, auth) {
     open,
     end,
     async logout() {
-      const uid = auth.currentUser.uid;
-      preference(uid, false);
-      asked = null;
-      dialog.close();
-      const warning = setTimeout(
-        () => message('Waiting for a connection to remove the last position.'),
-        5000,
-      );
+      const uid = auth.currentUser?.uid;
+      const warning = setTimeout(() => message('Waiting for a connection to clear your last duty status.'), 5000);
       try {
         await stop(uid);
       } finally {

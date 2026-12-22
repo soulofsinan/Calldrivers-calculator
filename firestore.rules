@@ -23,8 +23,26 @@ service cloud.firestore {
     }
     function enabled(uid) {
       let d = getAfter(/databases/$(database)/documents/drivers/$(uid)).data;
-      return active(d) && d.username is string &&
-        (d.get('profileComplete',false) == true || d.get('waived',false) == true);
+      return approved(d);
+    }
+    function approved(d) {
+      return d.status == 'approved' && validUsername(d.get('username','')) &&
+        d.get('profileComplete',false) == true && d.get('reviewedAt',null) is timestamp;
+    }
+    function reviewReady(uid,d) {
+      let identity = get(/databases/$(database)/documents/drivers/$(uid)/private/identity).data;
+      return d.get('profileComplete',false) == true && validUsername(d.get('username','')) &&
+        validContact(d) && validPhoto(identity.portrait) && validPhoto(identity.front) &&
+        validPhoto(identity.back);
+    }
+    function cleanupDuty(uid) {
+      return !existsAfter(/databases/$(database)/documents/availability/$(uid)) &&
+        !existsAfter(/databases/$(database)/documents/locations/$(uid));
+    }
+    function ready(uid) {
+      let pulse = get(/databases/$(database)/documents/availability/$(uid)).data.updatedAt;
+      return pulse is timestamp && pulse <= request.time &&
+        pulse > request.time - duration.value(5,'m');
     }
     function validUsername(name) {
       return name is string && name.matches('^[a-z][a-z0-9_]{2,23}$');
@@ -45,8 +63,8 @@ service cloud.firestore {
     }
     function finishProfile(uid,d) {
       return !resource.data.get('profileComplete',false) &&
-        d.diff(resource.data).affectedKeys().hasOnly(['name','phone','profileComplete']) &&
-        d.profileComplete == true && validContact(d) && validUsername(d.username) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['name','phone','profileComplete','status']) &&
+        d.profileComplete == true && d.status == 'pending' && validContact(d) && validUsername(d.username) &&
         getAfter(/databases/$(database)/documents/drivers/$(uid)/private/identity).data.submittedAt == request.time;
     }
     function validAt(a, i) {
@@ -74,7 +92,7 @@ service cloud.firestore {
     // Only an atomic username + profile write can reserve a name.
     // No public directory or readable mapping of usernames to email addresses.
     match /usernames/{name} {
-      allow get: if verified() && name == '_schema';
+      allow get: if verified() && name in ['_schema','_review_v23'];
       allow create: if verified() && validUsername(name) &&
         request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username == name;
@@ -87,22 +105,36 @@ service cloud.firestore {
         reserved(uid,request.resource.data) &&
         request.resource.data.email == request.auth.token.email &&
         request.resource.data.email is string && request.resource.data.email.size() <= 254 &&
-        request.resource.data.status == 'active' &&
+        request.resource.data.status == 'pending' &&
         request.resource.data.createdAt == request.time;
       allow update: if verified() && own(uid) && active(resource.data) && (
         (!('username' in resource.data) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username']) &&
           reserved(uid,request.resource.data)) ||
-        finishProfile(uid,request.resource.data)
+        finishProfile(uid,request.resource.data) ||
+        (approved(resource.data) && validContact(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone']))
       );
-      allow update: if admin() && !own(uid) && (
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
-          request.resource.data.status in ['active','blocked']) ||
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waived']) &&
-          request.resource.data.waived is bool)
+      allow update: if admin() && !own(uid) && resource.data.status != 'deleted' && (
+        (active(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt']) &&
+          request.resource.data.status == 'approved' && request.resource.data.reviewedAt == request.time &&
+          reviewReady(uid,resource.data)) ||
+        (active(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          request.resource.data.status == 'blocked' && cleanupDuty(uid)) ||
+        (resource.data.status == 'blocked' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          (request.resource.data.status == 'pending' || approved(request.resource.data))) ||
+        (request.resource.data.keys().hasOnly(['status','deletedAt']) &&
+          request.resource.data.status == 'deleted' && request.resource.data.deletedAt == request.time &&
+          cleanupDuty(uid) && !existsAfter(/databases/$(database)/documents/drivers/$(uid)/private/identity))
       );
       match /private/identity {
-        allow get: if admin() || (verified() && own(uid));
+        allow get: if admin() || (verified() && own(uid) &&
+          active(get(/databases/$(database)/documents/drivers/$(uid)).data));
+        allow delete: if admin() && !own(uid) &&
+          getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
         allow create: if verified() && own(uid) && validIdentity(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.profileComplete == true;
@@ -120,13 +152,12 @@ service cloud.firestore {
       return !exists(path) && getAfter(path).data.number == n;
     }
     match /counters/calculations {
-      allow get: if verified() &&
-        active(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data);
+      allow get: if verified() && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data);
       allow create, update: if verified() && request.resource.data.keys().hasOnly(['number']) &&
         nextNumber(request.resource.data.number) && pairedCalculation(request.resource.data.number);
     }
     match /calculations/{id} {
-      allow read: if admin() || (verified() && own(resource.data.uid));
+      allow read: if admin() || (verified() && own(resource.data.uid) && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
       allow create: if verified() && own(request.resource.data.uid) &&
         enabled(request.auth.uid) &&
         request.resource.data.keys().hasOnly(['uid','amounts','status','createdAt','number']) &&
@@ -147,9 +178,30 @@ service cloud.firestore {
       allow get: if admin() || (verified() && own(uid));
       allow list: if admin();
       allow create, update: if verified() && own(uid) &&
-        enabled(uid) && validLocation(request.resource.data);
+        enabled(uid) && getAfter(/databases/$(database)/documents/availability/$(uid)).data.updatedAt == request.time &&
+        validLocation(request.resource.data);
       // Permit cleanup even after a block or a verification change.
       allow delete: if own(uid) || admin();
+    }
+    match /availability/{uid} {
+      allow get: if admin() || (verified() && own(uid));
+      allow list: if admin();
+      allow create, update: if verified() && own(uid) && enabled(uid) &&
+        request.resource.data.keys().hasOnly(['updatedAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if own(uid) || admin();
+    }
+    match /driverChats/{uid}/messages/{id} {
+      allow read: if approved(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
+        (admin() || (verified() && own(uid)));
+      allow create: if verified() && enabled(uid) &&
+        request.resource.data.keys().hasOnly(['senderUid','role','text','createdAt']) &&
+        request.resource.data.senderUid == request.auth.uid &&
+        request.resource.data.text is string &&
+        request.resource.data.text.matches('(?s).*[^\\s].*') && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000 &&
+        request.resource.data.createdAt == request.time &&
+        ((own(uid) && request.resource.data.role == 'driver') ||
+          (!own(uid) && admin() && ready(uid) && request.resource.data.role == 'admin'));
     }
     match /{document=**} {
       allow read, write: if false;

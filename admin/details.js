@@ -1,19 +1,19 @@
-import { doc, getDocFromServer, writeBatch } from '../firebase.js?v=2.2.0';
-import { $, element, action, card, show } from '../session.js?v=2.2.0';
-import { enabled, stamp, recent } from '../model.js?v=2.2.0';
+import { doc, getDocFromServer, serverTimestamp, updateDoc } from '../firebase.js?v=2.3.0';
+import { $, element, action, card, show } from '../session.js?v=2.3.0';
+import { enabled, approved, stamp, recent } from '../model.js?v=2.3.0';
 
 export const routeFor = (uid) => '#driver/' + encodeURIComponent(uid);
 export const displayName = (d) => d?.name || (d?.username ? '@' + d.username : d?.email) || 'Driver';
 
-export function details(db, auth, changeAccess, modern) {
-  let hasDocuments = false,
+export function details(db, auth, changeAccess, removeDriver, openChat, modern) {
+  let hasDocuments = false, loading = false,
     current,
     urls = [],
     generation = 0;
   function clear() {
     generation++;
     current = null;
-    hasDocuments = false;
+    hasDocuments = loading = false;
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
     $('identity').replaceChildren();
@@ -45,12 +45,13 @@ export function details(db, auth, changeAccess, modern) {
         grid.append(figure);
       }
       container.replaceChildren(card('Home address', data.address), grid);
+      return true;
     } catch {
       if (id === generation)
         container.textContent = 'Could not load private documents. Reopen this page to retry.';
     }
   }
-  function draw(uid, d, pos) {
+  function draw(uid, d, pos, ready) {
     show('driverDetails', !!uid);
     show('fleet', !uid);
     show('stats', !uid);
@@ -75,11 +76,11 @@ export function details(db, auth, changeAccess, modern) {
       d.phone || 'Mobile not provided',
       d.email,
       'Registered · ' + stamp(d.createdAt) + ' IST',
-      blocked ? 'Blocked' : 'Active',
+      blocked ? 'Blocked' : ready ? 'Ready for trip' : approved(d) ? 'Approved · Off duty or offline' : 'Awaiting review',
     );
     $('contact').replaceChildren(item);
     $('latest').textContent =
-      pos && !blocked
+      pos && ready
         ? (recent(pos) ? 'Recent location' : 'Stale location') +
           ' · ' +
           stamp(pos.updatedAt) +
@@ -92,37 +93,44 @@ export function details(db, auth, changeAccess, modern) {
           ' m'
         : 'No location shared';
     action(item, 'History', () => (location.hash = 'history/' + encodeURIComponent(uid)));
-    if (uid !== auth.currentUser.uid)
+    if (modern && uid !== auth.currentUser.uid) {
       action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
+      if (approved(d)) action(item, 'Open private chat', () => openChat(uid));
+      action(item, 'Delete driver', () => removeDriver(uid, d));
+    }
     if (!modern) {
-      $('identity').textContent = 'Private profiles require the v2.2 Firestore rules.';
+      $('identity').textContent = 'Private profiles require the v2.3 Firestore rules.';
       return;
     }
-    if (d.profileComplete) {
-      if (!hasDocuments) {
-        hasDocuments = true;
-        load(uid);
-      }
-    } else {
-      $('identity').textContent = d.waived ? 'Admin approved · documents waived' : 'Profile incomplete';
-      if (uid !== auth.currentUser.uid)
-        action(item, d.waived ? 'Require profile' : 'Approve without documents', async () => {
-          if (
-            !confirm(
-              (d.waived
-                ? 'Require the full profile for '
-                : 'Waive address, contact and photo requirements for ') +
-                displayName(d) +
-                '?',
-            )
-          )
-            return;
-          const batch = writeBatch(db);
-          batch.update(doc(db, 'drivers', uid), { waived: !d.waived });
-          if (d.waived) batch.delete(doc(db, 'locations', uid));
-          await batch.commit();
-        });
+    const container = $('identity');
+    if (!d.profileComplete) {
+      container.textContent = 'Waiting for the portrait and both sides of the driving licence.';
+    } else if (!hasDocuments && !loading && !container.querySelector('button')) {
+      container.replaceChildren();
+      action(container, 'Inspect licence and profile', async () => {
+        if (current !== uid) return;
+        loading = true;
+        const inspectRequest = generation;
+        const inspected = await load(uid);
+        if (inspectRequest !== generation || current !== uid) return;
+        loading = false;
+        hasDocuments = inspected;
+        if (inspected) draw(uid, d, pos, ready);
+        if (!hasDocuments && current === uid) {
+          action(container, 'Try inspection again', () => {
+            container.replaceChildren();
+            draw(uid, d, pos, ready);
+            container.querySelector('button')?.click();
+          });
+        }
+      });
     }
+    if (hasDocuments && !approved(d) && !blocked && uid !== auth.currentUser.uid)
+      action(item, 'Approve driver', async () => {
+        if (!confirm('Approve '+displayName(d)+' after reviewing all three photos?')) return;
+        await updateDoc(doc(db,'drivers',uid), { status:'approved', reviewedAt:serverTimestamp() });
+      });
+
   }
   return { draw, clear };
 }

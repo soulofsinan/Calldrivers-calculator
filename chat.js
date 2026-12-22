@@ -1,0 +1,184 @@
+// The caller supplies the Firebase SDK methods from its existing Firebase module.
+// Access is enforced by Firestore Rules; these state checks only guide the UI.
+const MESSAGE_LIMIT = 1000;
+const PAGE_SIZE = 50;
+
+const copy = {
+  loading: 'Connecting to chat…',
+  unavailable: 'Chat is unavailable. Reopen it to try again.',
+  offline: 'You’re offline. Connect to the internet to send.',
+  notReady: 'This driver is not ready for a trip right now.',
+  failed: 'Message not sent. Check the connection and try again.',
+  denied: 'Message not sent. Access or driver availability changed.',
+};
+
+function node(container, tag, text, className) {
+  const el = container.ownerDocument.createElement(tag);
+  if (text != null) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+/** Reusable single-thread view, one document subtree per driver. */
+export function mountChat(container, { db, auth, sdk, role, network = window }) {
+  const { collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp } = sdk;
+  if (!['driver', 'admin'].includes(role)) throw new TypeError('Invalid chat role');
+  const title = node(container, 'h2', '', 'chat-title');
+  const transcript = node(container, 'ol', '', 'chat-transcript');
+  transcript.setAttribute('aria-label', 'Latest 50 messages');
+  const status = node(container, 'p', '', 'chat-status');
+  status.setAttribute('role', 'status');
+  const form = node(container, 'form', null, 'chat-form');
+  const label = node(container, 'label', 'Message', 'chat-label');
+  const input = node(container, 'textarea', null, 'chat-input');
+  input.required = true;
+  input.maxLength = MESSAGE_LIMIT;
+  input.rows = 2;
+  const send = node(container, 'button', 'Send', 'chat-send');
+  send.type = 'submit';
+  label.append(input);
+  form.append(label, send);
+  container.classList.add('driver-chat');
+  container.replaceChildren(title, transcript, status, form);
+  let opened = null, stop = null, about = '';
+  let disposed = false;
+
+  function online() {
+    return network.navigator?.onLine !== false;
+  }
+  function sync() {
+    const valid = !!opened && auth.currentUser?.uid === opened.self;
+    const allowed = valid && opened.verified && online() &&
+      (role === 'driver' || opened.ready);
+    input.disabled = !allowed || !!opened?.sending;
+    send.disabled = input.disabled;
+    status.textContent = !valid ? '' :
+      opened.feedback || (!opened.verified ? about :
+        !online() ? copy.offline : role === 'admin' && !opened.ready ? copy.notReady : about);
+  }
+  function reset() {
+    opened = null;
+    const unsubscribe = stop;
+    stop = null;
+    unsubscribe?.();
+    transcript.replaceChildren();
+    input.value = '';
+    title.textContent = '';
+    about = '';
+    container.hidden = true;
+    sync();
+  }
+  function open(uid, { name = '', ready = false } = {}) {
+    const self = auth.currentUser?.uid;
+    if (disposed) return;
+    if (!uid || !self || (role === 'driver' ? uid !== self : uid === self)) {
+      reset();
+      return;
+    }
+    if (opened?.uid === uid && opened.self === self && !opened.failed) {
+      setReady(ready);
+      if (role === 'admin') title.textContent = 'Chat with ' + (name || 'driver');
+      return;
+    }
+    reset();
+    const messages = collection(db, 'driverChats', uid, 'messages');
+    const thread = opened = { uid, self, ready, messages, verified: false, feedback: '', sending: false };
+    title.textContent = role === 'admin' ? 'Chat with ' + (name || 'driver') : 'Chat with Admin';
+    about = copy.loading;
+    container.hidden = false;
+    sync();
+    stop = onSnapshot(
+      query(messages, orderBy('createdAt', 'desc'), limit(PAGE_SIZE)),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (opened !== thread || auth.currentUser?.uid !== self || snapshot.metadata.fromCache) return;
+        thread.verified = true;
+        const messages = snapshot.docs.filter((d) => !d.metadata.hasPendingWrites);
+        transcript.replaceChildren(...messages.slice().reverse().map((entry) => {
+          const m = entry.data();
+          const item = node(container, 'li', null, 'chat-message');
+          const own = m.senderUid === self;
+          item.classList.toggle('chat-own', own);
+          const header = node(container, 'strong', own ? 'You' : m.role === 'admin' ? 'Admin' : 'Driver');
+          header.className = 'chat-sender';
+          const time = m.createdAt?.toDate();
+          if (time) {
+            const clock = node(container, 'time', new Intl.DateTimeFormat(undefined, {
+              month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+            }).format(time));
+            clock.dateTime = time.toISOString();
+            header.append(clock);
+          }
+          item.append(header, node(container, 'p', m.text, 'chat-text'));
+          return item;
+        }));
+        transcript.scrollTop = transcript.scrollHeight;
+        about = messages.length ? '' : 'No messages yet.';
+        sync();
+      },
+      () => {
+        if (opened !== thread) return;
+        thread.verified = false;
+        thread.failed = true;
+        thread.feedback = '';
+        transcript.replaceChildren();
+        input.value = '';
+        about = copy.unavailable;
+        sync();
+      },
+    );
+  }
+  function setReady(ready) {
+    if (!opened) return;
+    opened.ready = !!ready;
+    sync();
+  }
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const thread = opened;
+    const text = input.value.trim();
+    if (!thread || send.disabled || !text || text.length > MESSAGE_LIMIT) return;
+    thread.feedback = '';
+    thread.sending = true;
+    sync();
+    const ref = doc(thread.messages);
+    try {
+      // Transactions fail offline rather than queuing a private send silently.
+      // Each retry retains the exact same document ID and recipient.
+      await runTransaction(db, (tx) => {
+        if (opened !== thread || auth.currentUser?.uid !== thread.self ||
+            (role === 'admin' && !thread.ready)) throw Error('Thread changed');
+        tx.set(ref, { senderUid: thread.self, role, text, createdAt: serverTimestamp() });
+      });
+      if (opened === thread) input.value = '';
+    } catch (error) {
+      if (opened === thread) {
+        thread.feedback = error?.code === 'permission-denied' ? copy.denied : copy.failed;
+      }
+    } finally {
+      if (opened === thread) {
+        thread.sending = false;
+        sync();
+      }
+    }
+  });
+  input.addEventListener('input', () => {
+    if (!opened?.feedback) return;
+    opened.feedback = '';
+    sync();
+  });
+  network.addEventListener('online', sync);
+  network.addEventListener('offline', sync);
+  reset();
+  return {
+    open,
+    close: reset,
+    setReady,
+    dispose() {
+      disposed = true;
+      reset();
+      network.removeEventListener('online', sync);
+      network.removeEventListener('offline', sync);
+    },
+  };
+}

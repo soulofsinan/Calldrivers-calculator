@@ -121,38 +121,6 @@ async function main() {
     assert.equal(await p.isVisible('#calculator'), false);
     await verify(email);
     await p.click('#refreshAccount');
-    if (process.env.CD_LEGACY) {
-      await p.fill('#profileName', 'Example Legacy');
-      await p.fill('#profilePhone', '9876543210');
-      assert.ok(!(await p.isVisible('#verification')));
-      await p.click('#complete button');
-      await p.click('#consent [value="skip"]');
-      await p.fill('#amount', '58');
-      const legacyShare = p.waitForRequest('https://wa.me/**');
-      await p.click('#wa1');
-      assert.ok(new URL((await legacyShare).url()).searchParams.get('text').endsWith('Example Legacy'));
-      const legacyAdmin = await request(endpoint + 'signUp?key=fake', {
-        email: ops,
-        password,
-        emailVerified: true,
-        returnSecureToken: true,
-      });
-      await request(
-        db + 'admins/' + legacyAdmin.localId,
-        { fields: { role: { stringValue: 'admin' } } },
-        'PATCH',
-      );
-      await a.goto(src + 'admin/');
-      await signIn(a, ops);
-      await a.waitForSelector('#showHistory');
-      await a.click('#showHistory');
-      await a.getByText(/Publish the v2.2/).waitFor();
-      a.on('dialog', (d) => d.accept());
-      await a.locator('#records').getByText('Mark paid').first().click();
-      await a.locator('#records').getByText('Mark pending').first().waitFor();
-      console.log('v2.1 rules compatibility OK');
-      return;
-    }
     await p.fill('#username', 'Alice');
     await p.click('#claim button');
     await p.getByText(/Username unavailable/).waitFor();
@@ -166,21 +134,63 @@ async function main() {
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/onboarding.png', fullPage: true });
     await p.click('#complete button');
-    await p.click('#consent [value="skip"]');
+    await p.getByText(/Awaiting admin inspection/).waitFor();
+    assert.ok(!(await p.isVisible('#calculator')));
+    assert.ok(!(await p.isVisible('#driverChat')));
+    await a.goto(src + 'admin/');
+    await a.waitForSelector('#authForm');
+    if (process.env.CD_TEST_CACHE)
+      await a.screenshot({ path: process.env.CD_TEST_CACHE + '/admin-login.png' });
+    await a.waitForSelector('#authForm');
+    await signIn(a, email);
+    await a.getByText('Administrator access required.').waitFor();
+    await a.click('#logout');
+    await a.waitForSelector('#email');
+    const acct = await request(endpoint + 'signUp?key=fake', {
+      email: ops,
+      password,
+      emailVerified: true,
+      returnSecureToken: true,
+    });
+    await request(
+      db + 'admins/' + acct.localId,
+      { fields: { role: { stringValue: 'admin' } } },
+      'PATCH',
+    );
+    await signIn(a, ops);
+    await a.waitForSelector('#dashboard');
+    a.on('dialog', (d) => d.type() === 'prompt' ? d.accept('DELETE') : d.accept());
+    await a.fill('#search', username);
+    await a.locator('#drivers .driverLink').click();
+    await a.getByRole('button',{name:'Inspect licence and profile'}).click();
+    await a.waitForSelector('#identity img');
+    assert.equal(await a.locator('#identity img').count(),3);
+    await a.getByRole('button',{name:'Approve driver',exact:true}).click();
     await p.waitForSelector('#calculator');
-    assert.equal(await p.isVisible('#start'), false);
-    assert.equal(await p.isVisible('#end'), false);
-    await p.reload();
-    await p.waitForSelector('#consent');
+    await p.click('#manage summary');
+    await p.fill('#managePhone','9876543211');
+    await p.getByRole('button',{name:'Save profile'}).click();
+    await p.getByText('Profile saved.').waitFor();
+    await p.click('#dutyToggle');
+    await p.click('#consent [value="skip"]');
+    await a.getByText(/Ready for trip/).first().waitFor();
+    await a.getByRole('button',{name:'Open private chat'}).click();
+    await a.locator('#driverChat textarea').fill('Synthetic admin message');
+    await a.locator('#driverChat button').click();
+    await p.locator('#driverChat').getByText('Synthetic admin message').waitFor();
+    await p.locator('#driverChat textarea').fill('Synthetic driver reply');
+    await p.locator('#driverChat button').click();
+    await a.locator('#driverChat').getByText('Synthetic driver reply').waitFor();
     await p.evaluate(() => (navigator.geolocation.getCurrentPosition = (_, fail) => fail({ code: 1 })));
+    await p.click('#gpsEnable');
     await p.click('#consent [value="allow"]');
-    await p.getByText(/Location permission denied/).waitFor();
+    await p.getByText(/Check your phone and browser location settings/).first().waitFor();
     await p.reload();
+    await p.waitForSelector('#calculator');
+    await p.click('#dutyToggle');
     await p.click('#consent [value="allow"]');
-    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Updated'));
-    await p.reload();
-    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Updated'));
-    console.log('Persistent session, private onboarding and automatic GPS OK');
+    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
+    await a.locator('#driverDetails a.back').click();
     console.log('Registration and verification OK');
     await p.fill('#amount', '730');
     await p.click('.entry button');
@@ -209,28 +219,6 @@ async function main() {
     await p.getByText('Pending', { exact: true }).waitFor();
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/driver.png', fullPage: true });
-    await a.goto(src + 'admin/');
-    await a.waitForSelector('#authForm');
-    if (process.env.CD_TEST_CACHE)
-      await a.screenshot({ path: process.env.CD_TEST_CACHE + '/admin-login.png' });
-    await a.waitForSelector('#authForm');
-    await signIn(a, email);
-    await a.getByText('Administrator access required.').waitFor();
-    await a.click('#logout');
-    await a.waitForSelector('#email');
-    const acct = await request(endpoint + 'signUp?key=fake', {
-      email: ops,
-      password,
-      emailVerified: true,
-      returnSecureToken: true,
-    });
-    await request(
-      db + 'admins/' + acct.localId,
-      { fields: { role: { stringValue: 'admin' } } },
-      'PATCH',
-    );
-    await signIn(a, ops);
-    await a.waitForSelector('#dashboard');
     assert.ok(await p.isVisible('#calculator'));
     const scopes = await p.evaluate(async () =>
       (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope).sort(),
@@ -249,11 +237,12 @@ async function main() {
     await a.waitForSelector('#overview');
     assert.equal(await a.locator('#records .record').count(), 0);
     await a.fill('#search', username);
-    await a.locator('#drivers .Sharing').first().waitFor();
+    await a.locator('#drivers .badge').filter({hasText:'Ready for trip'}).waitFor();
     await a.waitForSelector('#map .leaflet-interactive');
     if (process.env.CD_TEST_CACHE)
       await a.screenshot({ path: process.env.CD_TEST_CACHE + '/admin.png', fullPage: true });
     await a.locator('#drivers .driverLink').click();
+    await a.getByRole('button',{name:'Inspect licence and profile'}).click();
     await a.waitForSelector('#identity img');
     assert.equal(await a.locator('#identity img').count(), 3);
     assert.ok(a.url().includes('#driver/'));
@@ -265,7 +254,6 @@ async function main() {
     await a.locator('#records').getByText('₹120.90', { exact: true }).waitFor();
     assert.equal(await a.inputValue('#driver'), id);
     assert.equal(await a.locator('#records .record').count(), 1);
-    a.on('dialog', (d) => d.accept());
     await a.locator('#records').getByText('Mark paid').click();
     await p.getByText('Paid', { exact: true }).waitFor();
     await a.selectOption('#period', 'day');
@@ -292,8 +280,9 @@ async function main() {
     await p.getByText(/Account blocked/).waitFor();
     await a.locator('#contact').getByText('Unblock', { exact: true }).click();
     await p.waitForSelector('#calculator');
-
-    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Updated'));
+    await p.click('#dutyToggle');
+    await p.click('#consent [value="allow"]');
+    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
     await p.click('#logout');
     await p.waitForSelector('#email');
     assert.equal(
@@ -309,31 +298,12 @@ async function main() {
       ),
     );
     await signIn(p, username.toUpperCase());
-    await p.click('#consent [value="skip"]');
-    assert.ok(await p.isVisible('#calculator'));
-    await p.click('#logout');
-    await p.waitForSelector('#authUI');
-    const newer = 'fresh' + run;
-    await request(endpoint + 'signUp?key=fake', {
-      email: newer + '@example.org',
-      password,
-      emailVerified: true,
-      returnSecureToken: true,
-    });
-    await signIn(p, newer + '@example.org');
-    await p.fill('#username', newer);
-    await p.click('#claim button');
-    await p.waitForSelector('#complete');
-    await a.click('a.back');
-    await a.fill('#search', newer);
-    await a.locator('#drivers .driverLink').click();
-    await a.getByText('Approve without documents').click();
-    await p.click('#consent [value="skip"]');
     await p.waitForSelector('#calculator');
-    await a.getByText('Require profile').click();
-    await p.waitForSelector('#complete');
+    await a.getByRole('button',{name:'Delete driver',exact:true}).click();
+    await p.getByText(/Driver profile removed/).waitFor();
     assert.ok(!(await p.isVisible('#calculator')));
-    console.log('Username login, admin exception and revocation OK');
+    assert.ok(!(await p.isVisible('#driverChat')));
+    console.log('Username login, profile approval, private chat, and profile removal OK');
     assert.ok(await a.isVisible('#dashboard'));
     console.log('Block, unblock, sign-out cleanup and password recovery OK');
     for (const page of [p, a]) {

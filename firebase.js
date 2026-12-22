@@ -31,11 +31,10 @@ export function connect(name) {
   return { auth, db: getFirestore(app) };
 }
 
-// This reserved, empty path is readable only under the v2.2 rules. It never
-// contains a username or driver data. Keep v2.1 clients working during rollout.
+// Empty capability marker: do not open Driver access against older rules.
 export async function supportsProfiles(db) {
   try {
-    await getDocFromServer(doc(db, 'usernames', '_schema'));
+    await getDocFromServer(doc(db, 'usernames', '_review_v23'));
     return true;
   } catch (error) {
     if (error.code === 'permission-denied') return false;
