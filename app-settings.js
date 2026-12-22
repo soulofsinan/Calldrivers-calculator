@@ -1,3 +1,54 @@
+const themeChoices = ['dark','light','system'];
+export function resolveAppearance(preference, darkSystem = false) {
+  return preference === 'system' ? (darkSystem ? 'dark' : 'light') : preference === 'light' ? 'light' : 'dark';
+}
+export function setupAppearance(key, d = document) {
+  const win = d.defaultView, root = d.documentElement, theme = d.getElementById('theme');
+  const darkSystem = win?.matchMedia?.('(prefers-color-scheme: dark)');
+  let storage, saved;
+  try { storage = win?.localStorage; saved = storage?.getItem(key); } catch {}
+  let choice = themeChoices.includes(saved) ? saved : 'dark';
+  function render() {
+    const resolved = resolveAppearance(choice, darkSystem?.matches);
+    root.dataset.theme = resolved;
+    const meta = d.getElementById('themeColor');
+    if (meta) meta.content = resolved === 'dark' ? '#090c10' : '#ffffff';
+    if (theme) theme.value = choice;
+  }
+  function choose(next) {
+    if (!themeChoices.includes(next)) return;
+    choice = next;
+    try { storage?.setItem(key, choice); } catch {}
+    render();
+  }
+  if (theme) theme.onchange = () => choose(theme.value);
+  darkSystem?.addEventListener?.('change', render);
+  win?.addEventListener?.('storage', event => {
+    if (event.key === key || event.key === null) {
+      choice = themeChoices.includes(event.newValue) ? event.newValue : 'dark';
+      render();
+    }
+  });
+  render();
+  return {choose};
+}
+
+export function supportReport({app, version, online, appearance}) {
+  return ['Call Drivers support report', 'App: ' + (app === 'admin' ? 'CD Admin' : 'CD Drivers'),
+    'Version: ' + (/^v?\d+\.\d+\.\d+$/.test(version || '') ? version : 'Unknown'),
+    'Connection: ' + (online === false ? 'Offline' : online === true ? 'Browser reports online' : 'Unknown'),
+    'Appearance: ' + (themeChoices.includes(appearance) ? appearance : 'Unknown'),
+    'Describe what happened (leave out account details):'].join('\n');
+}
+
+export function versionCompare(installed, published) {
+  const parse = value => /^v?\d+\.\d+\.\d+$/.test(value || '') ? value.replace(/^v/,'').split('.').map(Number) : null;
+  const current = parse(installed), latest = parse(published);
+  if (!current || !latest) return null;
+  for (let i = 0; i < 3; i++) if (current[i] !== latest[i]) return latest[i] > current[i] ? 1 : -1;
+  return 0;
+}
+
 export function permissionIntro(app, store, remembered = new Set()) {
   const key = (uid) => 'cd-settings-intro:' + app + ':' + uid;
   return {
@@ -46,8 +97,8 @@ const settingsIcons = {
   account:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/>',
 };
 
-export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => {}, onOpenProfile, getProfile,
-  requestNotifications, requestLocation, enableSound, document: d = document }) {
+export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, getProfile, getLocationStatus, onOpenSupport,
+  requestNotifications, enableSound, document: d = document }) {
   const opener = d.getElementById('openSettings');
   const node = (type, label, className) => {
     const el = d.createElement(type);
@@ -78,16 +129,20 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   const appearance = node('section', null, 'cd-settings-group cd-settings-appearance');
   const heading = node('h3','Appearance');
   const appearanceRow = node('div', null, 'cd-settings-row');
-  const theme = node('button', null, 'theme cd-settings-switch');
+  const theme = node('select', null, 'cd-settings-choice');
   theme.id = 'theme';
-  theme.setAttribute('role','switch');
-  theme.setAttribute('aria-label','Night mode');
-  theme.setAttribute('aria-checked', String(d.documentElement.dataset.theme === 'dark'));
-  appearanceRow.append(rowLabel('Night mode','moon'),theme);
+  theme.setAttribute('aria-label','Color theme');
+  for (const [value, text] of [['dark','Dark'],['light','Light'],['system','System']]) {
+    const option = node('option',text);
+    option.value = value;
+    theme.append(option);
+  }
+  theme.value = resolveAppearance(d.documentElement.dataset.theme);
+  appearanceRow.append(rowLabel('Color theme','moon'),theme);
   appearance.append(heading, appearanceRow);
   const alerts = node('section', null, 'cd-settings-group cd-settings-permissions');
   const chatControls = node('div', null, 'cd-settings-chat-controls');
-  const chatHelp = node('p', 'Sound and device alerts are optional and only work while the app is open. Your device or browser controls notification permission.', 'cd-settings-note');
+  const chatHelp = node('p', app === 'driver' ? 'In-app banners show new private messages and trip offers. The sound setting applies to both. Device alerts for private messages work while the app is running.' : 'In-app banners and sound let you know about new private messages. Device alerts work while the app is running.', 'cd-settings-note');
   const unavailable = node('p', 'Chat preferences unlock when your account has access to private chat.', 'cd-settings-note');
   const guide = node('details',null,'cd-notification-guide');
   const guideTitle = node('summary',null,'cd-settings-row cd-settings-link');
@@ -115,16 +170,8 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   guide.append(guideTitle,guideBody);
   const alertTitle = node('h3',null,'cd-settings-notification-title');
   alertTitle.append(icon('bell'), node('span','Notifications'));
-  alerts.append(alertTitle,chatControls,chatHelp,unavailable,guide);
-  const location = node('section', null, 'cd-settings-group');
-  let locationHelp, locationButton;
-  if (hasLocation) {
-    locationHelp = node('p','Your location is optional. Sharing only works while you are on duty. If location access was denied, change it in your phone or browser settings.', 'cd-settings-note');
-    locationButton = node('button',null, 'cd-settings-row cd-settings-link');
-    locationButton.append(rowLabel('Open Ride','pin'));
-    locationButton.hidden = true;
-    location.append(node('h3','Location'),locationHelp,locationButton);
-  }
+  const backgroundControls = node('div',null,'cd-settings-background');
+  alerts.append(alertTitle,chatControls,chatHelp,unavailable,guide,backgroundControls);
   dialog.append(header);
   let accountGroup, refreshProfile = () => {};
   if (typeof onOpenProfile === 'function') {
@@ -155,16 +202,135 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
     accountGroup.hidden = true;
     dialog.append(accountGroup);
   }
-  dialog.append(appearance, alerts);
-  if (hasLocation) dialog.append(location);
+  const group = title => {
+    const section = node('section', null, 'cd-settings-group cd-settings-diagnostics');
+    section.append(node('h3', title));
+    return section;
+  };
+  const row = (label, key, value) => {
+    const line = node('div',null,'cd-settings-row');
+    line.append(rowLabel(label,key), value);
+    return line;
+  };
+  const details = (label, key, body) => {
+    const section = node('details',null,'cd-notification-guide');
+    const summary = node('summary',null,'cd-settings-row cd-settings-link');
+    summary.append(rowLabel(label,key));
+    section.append(summary,body);
+    return section;
+  };
+  const actionLink = (label, key, action) => {
+    const button = node('button',null,'cd-settings-row cd-settings-link');
+    button.append(rowLabel(label,key));
+    button.onclick = action;
+    return button;
+  };
+  const connectivity = group(app === 'driver' ? 'Location & connection' : 'Connection');
+  const onlineValue = node('span',null,'cd-settings-value');
+  connectivity.append(row('Network','account',onlineValue));
+  let gpsValue, gpsNote, gpsPermission, rideShortcut, permissionRead = 0;
+  if (app === 'driver') {
+    gpsValue = node('span',null,'cd-settings-value');
+    gpsNote = node('p',null,'cd-settings-note');
+    gpsPermission = node('span',null,'cd-settings-value');
+    rideShortcut = actionLink('Open Ride','pin',() => { dialog.close(); onOpenRide(); });
+    connectivity.append(row('GPS','pin',gpsValue),gpsNote,row('Location permission','pin',gpsPermission),rideShortcut);
+  }
+  function refreshDiagnostics() {
+    onlineValue.textContent = nav?.onLine === false ? 'Offline' : nav?.onLine === true ? 'Browser online' : 'Unknown';
+    if (!gpsValue) return;
+    let gps = {};
+    if (access) try { gps = getLocationStatus?.() || {}; } catch {}
+    gpsValue.textContent = access ? gps.title || 'No active GPS session' : 'Not available';
+    gpsNote.textContent = access ? gps.detail || 'Open Ride and tap Ready for trip to request location or start sharing.' : 'GPS is available only to approved drivers.';
+    rideShortcut.hidden = !access;
+  }
+  function readLocationPermission() {
+    if (!gpsPermission) return;
+    const request = ++permissionRead;
+    gpsPermission.textContent = access ? 'Not reported' : 'Not available';
+    if (!access) return;
+    try {
+      // Read permission state only. Permissions.query never asks for a GPS fix.
+      nav?.permissions?.query?.({name:'geolocation'}).then(result => {
+        if (request !== permissionRead || !access) return;
+        gpsPermission.textContent = ({granted:'Allowed',denied:'Blocked',prompt:'Ask when needed'})[result?.state] || 'Not reported';
+      }).catch(() => {});
+    } catch {}
+  }
+
+  const privacy = group('Privacy & permissions');
+  const privacyBody = node('div',null,'cd-notification-guide-content');
+  privacyBody.append(node('p','Device permissions are controlled by your browser or system. Settings here never starts GPS, and only an explicit alert action can request notifications.','cd-settings-note'));
+  if (app === 'driver') privacyBody.append(node('p','Your location is shared with Call Drivers while on duty or tracking a trip in the foreground. Going off duty or finishing the trip stops sharing. When prompted, select Allow and enable Precise Location if offered.','cd-settings-note'));
+  if (app === 'driver') privacyBody.append(node('p','If location is blocked, turn on Location Services in your device settings and allow location for this app or website. On Android, also check Chrome’s site permissions. Then return to Ride.','cd-settings-note'));
+  privacy.append(details('Permission guide','help',privacyBody));
+
+  const help = group('Help & support');
+  let supportLink;
+  if (app === 'driver' && typeof onOpenSupport === 'function') {
+    supportLink = actionLink('Contact Admin','account',()=> { if(access) { dialog.close(); onOpenSupport(); } });
+    help.append(supportLink);
+  }
+  const reportText = node('textarea',null,'cd-settings-report');
+  reportText.rows = 6;
+  reportText.readOnly = true;
+  reportText.setAttribute('aria-label','Support report text');
+  reportText.hidden = true;
+  const copyNote = node('p','No names, account IDs, GPS coordinates or messages are included.','cd-settings-note');
+  copyNote.setAttribute('role','status');
+  const docVersion = () => d.querySelector?.('.version-footer')?.textContent.trim() || '';
+  help.append(actionLink('Copy support report','help',async () => {
+    reportText.value = supportReport({app, version:docVersion(), online:nav?.onLine, appearance:theme.value});
+    try {
+      if (!nav?.clipboard) throw Error();
+      await nav.clipboard.writeText(reportText.value);
+      reportText.hidden = true;
+      copyNote.textContent = 'Copied. Describe the issue before you share it. No personal details are included.';
+    } catch {
+      reportText.hidden = false;
+      reportText.focus();
+      reportText.select();
+      copyNote.textContent = 'Copy this report manually. Describe the issue before you share it.';
+    }
+  }),reportText,copyNote);
+
+  const about = group('About & updates');
+  const versionValue = node('span',docVersion() || 'Unknown','cd-settings-value');
+  const updateNote = node('p','Checks the public app page without modifying your account or data.','cd-settings-note');
+  updateNote.setAttribute('role','status');
+  const win = d.defaultView;
+  const reload = node('button','Reload app','cd-settings-action');
+  reload.hidden = true;
+  reload.onclick = () => win?.location.reload();
+  const checkUpdate = actionLink('Check for updates','help',async () => {
+    if (nav?.onLine === false) { updateNote.textContent = 'Reconnect to check for updates.'; return; }
+    checkUpdate.disabled = true;
+    reload.hidden = true;
+    updateNote.textContent = 'Checking the published app…';
+    try {
+      const page = new URL(win.location.pathname,win.location.origin);
+      const response = await win.fetch(page.href,{cache:'no-store',credentials:'omit',redirect:'error'});
+      if (!response.ok) throw Error();
+      const remote = new win.DOMParser().parseFromString(await response.text(),'text/html').querySelector('.version-footer')?.textContent.trim();
+      const hasUpdate = versionCompare(docVersion(),remote);
+      if (hasUpdate === null) throw Error();
+      if (hasUpdate === 1) { updateNote.textContent = 'Update available: ' + remote + '. Reload when you have finished any unsaved work.'; reload.hidden = false; }
+      else updateNote.textContent = hasUpdate === 0 ? 'This is the latest published version.' : 'The published version is older than this session.';
+    } catch { updateNote.textContent = 'Could not check the published version. Try again when connected.'; }
+    finally { checkUpdate.disabled = false; }
+  });
+  about.append(row(app === 'admin' ? 'CD Admin' : 'CD Drivers','account',versionValue),checkUpdate,reload,updateNote);
+  dialog.append(appearance,alerts,connectivity,privacy,help,about);
+  const refreshOpenDiagnostics = () => { if (dialog.open) refreshDiagnostics(); };
+  for (const event of ['online','offline','cd-gps-status']) win?.addEventListener?.(event,refreshOpenDiagnostics);
+
 
   const start = node('dialog', null, 'cd-settings-intro');
   start.setAttribute('aria-labelledby','cd-settings-intro-title');
   const introTitle = node('h2','Set up this device');
   introTitle.id = 'cd-settings-intro-title';
-  const introBody = node('p', hasLocation ?
-    'These permissions are optional. Location setup does not share your position. To share, go to Ride and choose Ready for trip.' :
-    'Device alerts for private chat are optional and work only while the app is running.');
+  const introBody = node('p','Device alerts for private chat are optional and work only while the app is running.');
   const startActions = node('div', null, 'cd-settings-intro-actions');
   const later = node('button','Not now', 'cd-settings-action');
   const go = node('button','Open settings', 'cd-settings-action cd-settings-primary');
@@ -197,7 +363,6 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   addPermission('Enable chat sound', enableSound, 'Chat sound enabled while the app is running.', 'Chat sound was not enabled. You can turn it on in Settings.');
   addPermission('Enable device alerts', requestNotifications, 'Device alerts enabled while the app is running.',
     'Device alerts were not enabled. Open settings and select Notification settings guide; in-app alerts still work.');
-  if (hasLocation) addPermission('Allow location permission', requestLocation, 'Location permission granted. Your position was not saved or shared.', 'Location permission was not granted. You can review it in your phone or browser settings.');
   start.append(introTitle,introBody,permissionActions,feedback,startActions);
   d.body.append(dialog,start);
 
@@ -208,7 +373,9 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   opener.setAttribute('aria-haspopup','dialog');
   function open() {
     refreshProfile(access);
+    refreshDiagnostics();
     if (!dialog.open) dialog.showModal();
+    readLocationPermission();
   }
   function finishIntro() {
     introState.remember(introUid);
@@ -220,14 +387,15 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   later.onclick = finishIntro;
   go.onclick = () => { finishIntro(); open(); };
   start.addEventListener('cancel', finishIntro);
-  if (locationButton) locationButton.onclick = () => { dialog.close(); onOpenRide(); };
   return {
-    chatControls,
+    chatControls, backgroundControls,
     setAccess(allowed) {
       access = !!allowed;
       chatHelp.hidden = !allowed;
       unavailable.hidden = !!allowed;
-      if (locationButton) locationButton.hidden = !allowed;
+      if (supportLink) supportLink.hidden = !allowed;
+      refreshDiagnostics();
+      if (dialog.open) readLocationPermission();
       if (accountGroup) { accountGroup.hidden = !allowed; if(!allowed)refreshProfile(false); }
       if (!allowed && start.open) {
         introUid = null;
@@ -243,10 +411,6 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
         btn.disabled = false;
       }
       start.showModal();
-    },
-    setLocation(detail) {
-      if (locationHelp && detail)
-        locationHelp.textContent = detail;
     },
   };
 }

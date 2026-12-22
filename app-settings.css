@@ -236,3 +236,12 @@ dialog.cd-settings-page {
 .cd-settings-account-portrait [hidden]{display:none!important}
 .cd-settings-account-identity{min-width:0;overflow-wrap:anywhere}
 .cd-settings-account-name{font-size:1.1rem;line-height:1.25;font-weight:750}
+
+.cd-settings-page .cd-settings-choice{height:44px;max-width:46%;padding:.3rem 1.7rem .3rem .6rem;background-color:var(--cs-bg);color:var(--cs-fg);border:1px solid var(--cs-divider);border-radius:10px;font:inherit}
+.cd-settings-page .cd-settings-value{font-size:.8rem;color:var(--cs-secondary);text-align:end;max-width:48%;overflow-wrap:anywhere}
+.cd-settings-page .cd-settings-report{width:100%;min-height:9rem;resize:vertical;background:var(--cs-bg);color:var(--cs-fg);border-color:var(--cs-divider);font-size:1rem}
+.cd-settings-page .cd-settings-push{border-top:1px solid var(--cs-divider);padding-block:.65rem .1rem;margin-block-start:.5rem}
+.cd-settings-page .cd-settings-push h4{margin:.2rem 0;font-size:.9rem}
+.cd-settings-page .cd-settings-push .cd-settings-action{margin:0 .25rem .35rem 0}
+.cd-settings-page .cd-settings-diagnostics .cd-settings-link + .cd-settings-link{border-top:1px solid var(--cs-divider)}
+.cd-settings-page .cd-settings-diagnostics [hidden],.cd-settings-page .cd-settings-background [hidden]{display:none!important}

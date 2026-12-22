@@ -1,6 +1,7 @@
-import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.3.6';
-import { $, element, action, card, show } from '../session.js?v=3.3.6';
-import { enabled, approved, stamp, recent } from '../model.js?v=3.3.6';
+import {queueDriverAdminEvent,setDriverProfileLock} from './driver-admin-audit.js?v=3.3.7';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, collection, writeBatch } from '../firebase.js?v=3.3.7';
+import { $, element, action, card, show } from '../session.js?v=3.3.7';
+import { enabled, approved, stamp, recent } from '../model.js?v=3.3.7';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}
@@ -110,7 +111,7 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
     if (modern && uid !== auth.currentUser.uid) {
       action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
       if (approved(d)) action(item, 'Open private chat', () => openChat(uid));
-      action(item, d.profileLocked?'Unlock profile edits':'Lock profile edits', async()=>{if(confirm((d.profileLocked?'Unlock':'Lock')+' profile editing for this driver?'))await updateDoc(doc(db,'drivers',uid),{profileLocked:!d.profileLocked});});
+      action(item, d.profileLocked?'Unlock profile edits':'Lock profile edits', async()=>{if(confirm((d.profileLocked?'Unlock':'Lock')+' profile editing for this driver?'))await setDriverProfileLock(db,{doc,collection,serverTimestamp,writeBatch},auth.currentUser?.uid,uid,!d.profileLocked);});
       action(item, 'Delete driver', () => removeDriver(uid, d));
     }
     if (!modern) {
@@ -152,7 +153,9 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
             if(!latest||latest.name!==d.name||latest.phone!==d.phone||latest.username!==d.username||latest.status!==d.status)throw Error('Driver details changed. Inspect the latest profile before approval.');
             const same=(a,b)=>a?.isEqual ? a.isEqual(b) : a===b;
             if(!version || generation!==inspectGeneration || !same(version[0],identity.data()?.submittedAt??null) || !same(version[1],extra.data()?.updatedAt??null)) throw Error('Profile changed. Reopen the driver and inspect the latest documents.');
-            tx.update(doc(db,'drivers',uid),{status:'approved',reviewedAt:serverTimestamp()});
+            tx.update(doc(db,'drivers',uid),queueDriverAdminEvent(tx,{
+              db,sdk:{doc,collection,serverTimestamp},driverUid:uid,adminUid:auth.currentUser?.uid,action:'approved',
+            },{status:'approved',reviewedAt:serverTimestamp()}));
           });
         } catch(error) {
            if(current===uid && generation===inspectGeneration){clear();draw(uid,d,pos,ready,avatar);}

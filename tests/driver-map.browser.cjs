@@ -18,7 +18,7 @@ pins.update(rows);
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/'){res.setHeader('content-type',mime.html);return res.end(fixture);}
- if(url.pathname==='/firebase.js'){res.setHeader('content-type',mime.js);return res.end('export const doc=null,getDocFromServer=null,serverTimestamp=null,runTransaction=null,updateDoc=null,signInWithEmailAndPassword=null,onAuthStateChanged=null,sendEmailVerification=null,sendPasswordResetEmail=null,signOut=null,reload=null;');}
+ if(url.pathname==='/firebase.js'){res.setHeader('content-type',mime.js);return res.end('export const doc=null,getDocFromServer=null,serverTimestamp=null,runTransaction=null,updateDoc=null,collection=null,writeBatch=null,signInWithEmailAndPassword=null,onAuthStateChanged=null,sendEmailVerification=null,sendPasswordResetEmail=null,signOut=null,reload=null;');}
  if(url.pathname.startsWith('/tiles/')){res.setHeader('content-type',mime.svg);return res.end(tile);}
  const leaf=/^\/leaflet\.(js|css)$/.test(url.pathname);
  const file=leaf?path.join(leafletDir,url.pathname.slice(1)):url.pathname==='/test-avatar.png'?'web/calculator-brand-512.png':url.pathname.slice(1);

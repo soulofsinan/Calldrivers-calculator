@@ -15,7 +15,7 @@ admin.open();driver.open();admin.setDrivers([{uid:'alice',name:'Driver Alice',re
 window.ready=true;
 </script>`;
 (async()=>{
- const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://127.0.0.1').pathname;if(p==='/'){res.setHeader('Content-Type','text/html');res.end(fixture)}else if(p==='/trip.js'||p==='/trip.css'){res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':'text/css');res.end(fs.readFileSync('.'+p))}else res.writeHead(404).end()});
+ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://127.0.0.1').pathname;if(p==='/'){res.setHeader('Content-Type','text/html');res.end(fixture)}else if(p==='/trip.js'||p==='/trip.css'||p==='/admin/operations-filters.js'){res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':'text/css');res.end(fs.readFileSync('.'+p))}else res.writeHead(404).end()});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  try{const p=await b.newPage({viewport:{width:375,height:820}});p.on('pageerror',err=>console.error(err));
  await p.goto('http://127.0.0.1:'+server.address().port);await p.waitForFunction(()=>window.ready);

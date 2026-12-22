@@ -1,3 +1,4 @@
+import {auditPatch,auditUpdate} from './driver-admin-audit-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -62,12 +63,12 @@ test('v2.4 profiles, avatars and private documents',async(t)=>{
     await allow(revise(extra)); await allow(getDoc(priv(ops,'supplemental'))); await deny(getDoc(priv(bob,'supplemental')));
     await deny(setDoc(doc(alice,'availability','alice'),{updatedAt:serverTimestamp()}));
     await deny(updateDoc(ref(alice),{status:'approved',reviewedAt:serverTimestamp()}));
-    await allow(updateDoc(ref(ops),{status:'approved',reviewedAt:serverTimestamp()}));
+    await allow(auditUpdate(ops,'alice','ops','approved',{status:'approved',reviewedAt:serverTimestamp()}));
     await allow(setDoc(doc(alice,'availability','alice'),{updatedAt:serverTimestamp()}));
   });
   await t.test('profile removal clears private supplemental and avatar',async()=>{
     const b=writeBatch(ops);
-    b.set(ref(ops),{status:'deleted',deletedAt:serverTimestamp()});b.delete(priv(ops,'identity'));b.delete(priv(ops,'supplemental'));b.delete(avatar(ops));b.delete(doc(ops,'availability','alice'));b.delete(doc(ops,'locations','alice'));
+    b.set(ref(ops),auditPatch(ops,b,'alice','ops','deleted',{status:'deleted',deletedAt:serverTimestamp()}));b.delete(priv(ops,'identity'));b.delete(priv(ops,'supplemental'));b.delete(avatar(ops));b.delete(doc(ops,'availability','alice'));b.delete(doc(ops,'locations','alice'));
     await allow(b.commit());
     await deny(getDoc(priv(alice,'supplemental')));await deny(getDoc(avatar(alice)));
     assert.equal((await allow(getDoc(priv(ops,'supplemental')))).exists(),false);assert.equal((await allow(getDoc(avatar(ops)))).exists(),false);

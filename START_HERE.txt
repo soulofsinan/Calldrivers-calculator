@@ -1,4 +1,4 @@
-Call Drivers v3.3.6
+Call Drivers v3.3.7
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -364,3 +364,17 @@ v3.3.6 Admin Profile > Manage Drivers includes Added Drivers and Add Driver.
 Added Drivers shows current admin-managed accounts and their existing username
 and password rotation controls; Settings shortcut opens the same view. Verified
 email conversion removes managed access. Current password is still required.
+
+
+v3.3.7 Settings and workflow organization (Spark/free plan)
+- Both apps: Dark/Light/System, permission and foreground GPS/connection diagnostics,
+  copyable support report, app version/update check. No configured background push.
+- Admin: consolidated driver/status and Finance filter, trip phone/date filters across
+  loaded pages, grouped account/data/Danger Zone settings, last manual backup prepared
+  on this device and manual restore instructions. No automatic backup or restore.
+- Mandatory updated Firestore rules add paired immutable admin driver account events
+  for approvals, locks, blocks, soft deletion, managed creation and username changes.
+  Auth-only password rotations and historical activity are not logged. Full original-admin
+  reset purges these records; customer reset keeps them. Manual backup excludes the new log.
+  Publish rules then promptly deploy app and refresh existing Admin clients; older app
+  driver-account writes will be denied until refresh. No production test writes.

@@ -34,7 +34,7 @@ service cloud.firestore {
     function provisionedCreate(uid,d) {
       let login = /databases/$(database)/documents/provisionedLogins/$(d.username);
       return !own(uid) && d.keys().hasOnly(['username','name','phone','email','adminProvisioned',
-        'provisionedBy','status','profileComplete','createdAt','reviewedAt']) &&
+        'provisionedBy','status','profileComplete','createdAt','reviewedAt','lastAdminEvent']) &&
         d.adminProvisioned == true && d.provisionedBy == request.auth.uid &&
         syntheticLogin(d.email) && validContact(d) && approved(d) &&
         d.createdAt == request.time && d.reviewedAt == request.time && reserved(uid,d) &&
@@ -297,7 +297,7 @@ service cloud.firestore {
       return !own(uid) && before.get('adminProvisioned',false) == true &&
         before.status != 'deleted' && syntheticLogin(before.email) &&
         validUsername(before.username) && validUsername(after.username) &&
-        before.username != after.username && after.diff(before).affectedKeys().hasOnly(['username']) &&
+        before.username != after.username && after.diff(before).affectedKeys().hasOnly(['username','lastAdminEvent']) &&
         get(oldName).data.uid == uid && get(oldLogin).data.alias == before.email &&
         !exists(newName) && !exists(newLogin) &&
         getAfter(newName).data.uid == uid && getAfter(newLogin).data.alias == before.email &&
@@ -405,11 +405,48 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/adminProfiles/$(request.auth.uid)).data.username != name) ||
         revoking(resource.data.uid));
     }
+    function driverAdminEventPath(id) { return /databases/$(database)/documents/driverAdminAudit/$(id); }
+    function pairedDriverAdminEvent(uid,d,action) {
+      let id = d.get('lastAdminEvent','');
+      let event = getAfter(driverAdminEventPath(id)).data;
+      return validPayEventId(id) && event.driverUid == uid && event.adminUid == request.auth.uid &&
+        event.changedAt == request.time && event.action == action;
+    }
+    function driverAdminTransition(before,after,action) {
+      let oldStatus = before.get('status','');
+      let status = after.get('status','');
+      return (action == 'managed_created' && oldStatus == '' && status == 'approved' && after.get('adminProvisioned',false) == true) ||
+        (action == 'managed_renamed' && before.get('adminProvisioned',false) == true &&
+          after.get('adminProvisioned',false) == true && before.get('username','') != after.get('username','')) ||
+        (action == 'approved' && oldStatus != 'blocked' && status == 'approved' && after.reviewedAt == request.time &&
+          before.get('reviewedAt',null) != after.reviewedAt) ||
+        (action == 'blocked' && oldStatus != 'blocked' && status == 'blocked') ||
+        (action == 'unblocked' && oldStatus == 'blocked' && status in ['pending','approved']) ||
+        (action == 'profile_locked' && !before.get('profileLocked',false) && after.get('profileLocked',false)) ||
+        (action == 'profile_unlocked' && before.get('profileLocked',false) && !after.get('profileLocked',false)) ||
+        (action == 'deleted' && oldStatus != 'deleted' && status == 'deleted' && after.deletedAt == request.time);
+    }
+    function validDriverAdminEvent(id,event) {
+      let path = /databases/$(database)/documents/drivers/$(event.driverUid);
+      let before = exists(path) ? get(path).data : {};
+      let after = getAfter(path).data;
+      return validPayEventId(id) && event.keys().hasOnly(['driverUid','adminUid','action','changedAt']) &&
+        event.driverUid is string && event.driverUid.matches('^[^/]{1,128}$') && !own(event.driverUid) &&
+        event.adminUid == request.auth.uid && event.changedAt == request.time &&
+        after.get('lastAdminEvent','') == id && before.get('lastAdminEvent','') != id &&
+        driverAdminTransition(before,after,event.action);
+    }
+    match /driverAdminAudit/{id} {
+      allow read: if admin();
+      allow create: if admin() && !fullReset() && validDriverAdminEvent(id,request.resource.data);
+      allow delete: if resetDeleting() && get(resetPath()).data.mode == 'all';
+    }
     match /drivers/{uid} {
       allow get: if driverCredential(uid) || admin();
       allow list: if admin();
       allow delete: if fullResetDeleting();
-      allow create: if admin() && !fullReset() && provisionedCreate(uid,request.resource.data);
+      allow create: if admin() && !fullReset() && provisionedCreate(uid,request.resource.data) &&
+        pairedDriverAdminEvent(uid,request.resource.data,'managed_created');
       allow create: if normalDriverAuth() && !fullReset() && own(uid) &&
         request.resource.data.keys().hasOnly(['username','email','status','createdAt']) &&
         request.resource.data.email == request.auth.token.email &&
@@ -418,7 +455,8 @@ service cloud.firestore {
         ((request.resource.data.status == 'guest' && !('username' in request.resource.data)) ||
           (request.resource.data.status in ['guest','pending'] && reserved(uid,request.resource.data)));
       allow update: if !fullReset() && finishManagedConversion(uid,request.resource.data);
-      allow update: if admin() && !fullReset() && managedRename(uid,resource.data,request.resource.data);
+      allow update: if admin() && !fullReset() && managedRename(uid,resource.data,request.resource.data) &&
+        pairedDriverAdminEvent(uid,request.resource.data,'managed_renamed');
       allow update: if driverCredential(uid) && !fullReset() && active(resource.data) && (
         finishProfile(uid,request.resource.data) || renameDriver(uid,request.resource.data) ||
         reviseDocuments(uid,request.resource.data) ||
@@ -429,21 +467,25 @@ service cloud.firestore {
           changedAvatar(uid))
       );
       allow update: if admin() && !fullReset() && !own(uid) && resource.data.status != 'deleted' && (
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileLocked']) &&
-          request.resource.data.profileLocked is bool) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileLocked','lastAdminEvent']) &&
+          request.resource.data.profileLocked is bool &&
+          pairedDriverAdminEvent(uid,request.resource.data,request.resource.data.profileLocked ? 'profile_locked' : 'profile_unlocked')) ||
         (active(resource.data) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','lastAdminEvent']) &&
           request.resource.data.status == 'approved' && request.resource.data.reviewedAt == request.time &&
-          reviewReady(uid,resource.data)) ||
+          reviewReady(uid,resource.data) && pairedDriverAdminEvent(uid,request.resource.data,'approved')) ||
         (active(resource.data) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','lastAdminEvent']) &&
           request.resource.data.status == 'blocked' && cleanupDuty(uid) &&
-          !existsAfter(/databases/$(database)/documents/tripAssignments/$(uid))) ||
+          !existsAfter(/databases/$(database)/documents/tripAssignments/$(uid)) &&
+          pairedDriverAdminEvent(uid,request.resource.data,'blocked')) ||
         (resource.data.status == 'blocked' &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
-          (request.resource.data.status == 'pending' || approved(request.resource.data))) ||
-        (request.resource.data.keys().hasOnly(['status','deletedAt']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','lastAdminEvent']) &&
+          (request.resource.data.status == 'pending' || approved(request.resource.data)) &&
+          pairedDriverAdminEvent(uid,request.resource.data,'unblocked')) ||
+        (request.resource.data.keys().hasOnly(['status','deletedAt','lastAdminEvent']) &&
           request.resource.data.status == 'deleted' && request.resource.data.deletedAt == request.time &&
+          pairedDriverAdminEvent(uid,request.resource.data,'deleted') &&
           cleanupDuty(uid) && !existsAfter(/databases/$(database)/documents/tripAssignments/$(uid)) &&
           !existsAfter(/databases/$(database)/documents/drivers/$(uid)/private/identity) &&
           !existsAfter(/databases/$(database)/documents/drivers/$(uid)/private/supplemental) &&

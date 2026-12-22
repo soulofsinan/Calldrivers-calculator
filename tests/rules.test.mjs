@@ -1,3 +1,4 @@
+import {auditPatch,auditUpdate} from './driver-admin-audit-fixture.mjs';
 import { recordPayment } from '../admin/payment-audit.js';
 import { saveNumbered } from '../numbered.js';
 import { test } from 'node:test';
@@ -149,7 +150,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await allow(finish());
     await deny(submit(alice, 1));
     await deny(updateDoc(driver(alice), { status:'approved', reviewedAt:serverTimestamp() }));
-    await allow(updateDoc(driver(admin), { status:'approved', reviewedAt:serverTimestamp() }));
+    await allow(auditUpdate(admin,'alice','admin','approved',{status:'approved',reviewedAt:serverTimestamp()}));
     await allow(updateDoc(driver(alice), { name:'Alice Updated', phone:'9876543211', editCount:1,editWindowAt:serverTimestamp() }));
     await deny(updateDoc(driver(alice), { reviewedAt:serverTimestamp() }));
     await allow(getDoc(identity(alice)));
@@ -230,7 +231,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await allow(getDocs(collection(admin, 'locations')));
     await deny(updateDoc(driver(admin), { status:'blocked' }));
     const block = writeBatch(admin);
-    block.update(driver(admin),{status:'blocked'});
+    block.update(driver(admin),auditPatch(admin,block,'alice','admin','blocked',{status:'blocked'}));
     block.delete(location(admin));
     block.delete(doc(admin,'availability/alice'));
     await allow(block.commit());
@@ -239,7 +240,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await deny(submit(alice, 3));
     await deny(setDoc(location(alice), fix));
     await allow(deleteDoc(location(alice)));
-    await allow(updateDoc(driver(admin), { status: 'approved' }));
+    await allow(auditUpdate(admin,'alice','admin','unblocked',{status:'approved'}));
   });
   await t.test('existing profiles', async () => {
     await env.withSecurityRulesDisabled((ctx) =>
@@ -261,7 +262,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     }
   });
   await t.test('concurrent submissions reserve consecutive references', async () => {
-    await allow(updateDoc(driver(admin), { status:'approved', reviewedAt:serverTimestamp() }));
+    await allow(auditUpdate(admin,'alice','admin','approved',{status:'approved',reviewedAt:serverTimestamp()}));
     await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(),'drivers/bob'),{status:'approved',profileComplete:true,reviewedAt:serverTimestamp()}));
     const save = (db, uid) =>
       saveNumbered(db, { ...calc, uid }, () => true, { doc, runTransaction, getDocFromServer });
@@ -275,7 +276,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await deny(setDoc(driver(alice),data));
     await deny(setDoc(driver(admin),data));
     const b=writeBatch(admin);
-    b.set(driver(admin),data);
+    b.set(driver(admin),auditPatch(admin,b,'alice','admin','deleted',data));
     b.delete(identity(admin));
     b.delete(doc(admin,'availability/alice'));
     b.delete(location(admin));

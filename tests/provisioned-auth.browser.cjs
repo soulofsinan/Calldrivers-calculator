@@ -180,6 +180,15 @@ async function skipSetup(page){
     await rotate.locator('[name="password"]').fill('739581');
     await rotate.getByRole('button',{name:'Change driver password'}).click();
     await rotate.getByRole('status').filter({hasText:'Password changed.'}).waitFor();
+    await ops.locator('#openSettings').click();
+    const activity=settings.locator('.cd-account-activity');
+    await activity.locator('summary').click();
+    await activity.getByText('Changed managed username',{exact:true}).waitFor();
+    assert.equal(await activity.getByText('Created managed driver',{exact:true}).count(),2);
+    assert.equal(await activity.locator('li').count(),3); // Auth-only password rotation isn't claimed.
+    assert.doesNotMatch(await activity.innerText(),/593218|739581|805417|9876543291|Demo Home Road/);
+    await settings.getByRole('button',{name:'Done',exact:true}).click();
+
     const second=await setupPage(b);
     await second.page.goto(origin+prefix);
     await signIn(second.page,loginUsername,'739581');
@@ -227,7 +236,7 @@ async function skipSetup(page){
     await signIn(ordinary.page,ordinaryEmail,'ordinary-123');
     await ordinary.page.getByText('Guest account',{exact:true}).first().waitFor();
     assert.equal(await ordinary.page.locator('#calculator').isVisible(),false);
-    console.log('Auth + Firestore emulators: Admin email and saved username sign-in; Admin provisioned with six digits without disturbing own session; Profile Added Drivers listed only managed accounts, followed stable selection and removed converted accounts; Profile renamed managed login, rejected old username, clean-device new username sign-in; Admin rotated password, verified-email conversion preserved UID; blocked driver revoked; regular unverified login only Guest.');
+    console.log('Auth + Firestore emulators: Admin email and saved username sign-in; Admin provisioned with six digits without disturbing own session; Profile Added Drivers listed only managed accounts, followed stable selection and removed converted accounts; Profile renamed managed login, rejected old username, clean-device new username sign-in; Admin rotated password (not recorded as Firestore audit event); account activity displays managed creation and rename; verified-email conversion preserved UID; blocked driver revoked; regular unverified login only Guest.');
   }finally{
     await b?.close();
     await new Promise(resolve=>server.close(resolve));

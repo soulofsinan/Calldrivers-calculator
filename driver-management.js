@@ -1,5 +1,5 @@
-import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.6';
-import {mountPhotoUpload} from './photo-upload.js?v=3.3.6';
+import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.7';
+import {mountPhotoUpload} from './photo-upload.js?v=3.3.7';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -352,7 +352,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     summary.scrollIntoView({block:'start'});
   });
   links.append(documents);
-  for (const [name,key,selector] of [['Notifications','notifications','.cd-settings-permissions'],['Appearance','appearance','.cd-settings-group']]) {
+  for (const [name,key,selector] of [['Notifications','notifications','.cd-settings-permissions'],['Appearance','appearance','.cd-settings-appearance']]) {
     links.append(shortcut(name,key,()=>{
       panel.ownerDocument.getElementById('openSettings')?.click();
       panel.ownerDocument.querySelector('#appSettings '+selector)?.scrollIntoView({block:'start'});

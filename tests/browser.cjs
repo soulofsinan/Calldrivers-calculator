@@ -355,6 +355,7 @@ async function main() {
     const receiptDownload=p.waitForEvent('download');
     await p.locator('#history').getByRole('button',{name:'Download receipt'}).click();
     assert.match((await receiptDownload).suggestedFilename(),/^CD[0-9]{8}-receipt.txt$/);
+    await a.locator('#financeFilters > summary').click();
     await a.selectOption('#period', 'day');
     await a.selectOption('#basis', 'paidAt');
     await a.locator('#records .finance-entry summary').waitFor();
@@ -391,6 +392,7 @@ async function main() {
     await a.waitForSelector('#contact');
     await a.click('#openSettings');
     await a.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+    await a.locator('#adminDataManagement > summary').click();
     await a.getByRole('button',{name:'Download encrypted backup',exact:true}).click();
     const box=a.locator('dialog.cd-settings-intro').filter({hasText:'Encrypted operational backup'});
     await box.getByLabel('Admin password').fill(password);
@@ -510,9 +512,10 @@ async function main() {
     // Irreversible reset UI is tested only against the isolated demo emulator.
     await p.close();
     await a.click('#openSettings');
-    await a.getByRole('button',{name:'Clear all transactions data',exact:true}).click();
+    await a.locator('#adminDangerZone > summary').click();
+    await a.getByRole('button',{name:'Clear customer data',exact:true}).click();
     let resetDialog=a.locator('.cd-reset-confirm');
-    await resetDialog.locator('input[type=text]').fill('CLEAR TRANSACTIONS');
+    await resetDialog.locator('input[type=text]').fill('CLEAR CUSTOMER DATA');
     await resetDialog.locator('input[type=password]').fill(password);
     await resetDialog.getByRole('button',{name:'Permanently clear'}).click();
     await a.getByText(/Reset completed/).waitFor({timeout:25000});

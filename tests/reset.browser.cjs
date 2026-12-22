@@ -127,6 +127,7 @@ async function main() {
     await signIn(a,ops);
     await a.waitForSelector('#dashboard');await dismissSetup(a);
     await a.click('#openSettings');
+    await a.locator('#adminDataManagement > summary').click();
     a.once('dialog',dialog=>dialog.accept());
     const customerDownload=a.waitForEvent('download',{timeout:30000});
     await a.getByRole('button',{name:'Export customer data (.csv)',exact:true}).click();
@@ -145,6 +146,7 @@ async function main() {
     assert.equal(data.project,'demo-cd');assert.ok(data.documents.some(x=>x.path==='drivers/synthetic'));assert.ok(data.documents.some(x=>x.path==='calculations/cd-1'));assert.ok(!data.documents.some(x=>x.path.startsWith('admins/')));
     assert.equal((await fetch(db+'maintenance/dataReset',{headers:{Authorization:'Bearer owner'}})).status,404);
     console.log('Free-plan encrypted backup downloaded and decrypted, lease released.');
+    await a.locator('#adminDangerZone > summary').click();
     await a.getByRole('button',{name:'Clear customer data',exact:true}).click();
     let dialog=a.locator('.cd-reset-confirm');
     await dialog.locator('input[type=text]').fill('CLEAR CUSTOMER DATA');

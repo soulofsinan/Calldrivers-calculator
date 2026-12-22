@@ -1,3 +1,4 @@
+import {auditPatch,auditUpdate} from './driver-admin-audit-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -23,7 +24,7 @@ test('v2.5 guest, edit quotas, alerts, protected admins',async(t)=>{
     await deny(updateDoc(profile(guest),{status:'pending',profileComplete:true,name:'Guest Driver',phone:'9876543210'}));
     const apply=writeBatch(guest);apply.set(identity(guest),idVal);apply.set(extra(guest),extraVal);apply.update(profile(guest),{status:'pending',profileComplete:true,name:'Guest Driver',phone:'9876543210'});apply.delete(doc(guest,'locations','guest'));apply.delete(duty(guest));await allow(apply.commit());
     await deny(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
-    await allow(updateDoc(profile(ops),{status:'approved',reviewedAt:serverTimestamp()}));
+    await allow(auditUpdate(ops,'guest','ops','approved',{status:'approved',reviewedAt:serverTimestamp()}));
     await allow(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
   });
   await t.test('Profile changes counted atomically, third edit starts cooldown, lock prevents all edits',async()=>{
@@ -36,13 +37,13 @@ test('v2.5 guest, edit quotas, alerts, protected admins',async(t)=>{
     await deny(deleteDoc(avatar(guest)));await deny(updateDoc(profile(guest),{profileLocked:false}));
     const older=Timestamp.fromMillis(Date.now()-11*86400000);
     await env.withSecurityRulesDisabled(c=>updateDoc(profile(c.firestore()),{editWindowAt:older,editCount:3}));
-    await allow(updateDoc(profile(ops),{profileLocked:true}));
+    await allow(auditUpdate(ops,'guest','ops','profile_locked',{profileLocked:true}));
     await deny(updateDoc(profile(guest),{name:'Locked',phone:'9876543210',editCount:1,editWindowAt:serverTimestamp()}));
-    await allow(updateDoc(profile(ops),{profileLocked:false}));
+    await allow(auditUpdate(ops,'guest','ops','profile_unlocked',{profileLocked:false}));
     await allow(updateDoc(profile(guest),{name:'Unlocked',phone:'9876543210',editCount:1,editWindowAt:serverTimestamp()}));
     const window2=(await getDoc(profile(guest))).data().editWindowAt;
     const b=writeBatch(guest);b.set(identity(guest),{...idVal,address:'New permanent address'});b.set(extra(guest),extraVal);b.update(profile(guest),{status:'pending',reviewedAt:deleteField(),editCount:2,editWindowAt:window2});b.delete(doc(guest,'locations','guest'));b.delete(duty(guest));await allow(b.commit());
-    await deny(setDoc(duty(guest),{updatedAt:serverTimestamp()}));await allow(updateDoc(profile(ops),{status:'approved',reviewedAt:serverTimestamp()}));await allow(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
+    await deny(setDoc(duty(guest),{updatedAt:serverTimestamp()}));await allow(auditUpdate(ops,'guest','ops','approved',{status:'approved',reviewedAt:serverTimestamp()}));await allow(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
   });
   await t.test('Alert metadata tied to an actual new message',async()=>{
     const inbox=(a)=>doc(a,'chatInbox','guest');
@@ -54,7 +55,7 @@ test('v2.5 guest, edit quotas, alerts, protected admins',async(t)=>{
     await allow(getDoc(inbox(guest)));await allow(getDocs(collection(ops,'chatInbox')));
     await deny(getDoc(inbox(bob)));await deny(getDocs(collection(guest,'chatInbox')));
     await deny(setDoc(inbox(guest),{messageId:'A1234567890123456789',senderRole:'driver',updatedAt:serverTimestamp()}));
-    const remove=writeBatch(ops);remove.set(profile(ops),{status:'deleted',deletedAt:serverTimestamp()});
+    const remove=writeBatch(ops);remove.set(profile(ops),auditPatch(ops,remove,'guest','ops','deleted',{status:'deleted',deletedAt:serverTimestamp()}));
     for(const target of [identity(ops),extra(ops),avatar(ops),duty(ops),doc(ops,'locations','guest'),inbox(ops)])remove.delete(target);
     await allow(remove.commit());
     assert.equal((await allow(getDoc(profile(guest)))).data().status,'deleted');

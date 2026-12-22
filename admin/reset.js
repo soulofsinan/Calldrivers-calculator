@@ -4,9 +4,9 @@ const PAGE=80;
 const modes={transactions:'CLEAR TRANSACTIONS',customers:'CLEAR CUSTOMER DATA',all:'CLEAR ALL DATA'};
 export const resetPhrase=mode=>modes[mode];
 export const resetCopy={
- customers:'Permanently delete all customer trips, including offered, accepted, in-progress and completed trips, their assignments, calculation records and payment audit. Driver and admin accounts, profiles, IDs, chats, shared locations and the reference counter remain. Do not proceed while a driver is serving a customer.',
+ customers:'Permanently delete all customer trips, including offered, accepted, in-progress and completed trips, their assignments, calculation records and payment audit. Driver and admin accounts, profiles, IDs, chats, shared locations, driver account activity and the reference counter remain. Do not proceed while a driver is serving a customer.',
  transactions:'Permanently delete calculation and payment audit history. Keep driver profiles, licence documents, contacts, messages, GPS and admin accounts. Reference numbering continues to avoid duplicate receipts.',
- all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, trips, locations, availability and transactions. Admin accounts and the reference counter remain. Firebase sign-in records are not deleted. Email-based drivers can reapply; managed drivers need a new administrator-provisioned login.',
+ all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, trips, locations, availability, transactions and driver account activity. Admin accounts and the reference counter remain. Firebase sign-in records are not deleted. Email-based drivers can reapply; managed drivers need a new administrator-provisioned login.',
 };
 export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stillOwner=()=>true}={}){
  if(!modes[mode]||!uid)throw Error('Invalid reset');
@@ -57,6 +57,7 @@ export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stil
   await purge(['trips'],()=>true,8);
  }
  if(mode==='all'){
+  await purge(['driverAdminAudit']);
   // Firestore does not cascade subcollections. Keep each parent until both
   // private documents and all message pages are gone so retries can find it.
   while(true){

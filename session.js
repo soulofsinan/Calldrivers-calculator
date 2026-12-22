@@ -1,3 +1,4 @@
+import { setupAppearance } from './app-settings.js?v=3.3.7';
 import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
@@ -5,7 +6,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=3.3.6';
+} from './firebase.js?v=3.3.7';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);
@@ -39,23 +40,7 @@ export function action(parent, label, fn) {
   parent.append(b);
 }
 export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey, displaySessionName, openGuest, canOpen = (user)=>user.emailVerified, allowEmailReset = () => true }) {
-  const root = document.documentElement,
-    theme = $('theme');
-  function applyTheme(mode) {
-    root.dataset.theme = mode;
-    const dark = mode === 'dark';
-    if (theme?.getAttribute('role') === 'switch') theme.setAttribute('aria-checked', String(dark));
-    else {
-      theme?.setAttribute('aria-pressed', String(dark));
-      theme?.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode');
-    }
-    $('themeColor').content = dark ? '#090c10' : '#ffffff';
-    try {
-      localStorage.setItem(themeKey, mode);
-    } catch {}
-  }
-  applyTheme(root.dataset.theme || 'dark');
-  if (theme) theme.onclick = () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  setupAppearance(themeKey);
   if ('serviceWorker' in navigator)
     navigator.serviceWorker
       .register('./sw.js', { scope: './', updateViaCache: 'none' })

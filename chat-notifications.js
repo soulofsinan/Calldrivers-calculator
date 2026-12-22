@@ -28,7 +28,8 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     return el;
   };
   const controls = make('div',null,'chat-alert-controls');
-  const sound = make('button','Enable chat sound');
+  const soundLabel = role === 'driver' ? 'chat & trip sound' : 'chat sound';
+  const sound = make('button','Enable '+soundLabel);
   const native = make('button','Enable device alerts');
   const retry = make('button','Retry chat alerts');
   retry.hidden = true;
@@ -71,7 +72,7 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     try { network.localStorage?.setItem(soundKey(),enabled ? 'on' : 'off'); } catch {}
   }
   function refreshSound() {
-    sound.textContent = soundDesired ? 'Mute chat sound' : 'Enable chat sound';
+    sound.textContent = (soundDesired ? 'Mute ' : 'Enable ') + soundLabel;
     sound.setAttribute('aria-pressed',String(soundDesired));
   }
   async function resumeSound({ preview = false, explain = false } = {}) {
@@ -189,7 +190,7 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     deviceOn = soundOn = soundDesired = soundPending = false;
     sound.setAttribute('aria-pressed','false');
     native.setAttribute('aria-pressed','false');
-    sound.textContent = 'Enable chat sound';
+    sound.textContent = 'Enable '+soundLabel;
     native.textContent = 'Enable device alerts';
     status.textContent = '';
     parent.hidden = true;

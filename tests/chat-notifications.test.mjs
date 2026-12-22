@@ -120,7 +120,7 @@ test('remembered chat sound waits for a gesture and can be muted before audio st
   assert.equal(resumes,1);
   alerts.close();
   alerts.open('alice');
-  assert.equal(sound.textContent,'Mute chat sound');
+  assert.equal(sound.textContent,'Mute chat & trip sound');
   assert.equal(resumes,1);
   network.dispatchEvent(new Event('keydown'));
   await Promise.resolve();
@@ -131,10 +131,10 @@ test('remembered chat sound waits for a gesture and can be muted before audio st
   network.dispatchEvent(new Event('click'));
   await Promise.resolve();
   assert.equal(resumes,2);
-  assert.equal(sound.textContent,'Enable chat sound');
+  assert.equal(sound.textContent,'Enable chat & trip sound');
   alerts.close();
   alerts.open('alice');
-  assert.equal(sound.textContent,'Enable chat sound');
+  assert.equal(sound.textContent,'Enable chat & trip sound');
   alerts.dispose();
 });
 

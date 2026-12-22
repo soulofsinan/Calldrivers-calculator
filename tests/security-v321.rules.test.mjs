@@ -1,3 +1,4 @@
+import {auditPatch,auditUpdate} from './driver-admin-audit-fixture.mjs';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails as deny,assertSucceeds as allow} from '@firebase/rules-unit-testing';
@@ -15,14 +16,14 @@ test('guest application, protected identity and active-trip access',async t=>{
  await deny(getDoc(d(unverified)));await deny(getDoc(d(other)));await deny(getDoc(i(other)));
  function apply(a,user='guestname',withAlias=true){const b=writeBatch(a);if(withAlias)b.set(doc(a,'usernames',user),{uid:'guest'});b.set(i(a),{address:'Example street',submittedAt:serverTimestamp()});b.update(d(a),{username:user,name:'Example Guest',phone:'+919876543210',profileComplete:true,status:'pending'});b.delete(loc(a));b.delete(duty(a));return b.commit();}
  await deny(apply(unverified));await deny(apply(guest,'guestname',false));await allow(apply(guest));const submitted=(await getDoc(i(guest))).data();if('front' in submitted||'back' in submitted||'portrait' in submitted)throw Error('Unexpected photo');await deny(updateDoc(d(guest),{status:'approved',reviewedAt:serverTimestamp()}));
- await allow(updateDoc(d(ops),{status:'approved',reviewedAt:serverTimestamp()}));
+ await allow(auditUpdate(ops,'guest','ops','approved',{status:'approved',reviewedAt:serverTimestamp()}));
  await env.withSecurityRulesDisabled(c=>setDoc(pointer(c.firestore()),{tripId:'ongoing'}));
- const block=()=>{const b=writeBatch(ops);b.update(d(ops),{status:'blocked'});b.delete(loc(ops));b.delete(duty(ops));return b.commit();};
- const remove=()=>{const b=writeBatch(ops);b.set(d(ops),{status:'deleted',deletedAt:serverTimestamp()});for(const x of [i(ops),s(ops),loc(ops),duty(ops),doc(ops,'driverAvatars','guest')])b.delete(x);return b.commit();};
+ const block=()=>{const b=writeBatch(ops);b.update(d(ops),auditPatch(ops,b,'guest','ops','blocked',{status:'blocked'}));b.delete(loc(ops));b.delete(duty(ops));return b.commit();};
+ const remove=()=>{const b=writeBatch(ops);b.set(d(ops),auditPatch(ops,b,'guest','ops','deleted',{status:'deleted',deletedAt:serverTimestamp()}));for(const x of [i(ops),s(ops),loc(ops),duty(ops),doc(ops,'driverAvatars','guest')])b.delete(x);return b.commit();};
  const revise=()=>{const b=writeBatch(guest);b.set(i(guest),identity);b.set(s(guest),extra);b.update(d(guest),{status:'pending',reviewedAt:deleteField(),editCount:1,editWindowAt:serverTimestamp()});b.delete(loc(guest));b.delete(duty(guest));return b.commit();};
  await deny(block());await deny(remove());await deny(revise());
  await env.withSecurityRulesDisabled(c=>deleteDoc(pointer(c.firestore())));
- await allow(revise());await allow(updateDoc(d(ops),{status:'approved',reviewedAt:serverTimestamp()}));await allow(block());
+ await allow(revise());await allow(auditUpdate(ops,'guest','ops','approved',{status:'approved',reviewedAt:serverTimestamp()}));await allow(block());
  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'maintenance','dataReset'),{mode:'backup',phase:'exporting',leaseUntil:Timestamp.fromMillis(Date.now()+180000)}));
  await deny(setDoc(doc(ops,'adminInvites','new@example.test'),{email:'new@example.test',username:'newadmin',invitedBy:'ops',createdAt:serverTimestamp()}));
 });

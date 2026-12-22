@@ -1,11 +1,11 @@
-import {mountPushSettings} from './push-settings.js?v=3.3.6';
-import {mountTrips} from './trip.js?v=3.3.6';
-import { driverNavigation } from './navigation.js?v=3.3.6';
-import { mountAppSettings } from './app-settings.js?v=3.3.6';
-import { mountChatNotifications } from './chat-notifications.js?v=3.3.6';
-import { mountChat } from './chat.js?v=3.3.6';
-import { saveNumbered } from './numbered.js?v=3.3.6';
-import './calculator.js?v=3.3.6';
+import {mountPushSettings} from './push-settings.js?v=3.3.7';
+import {mountTrips} from './trip.js?v=3.3.7';
+import { driverNavigation } from './navigation.js?v=3.3.7';
+import { mountAppSettings } from './app-settings.js?v=3.3.7';
+import { mountChatNotifications } from './chat-notifications.js?v=3.3.7';
+import { mountChat } from './chat.js?v=3.3.7';
+import { saveNumbered } from './numbered.js?v=3.3.7';
+import './calculator.js?v=3.3.7';
 import {
   connect,
   supportsProfiles,
@@ -22,15 +22,15 @@ import {
   onSnapshot, getDocsFromServer, startAfter,
   serverTimestamp,
   deleteField, setDoc, deleteDoc, Bytes,
-} from './firebase.js?v=3.3.6';
-import { $, show, setup, message, attempt, card } from './session.js?v=3.3.6';
-import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.3.6';
-import { locationSharing } from './location.js?v=3.3.6';
-import { onboarding, resolveEmail } from './profile.js?v=3.3.6';
-import {driverMayOpen,isProvisionedAlias,isReservedProvisionedEmail,resolveDriverLogin,finishVerifiedDriverEmail} from './provisioned-login.js?v=3.3.6';
+} from './firebase.js?v=3.3.7';
+import { $, show, setup, message, attempt, card } from './session.js?v=3.3.7';
+import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.3.7';
+import { locationSharing } from './location.js?v=3.3.7';
+import { onboarding, resolveEmail } from './profile.js?v=3.3.7';
+import {driverMayOpen,isProvisionedAlias,isReservedProvisionedEmail,resolveDriverLogin,finishVerifiedDriverEmail} from './provisioned-login.js?v=3.3.7';
 
 const { app, auth, db } = connect('CD Drivers');
-const settings = mountAppSettings({app:'driver', hasLocation:false,
+const settings = mountAppSettings({app:'driver', getLocationStatus:()=>gps.getStatus(), onOpenSupport:()=>navigation.select('chat'),
   onOpenRide: () => navigation.select('ride'),
   onOpenProfile: () => navigation.select('profile'),
   getProfile:()=>{const panel=$('managedProfileV24'),image=panel?.querySelector('.profile-avatar-circle img');return {name:panel?.querySelector('.profile-v25-name')?.textContent,subtitle:panel?.querySelector('.profile-v25-handle')?.textContent,avatar:image&&!image.hidden?image.src:''};},
@@ -38,7 +38,7 @@ const settings = mountAppSettings({app:'driver', hasLocation:false,
   enableSound: () => alerts.enableSound(),
 });
 settings.setAccess(false);
-const push=mountPushSettings($('appSettings'),{app,db,role:'driver',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>active?auth.currentUser?.uid:null});
+const push=mountPushSettings(settings.backgroundControls,{app,db,role:'driver',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>active?auth.currentUser?.uid:null});
 const chat = mountChat($('driverChat'), {db,auth,role:'driver', onBack:()=>navigation.select(previousChatPage), sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp,Bytes,getDocFromServer}});
 const gps = locationSharing(db, auth);
 const trips=mountTrips($('driverTrips'),{db,auth,role:'driver',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},ensureTripLocation:gps.ensureTripLocation,onTripState:gps.onTripState,onMoveFailed:gps.onTripMoveFailed,onOffer:id=>{const banner=$('tripOfferBanner');banner.hidden=!id||navigation.current==='ride';$('tab-ride').classList.toggle('trip-unread',!!id);if(id){try{const key='cd-last-trip-offer:'+auth.currentUser.uid;if(localStorage.getItem(key)!==id){localStorage.setItem(key,id);alerts.playAlert();}}catch{/* Visual alert remains available. */}}}});

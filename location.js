@@ -1,5 +1,5 @@
-import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=3.3.6';
-import { $, message } from './session.js?v=3.3.6';
+import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=3.3.7';
+import { $, message } from './session.js?v=3.3.7';
 
 const interval = 120000;
 const tripInterval = 60000, proofAge = 30000;
@@ -8,7 +8,9 @@ export function locationSharing(db, auth) {
   const ready = $('dutyToggle');
   let opened, session, cleanup, pendingCleanup;
   let tripActive = false, tripFixPending, epoch = 0, provisionalSession;
+  let settingsStatus;
   function status(title, detail, sharing = false) {
+    settingsStatus = {title,detail};
     const road = $('road');
     if (road) {
       const connecting = !tripActive && (title === 'Going on duty…' || detail === 'Waiting for a GPS fix…');
@@ -25,6 +27,7 @@ export function locationSharing(db, auth) {
     $('dutyState').textContent = tripActive&&title==='Ready for trip'?'Trip tracking':title;
     $('gps').textContent = detail;
     syncReady();
+    window.dispatchEvent?.(new Event('cd-gps-status'));
   }
   function syncReady() {
     ready.textContent = tripActive ? (session?.gps ? 'Trip GPS on' : 'Resume trip GPS') : session ? 'Go off duty' : 'Ready for trip';
@@ -310,6 +313,7 @@ export function locationSharing(db, auth) {
   return {
     open,
     end,
+    getStatus: () => opened && settingsStatus ? {...settingsStatus} : null,
     ensureTripLocation,onTripState,onTripMoveFailed,
     async logout() {
       epoch++; tripActive=false; tripFixPending=null; provisionalSession=null;

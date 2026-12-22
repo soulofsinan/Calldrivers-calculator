@@ -59,7 +59,7 @@ CLI operations use the existing Google IAM identity and are interactive; the
 restore prompt requires exact confirmation. No Firebase billing services are
 enabled by these files.
 
-The free app's **Settings → Download encrypted backup** is the easiest manual
+The free app's **Settings → Data management → Download encrypted backup** is the easiest manual
 export. Enter your current admin password and a separate 12+ character backup
 passphrase. The app pauses operational writes using a maximum four-minute
 server-checked lease while reading the snapshot. Do this outside busy periods;
@@ -67,3 +67,6 @@ an interrupted backup lease expires automatically. The downloaded .cdbackup
 uses the same authenticated encryption format as the local CLI. Use the CLI
 for inspection and actual missing-record restoration. Do not upload this file
 to public sharing services.
+
+Driver account activity introduced in v3.3.7 is not included in the manual archive.
+The activity log is retained by customer-only resets and removed by an original administrator full reset.

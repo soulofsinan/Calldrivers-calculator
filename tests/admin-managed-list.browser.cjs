@@ -11,7 +11,7 @@ const managed=(name,username,status='approved')=>({name,username,status,email:'d
 window.profiles=new Map([['one',managed('Alpha Driver','alpha')],['two',managed('Beta Long Driver Name for testing wrap on mobile','beta','blocked')],['third',{...managed('Converted','converted'),email:'driver@example.test'}],['deleted',managed('Deleted','deleted','deleted')],['regular',{name:'Regular Driver',username:'regular',status:'approved'}]]);
 window.manage.renderAccounts(window.profiles);window.fixtureReady=true;
 </script></body>`);
-const mock=`export const doc=()=>{},getDocFromServer=async()=>({exists:()=>true}),createProvisioningAuth=()=>{},serverTimestamp=()=>1,runTransaction=()=>{};`;
+const mock=`export const doc=()=>{},collection=()=>{},getDocFromServer=async()=>({exists:()=>true}),createProvisioningAuth=()=>{},serverTimestamp=()=>1,runTransaction=()=>{};`;
 const mime={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',svg:'image/svg+xml',webp:'image/webp'};
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://localhost').pathname;

@@ -57,6 +57,7 @@ const server=http.createServer((req,res)=>{
   await records.getByText('+₹120.90',{exact:true}).waitFor();
   await records.getByText('₹91.00',{exact:true}).waitFor();
   await records.locator('img.driver-avatar').first().waitFor();
+  await page.locator('#financeFilters > summary').click();
   await page.selectOption('#financeSort','oldest');
   assert.deepEqual(await groups(),['December 2026','January 2027']);
   await page.selectOption('#basis','paidAt');
@@ -74,6 +75,7 @@ const server=http.createServer((req,res)=>{
   await page.fill('#financeSearch','');
   await page.selectOption('#financeFilterStatus','');
   await page.selectOption('#financeSort','newest');
+  await page.locator('#financeFilters > summary').click();
   for(const theme of ['dark','light']){
    await page.locator('html').evaluate((e,t)=>e.dataset.theme=t,theme);
    for(const width of [320,390,1100]){

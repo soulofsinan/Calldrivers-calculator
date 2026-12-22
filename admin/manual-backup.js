@@ -51,11 +51,24 @@ export async function manualArchive(db,uid,project,sdk,stillCurrent,progress=()=
 export function mountManualBackup(parent,{auth,app,db,sdk}){
  const d=parent.ownerDocument,m=(tag,text,cls)=>{const e=d.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;if(tag==='button')e.type='button';return e;};
  const section=m('section',null,'cd-settings-group'),status=m('p','','small'),btn=m('button','Download encrypted backup','cd-settings-action');
+ const history=m('p','','small');
+ const format=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
+ function dateKey(uid){return 'cd-manual-backup-date:v1:'+app.options.projectId+':'+uid;}
+ function showHistory(u,now){
+  let recorded=now;
+  try{
+   const storage=d.defaultView.localStorage,key=dateKey(u.uid);
+   if(now)storage.setItem(key,String(now));
+   else recorded=Number(storage.getItem(key));
+  }catch{/* Local storage is optional. */}
+  const date=recorded?new Date(recorded):null;
+  history.textContent=date&&Number.isFinite(date.valueOf())?'Last backup prepared on this device: '+format.format(date)+' IST. Confirm the downloaded file was saved.':'No backup date recorded on this device.';
+ }
  status.setAttribute('role','status');const instructions=m('a','Free-plan restore instructions','cd-settings-action');instructions.href='https://github.com/soulofsinan/Calldrivers-calculator/blob/main/BACKUP_SETUP.md';instructions.target='_blank';instructions.rel='noopener noreferrer';
- section.append(m('h3','Free-plan backup'),m('p','Encrypt a manual backup on this device. This briefly pauses operational writes (up to four minutes); run during quiet hours. Restore missing records with the authorized local tool. Keep the file and passphrase separate.','cd-settings-note'),btn,instructions,status);parent.append(section);section.hidden=true;
+ section.append(m('h3','Free-plan backup'),m('p','Encrypt a manual backup on this device. This briefly pauses operational writes (up to four minutes); run during quiet hours. Restore missing records with the authorized local tool. Keep the file and passphrase separate. The driver account activity log is not included.','cd-settings-note'),history,m('p','Restore is manual with the authorized local tool. The app cannot verify completed restores.','cd-settings-note'),btn,instructions,status);parent.append(section);section.hidden=true;
  let user=null,gen=0,dialog=null;
  function close(){gen++;user=null;section.hidden=true;if(dialog){dialog.close();dialog.remove();dialog=null;}}
- function open(u,original){close();if(original&&u?.emailVerified){user=u;section.hidden=false;status.textContent='';btn.disabled=false;}}
+ function open(u,original){close();if(original&&u?.emailVerified){user=u;section.hidden=false;status.textContent='';btn.disabled=false;showHistory(u);}}
  btn.onclick=()=>{
   if(!user||dialog)return;const u=user,n=gen,valid=()=>user===u&&auth.currentUser===u&&gen===n;
   const el=dialog=m('dialog',null,'cd-settings-intro'),form=m('form'),password=m('input'),key=m('input'),again=m('input');
@@ -66,7 +79,7 @@ export function mountManualBackup(parent,{auth,app,db,sdk}){
   const dismiss=()=>{password.value=key.value=again.value='';el.close();el.remove();if(dialog===el)dialog=null;};cancel.onclick=dismiss;el.addEventListener('cancel',e=>{if(go.disabled)e.preventDefault();else dismiss();});
   form.onsubmit=async e=>{e.preventDefault();if(!valid())return;if(key.value!==again.value){feedback.textContent='Passphrases do not match.';return;}const pw=password.value,passphrase=key.value;password.value=key.value=again.value='';go.disabled=cancel.disabled=btn.disabled=true;feedback.textContent='Verifying administrator…';
    try{await sdk.reauthenticateWithCredential(u,sdk.EmailAuthProvider.credential(u.email,pw));await u.getIdToken(true);if(!valid()||!el.isConnected)return;dismiss();status.textContent='Preparing protected backup…';const data=await manualArchive(db,u.uid,app.options.projectId,sdk,valid,count=>{if(valid())status.textContent='Exporting '+count+' records…';});
-    if(!valid()){data.fill(0);return;}const text=await encryptManual(data,passphrase);data.fill(0);if(!valid())return;const url=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'})),a=m('a');a.href=url;a.download='CallDrivers-'+new Date().toISOString().slice(0,10)+'.cdbackup';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent='Encrypted backup downloaded. Save the file safely.';
+    if(!valid()){data.fill(0);return;}const text=await encryptManual(data,passphrase);data.fill(0);if(!valid())return;const url=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'})),a=m('a');a.href=url;a.download='CallDrivers-'+new Date().toISOString().slice(0,10)+'.cdbackup';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);showHistory(u,Date.now());status.textContent='Encrypted backup prepared. Check your downloads and keep the file safe.';
    }catch(error){if(valid()){if(el.isConnected){feedback.textContent='Could not verify account.';go.disabled=cancel.disabled=false;}else status.textContent=error.code?'Could not complete backup. Check connection and try again.':error.message;}}
    finally{if(valid())btn.disabled=false;}
   };el.showModal();password.focus();

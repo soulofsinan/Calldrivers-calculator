@@ -27,8 +27,7 @@ const server = http.createServer((req, res) => {
       banner.onclick=()=>{banner.hidden=true;nav.select('ride');};
       window.requests = [];
       window.settings = mountAppSettings({
-        app:'driver',hasLocation:true,onOpenRide:()=>nav.select('ride'),
-        requestLocation:async()=>{requests.push('location');return true;},
+        app:'driver',onOpenRide:()=>nav.select('ride'),
         requestNotifications:async()=>{requests.push('notification');return true;},
       });
       window.mode = value => {
@@ -87,20 +86,19 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(await page.evaluate(() => requests), []);
     await page.evaluate(() => settings.showPermissions('driver'));
     const intro = page.locator('.cd-settings-intro');
-    await intro.getByRole('button',{name:'Allow location permission'}).click();
-    await intro.getByText('Location permission granted. Your position was not saved or shared.').waitFor();
+    assert.equal(await intro.getByRole('button',{name:'Allow location permission'}).count(),0);
     await intro.getByRole('button',{name:'Enable device alerts'}).click();
     await intro.getByText('Device alerts enabled while the app is running.').waitFor();
-    assert.deepEqual(await page.evaluate(() => requests), ['location','notification']);
+    assert.deepEqual(await page.evaluate(() => requests), ['notification']);
     await intro.getByRole('button',{name:'Open settings'}).click();
     const settingsPage = page.locator('#appSettings');
     await settingsPage.waitFor();
     assert.equal((await settingsPage.boundingBox()).width,390);
-    assert.equal(await settingsPage.getByRole('switch',{name:'Night mode'}).getAttribute('aria-checked'),'true');
+    assert.equal(await settingsPage.getByLabel('Color theme').inputValue(),'dark');
     await settingsPage.getByText('Notification settings guide').click();
     await settingsPage.getByLabel('Device',{exact:true}).selectOption('apple');
     await settingsPage.getByText(/Add to Home Screen/).waitFor();
-    assert.deepEqual(await page.evaluate(() => requests), ['location','notification']);
+    assert.deepEqual(await page.evaluate(() => requests), ['notification']);
     await settingsPage.getByRole('button',{name:'Open Ride'}).click();
     assert.equal(await settingsPage.isVisible(),false);
     assert.equal(await page.isVisible('#panel-ride'),true);

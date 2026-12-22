@@ -17,7 +17,7 @@ export const getDocFromServer=async path=>{
  const addresses={short:'Test Lane',long:'Synthetic Street\\n'+('A'.repeat(220)),legacy:null,missing:null};
  return {data:()=>type==='identity'?{address:addresses[uid]}:uid==='legacy'?{currentAddress:'Legacy Road'}:undefined};
 };
-export const serverTimestamp=()=>1,runTransaction=()=>{},updateDoc=()=>{};
+export const serverTimestamp=()=>1,runTransaction=()=>{},updateDoc=()=>{},collection=()=>{},writeBatch=()=>{};
 export const signInWithEmailAndPassword=()=>{},onAuthStateChanged=()=>{},sendEmailVerification=()=>{},sendPasswordResetEmail=()=>{},signOut=()=>{},reload=()=>{};
 `;
 const mime={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',svg:'image/svg+xml',webp:'image/webp'};

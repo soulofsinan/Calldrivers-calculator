@@ -1,3 +1,4 @@
+import {emptyTripFilters,filterTripRows,tripDateBounds} from './admin/operations-filters.js?v=3.3.7';
 export const liveTrip=status=>['offered','accepted','started'].includes(status);
 export function tripMoves(role,status){
  if(role==='admin')return liveTrip(status)?['cancelled']:[];
@@ -72,6 +73,15 @@ export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState
  for(const [value,name] of [['newest','Newest first'],['oldest','Oldest first']]){const option=node('option',name);option.value=value;order.append(option);}
  const filterLabel=node('label','Trip status'),orderLabel=node('label','Sort by');filterLabel.append(filter);orderLabel.append(order);filterBox.append(filterLabel,orderLabel);
  filter.name='tripStatus';order.name='tripOrder';filter.onchange=order.onchange=()=>draw();
+ const extra={};
+ if(role==='admin')for(const [key,name,type,copy] of [
+  ['phone','tripCustomerSearch','search','Customer number'],['from','tripFrom','date','Updated from (IST)'],['through','tripThrough','date','Updated through (IST)']
+ ]){
+  const label=node('label',copy),input=node('input');input.type=type;input.name=name;
+  if(key==='phone'){input.autocomplete='off';input.inputMode='tel';input.maxLength=24;}
+  input.oninput=()=>draw();label.append(input);filterBox.append(label);extra[key]=input;
+ }
+ const tripFilters=()=>role==='admin'?Object.fromEntries(Object.entries(extra).map(([key,input])=>[key,input.value])):emptyTripFilters();
  const hint=node('p','Recent trips · active assignments shown first; load older trips to browse history.','small'),heading=node('h3','Trip management');
  const more=node('button','Load older trips','trip-more');more.type='button';more.hidden=true;
  if(role==='admin')root.replaceChildren(title,create,status,heading,filterBox,hint,list,more);else root.replaceChildren(title,status,heading,filterBox,hint,list,more);
@@ -93,10 +103,12 @@ export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState
   more.hidden=!hasMore||!sdk.getDocsFromServer||!sdk.startAfter;more.disabled=paging||!online;more.textContent=paging?'Loading…':'Load older trips';
   const combined=new Map(older);for(const r of rows)combined.set(r.id,r);for(const [id,trip] of pinned)combined.set(id,{id,trip});
   // The server-confirmed assignment pointer is authoritative for driver actions, not a cached history row.
-  if(role==='admin')onSummary(sortedTrips([...combined.values()],'active','newest'));
-  const shown=sortedTrips([...combined.values()],filter.value,order.value);
+  if(role==='admin')onSummary(sortedTrips([...pinned].map(([id,trip])=>({id,trip})),'active','newest'));
+  const filters=tripFilters(),validRange=tripDateBounds(filters.from,filters.through)!==null;
+  const shown=sortedTrips(filterTripRows([...combined.values()],filters),filter.value,order.value);
+  if(role==='admin')hint.textContent=hasMore?'Filters apply to loaded trips. Load older trips to search further back.':'Active assignments appear first. Dates use the last trip update (IST).';
   if(role==='driver'&&selectedActive){const current=combined.get(selectedActive);if(current&&liveTrip(current.trip.status)&&!shown.includes(current))shown.unshift(current);}
-  if(!shown.length){list.replaceChildren(node('li','No matching trips.'));return;}
+  if(!shown.length){list.replaceChildren(node('li',!validRange?'Choose a valid date range.':'No matching trips.'));return;}
   list.replaceChildren(...shown.map(({id,trip})=>{
    const li=node('li','','trip-card');li.dataset.status=trip.status;
    const header=node('div','','trip-card-header');
@@ -143,7 +155,7 @@ export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState
  }
  more.onclick=async()=>{const t=generation,uid=user;if(!active(t,uid)||paging||!hasMore||!cursor||!online)return;paging=true;draw();try{const snap=await sdk.getDocsFromServer(sdk.query(pageBase,...pageFilters,sdk.orderBy('updatedAt','desc'),sdk.startAfter(cursor),sdk.limit(30)));if(!active(t,uid))return;for(const doc of snap.docs)older.set(doc.id,{id:doc.id,trip:doc.data()});hasMore=snap.docs.length===30;cursor=snap.docs.at(-1)||cursor;}catch{if(active(t,uid))status.textContent='Could not load older trips. Reconnect and retry.';}finally{if(active(t,uid)){paging=false;draw();}}};
  form.onsubmit=e=>{e.preventDefault();if(role!=='admin')return;const target=select.value,raw=Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value]));if(!drivers.some(d=>d.uid===target))return;void run(async(uid,guard)=>{await assignTrip(db,sdk,uid,target,raw,guard);if(guard())form.reset();},'Trip offered. Waiting for driver to accept.');};
- function close(){++generation;off?.();pointerOff?.();activeOff?.();off=pointerOff=activeOff=null;user=null;busy=false;online=false;rows=[];pinned.clear();older.clear();cursor=null;hasMore=false;paging=false;more.hidden=true;selectedActive='';lastState=null;if(offerId){offerId='';onOffer('');}form.reset();filter.value='all';order.value='newest';status.textContent='';list.replaceChildren();root.hidden=true;}
+ function close(){++generation;off?.();pointerOff?.();activeOff?.();off=pointerOff=activeOff=null;user=null;busy=false;online=false;rows=[];pinned.clear();older.clear();cursor=null;hasMore=false;paging=false;more.hidden=true;selectedActive='';lastState=null;if(offerId){offerId='';onOffer('');}form.reset();for(const input of Object.values(extra))input.value='';filter.value='all';order.value='newest';status.textContent='';list.replaceChildren();root.hidden=true;}
  function open(){
   const uid=auth.currentUser?.uid;if(!uid||user===uid)return;close();user=uid;const t=generation;root.hidden=false;status.textContent='Loading trips…';
   const base=sdk.collection(db,'trips'),filters=role==='driver'?[sdk.where('driverUid','==',uid)]:[];pageBase=base;pageFilters=filters;

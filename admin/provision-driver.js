@@ -1,5 +1,6 @@
-import {createProvisioningAuth,doc,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.3.6';
-import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.3.6';
+import {queueDriverAdminEvent} from './driver-admin-audit.js?v=3.3.7';
+import {createProvisioningAuth,doc,collection,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.3.7';
+import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.3.7';
 
 export function normalizeProvisioning(form){
   const username=loginName(form.username);
@@ -39,8 +40,10 @@ export async function provisionDriver(db,adminUser,form,{currentAdmin,createAuth
       const [existing,reserved,prior]=await Promise.all([tx.get(driver),tx.get(reservation),tx.get(login)]);
       if(existing.exists() || reserved.exists() || prior.exists())throw Error('That username is taken or reserved. Choose another.');
       ensureAdmin();
-      tx.set(driver,{username,name,phone,email:alias,adminProvisioned:true,provisionedBy:adminUser.uid,
-        status:'approved',profileComplete:true,createdAt:serverTimestamp(),reviewedAt:serverTimestamp()});
+      tx.set(driver,queueDriverAdminEvent(tx,{db,sdk:{doc,collection,serverTimestamp},
+        driverUid:uid,adminUid:adminUser.uid,action:'managed_created',
+      },{username,name,phone,email:alias,adminProvisioned:true,provisionedBy:adminUser.uid,
+        status:'approved',profileComplete:true,createdAt:serverTimestamp(),reviewedAt:serverTimestamp()}));
       tx.set(reservation,{uid});
       tx.set(login,{alias});
       tx.set(doc(db,'drivers',uid,'private','identity'),{address:home,submittedAt:serverTimestamp()});
@@ -90,7 +93,9 @@ export async function renameManagedDriver(db,admin,values,stillAdmin){
       tx.set(newLogin,{alias});
       tx.delete(oldName);
       tx.delete(oldLogin);
-      tx.update(driver,{username:next});
+      tx.update(driver,queueDriverAdminEvent(tx,{
+        db,sdk:{doc,collection,serverTimestamp},driverUid:uid,adminUid:admin.uid,action:'managed_renamed',
+      },{username:next}));
     },{maxAttempts:3});
   }catch(error){
     if(error.code==='permission-denied')throw Error('Could not rename this managed account. Reload and verify your admin access.');
