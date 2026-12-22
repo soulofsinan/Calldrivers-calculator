@@ -21,6 +21,14 @@ test('a driver can replace licence images and remove the optional masked copy', 
   assert.equal(r.nextIdentity.address,'12 Next Road');
   assert.deepEqual(r.nextSupplemental,{ currentAddress:'4 Current Lane', licenceSheet:'sheet' });
 });
+test('legacy licence sheet stays stored but cannot be edited through the form', () => {
+  const old = buildReview({...args,photos:{licenceSheet:'replacement'},remove:{licenceSheet:true}});
+  assert.equal(old.changed,false);
+  assert.equal(old.nextSupplemental.licenceSheet,'sheet');
+  const fresh=buildReview({identity:{address:identity.address},home:identity.address,photos:{licenceSheet:'new'}});
+  assert.equal(fresh.changed,false);
+  assert.deepEqual(fresh.nextSupplemental,{});
+});
 test('one address is required, images may be omitted or removed', () => {
   assert.throws(() => buildReview({ ...args, home:'   ' }), /full address/);
   const empty=buildReview({identity:{address:'12 Home Road'},home:'12 Home Road'});

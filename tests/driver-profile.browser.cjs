@@ -29,7 +29,7 @@ const injected={
  export const doc=(_, ...parts)=>parts.join('/');
  export const serverTimestamp=()=>({toMillis:()=>Date.now()});
  export const deleteField=()=>null;
- export async function getDocFromServer(path){return{data:()=>data.get(path)|| (path.startsWith('driverAvatars/')?{photo:image}:path.endsWith('/identity')?{address:'Synthetic Test Address',front:image,portrait:image}:undefined),exists:()=>data.has(path)};}
+ export async function getDocFromServer(path){return{data:()=>data.get(path)|| (path.startsWith('driverAvatars/')?{photo:image}:path.endsWith('/identity')?{address:'Synthetic Test Address',front:image,portrait:image}:path.endsWith('/supplemental')?{licenceSheet:image}:undefined),exists:()=>data.has(path)};}
  export async function runTransaction(_,fn){return fn({get:async path=>({data:()=>data.get(path)||({status:'approved'})}),update:(path,p)=>data.set(path,{status:'approved',...data.get(path),...p}),set:(path,p)=>data.set(path,p),delete:path=>data.delete(path)});}
  export const sendPasswordResetEmail=async()=>{};export const EmailAuthProvider={credential(){return {}}};export const reauthenticateWithCredential=async()=>{};export const verifyBeforeUpdateEmail=async()=>{};export const reload=async()=>{};
  `
@@ -73,6 +73,8 @@ const server=http.createServer((req,res)=>{
    assert.equal(await panel.locator('#manageName').evaluate(el=>getComputedStyle(el).fontSize),'16px');
    await panel.getByText('Address and optional documents',{exact:true}).click();
    await panel.getByText('Contact address',{exact:true}).waitFor();
+   assert.equal(await panel.getByText(/licence sheet/i).count(),0);
+   assert.equal(await panel.locator('.driver-detail-documents input[type=file]').count(),4);
    const edit=panel.locator('.driver-profile-edit-content');
    assert.equal(await edit.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
    await panel.getByRole('button',{name:'View saved licence front'}).click();
@@ -122,6 +124,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(await panel.locator('#applicationUsername').getAttribute('required'),'');
    assert.equal(await panel.locator('#profilePhone').getAttribute('required'),'');
    await panel.getByText('Optional licence & photos',{exact:true}).click();
+   assert.equal(await panel.locator('#complete').getByText(/licence sheet/i).count(),0);
    assert.equal(await panel.locator('#complete').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
    if(process.env.CD_PROFILE_SCREENSHOTS)await p.screenshot({path:process.env.CD_PROFILE_SCREENSHOTS+'/driver-interior-guest-'+width+'.png',fullPage:true});
    await panel.getByRole('button',{name:'Cancel application'}).click();

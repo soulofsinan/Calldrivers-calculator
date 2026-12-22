@@ -1,21 +1,21 @@
-import {mountDriverPins} from './driver-map.js?v=3.3.1';
-import {drawFinanceList,matchFinanceRows} from './finance-history.js?v=3.3.1';
-import {mountProvisionDriver} from './provision-driver.js?v=3.3.1';
-import {mountAdminCalculator} from './calculator.js?v=3.3.1';
-import {mountManualBackup} from './manual-backup.js?v=3.3.1';
-import {mountPushSettings} from '../push-settings.js?v=3.3.1';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.3.1';
-import {mountTrips} from '../trip.js?v=3.3.1';
-import {mountDataReset} from './reset.js?v=3.3.1';
-import {downloadCustomerCsv} from './customer-export.js?v=3.3.1';
-import {mountAdminChatPage} from './chat-page.js?v=3.3.1';
-import {mountAppSettings} from '../app-settings.js?v=3.3.1';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.3.1';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.3.1';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.3.1';
-import { mountChat } from '../chat.js?v=3.3.1';
-import { workbook } from './excel.js?v=3.3.1';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.3.1';
+import {mountDriverPins} from './driver-map.js?v=3.3.2';
+import {drawFinanceList,matchFinanceRows} from './finance-history.js?v=3.3.2';
+import {mountProvisionDriver} from './provision-driver.js?v=3.3.2';
+import {mountAdminCalculator} from './calculator.js?v=3.3.2';
+import {mountManualBackup} from './manual-backup.js?v=3.3.2';
+import {mountPushSettings} from '../push-settings.js?v=3.3.2';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.3.2';
+import {mountTrips} from '../trip.js?v=3.3.2';
+import {mountDataReset} from './reset.js?v=3.3.2';
+import {downloadCustomerCsv} from './customer-export.js?v=3.3.2';
+import {mountAdminChatPage} from './chat-page.js?v=3.3.2';
+import {mountAppSettings} from '../app-settings.js?v=3.3.2';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.3.2';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.3.2';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.3.2';
+import { mountChat } from '../chat.js?v=3.3.2';
+import { workbook } from './excel.js?v=3.3.2';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.3.2';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -32,8 +32,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.3.1';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.3.1';
+} from '../firebase.js?v=3.3.2';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.3.2';
 import {
   money,
   total,
@@ -44,7 +44,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.3.1';
+} from '../model.js?v=3.3.2';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;

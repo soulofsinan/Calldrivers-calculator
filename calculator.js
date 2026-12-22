@@ -1,4 +1,4 @@
-import { money, total } from './model.js?v=3.3.1';
+import { money, total } from './model.js?v=3.3.2';
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id),

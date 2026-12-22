@@ -1,6 +1,6 @@
-import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.3.1';
-import { $, element, action, card, show } from '../session.js?v=3.3.1';
-import { enabled, approved, stamp, recent } from '../model.js?v=3.3.1';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.3.2';
+import { $, element, action, card, show } from '../session.js?v=3.3.2';
+import { enabled, approved, stamp, recent } from '../model.js?v=3.3.2';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}
@@ -42,7 +42,6 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
         ['portrait', 'Portrait'],
         ['front', 'Licence front'],
         ['back', 'Licence back'],
-        ['licenceSheet', 'Additional licence sheet'],
         ['aadhaarMasked', 'Optional masked Aadhaar'],
       ]) {
         const imageBytes=data[key]??supplemental?.[key];

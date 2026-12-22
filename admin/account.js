@@ -1,6 +1,6 @@
-import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,deleteField,Bytes} from '../firebase.js?v=3.3.1';
-import {$,attempt,element} from '../session.js?v=3.3.1';
-import {mountPhotoUpload} from '../photo-upload.js?v=3.3.1';
+import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,deleteField,Bytes} from '../firebase.js?v=3.3.2';
+import {$,attempt,element} from '../session.js?v=3.3.2';
+import {mountPhotoUpload} from '../photo-upload.js?v=3.3.2';
 const key='cd-admin-username:';
 const usernamePattern=/^[a-z][a-z0-9_]{2,23}$/;
 export function adminEmail(value) {

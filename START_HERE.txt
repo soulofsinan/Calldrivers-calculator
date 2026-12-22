@@ -1,4 +1,4 @@
-Call Drivers v3.3.1
+Call Drivers v3.3.2
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -113,7 +113,7 @@ v2.4 Driver and Admin account update
   Switching tabs does not stop on-duty GPS; go off duty to explicitly stop.
 - Driver avatars are small separately-uploaded circular photos, not the licence
   portrait. Profile editing supports one address, optional
-  licence front/back, optional additional licence sheet, and optional masked
+  licence front/back and optional masked
   Aadhaar image. Do not upload an unmasked ID or QR code. A masked Aadhaar
   is optional; never deny service for leaving it blank. Only the owner and
   verified authorized admins can see private identity images. The app checks
@@ -338,3 +338,7 @@ v3.3.1 Admin map and transaction history
 - Night map with circular driver photos and selected-driver details; existing GPS status and OpenStreetMap attribution retained.
 - Searchable month-grouped transaction history uses recorded paid/pending status and dates; Excel export respects visible report filters.
 - No Firebase rules or billing changes.
+
+
+v3.3.2 Removed additional licence sheet from Driver and Admin. Existing stored
+legacy sheets are retained; optional licence front/back and Aadhaar remain.

@@ -1,5 +1,5 @@
-import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.1';
-import {mountPhotoUpload} from './photo-upload.js?v=3.3.1';
+import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.2';
+import {mountPhotoUpload} from './photo-upload.js?v=3.3.2';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -27,7 +27,7 @@ export function rememberAlias(name, email, storage = localStorage) {
 }
 
 const names = { portrait: 'Driver portrait (optional)', front: 'Licence front (optional)', back: 'Licence back (optional)',
-  licenceSheet: 'Licence sheet (optional)', aadhaarMasked: 'Masked Aadhaar (optional)' };
+  aadhaarMasked: 'Masked Aadhaar (optional)' };
 
 export function buildReview({ identity, supplemental, home, photos = {}, remove = {} }) {
   home = normalizeAddress(home);
@@ -41,11 +41,13 @@ export function buildReview({ identity, supplemental, home, photos = {}, remove 
     const photo=photos[id]||(!remove[id]&&identity?.[id]);
     if(photo) nextIdentity[id]=photo;
   }
-  for(const id of ['licenceSheet','aadhaarMasked']){
+  // Preserve legacy uploads without exposing a new licence sheet upload control.
+  if(supplemental?.licenceSheet)nextSupplemental.licenceSheet=supplemental.licenceSheet;
+  for(const id of ['aadhaarMasked']){
     const photo=photos[id]||(!remove[id]&&supplemental?.[id]);
     if(photo)nextSupplemental[id]=photo;
   }
-  const changed=home!==identity?.address||Object.values(photos).some(Boolean)||
+  const changed=home!==identity?.address||Object.keys(names).some(k=>!!photos[k])||
     Object.keys(names).some(k=>remove[k]&&(identity?.[k]||supplemental?.[k]));
   return {nextIdentity,nextSupplemental,changed};
 }
