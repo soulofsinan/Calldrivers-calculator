@@ -1,9 +1,9 @@
-import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.3';
-import { $, show, attempt, message } from './session.js?v=3.2.3';
-import { enabled, approved } from './model.js?v=3.2.3';
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.3';
+import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.4';
+import { $, show, attempt, message } from './session.js?v=3.2.4';
+import { enabled, approved } from './model.js?v=3.2.4';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.4';
 
-import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.3';
+import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.4';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {

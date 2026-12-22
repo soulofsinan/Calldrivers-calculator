@@ -5,7 +5,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=3.2.3';
+} from './firebase.js?v=3.2.4';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);

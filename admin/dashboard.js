@@ -1,18 +1,18 @@
-import {mountAdminCalculator} from './calculator.js?v=3.2.3';
-import {mountManualBackup} from './manual-backup.js?v=3.2.3';
-import {mountPushSettings} from '../push-settings.js?v=3.2.3';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.3';
-import {mountTrips} from '../trip.js?v=3.2.3';
-import {mountDataReset} from './reset.js?v=3.2.3';
-import {downloadCustomerCsv} from './customer-export.js?v=3.2.3';
-import {mountAdminChatPage} from './chat-page.js?v=3.2.3';
-import {mountAppSettings} from '../app-settings.js?v=3.2.3';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.2.3';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.2.3';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.3';
-import { mountChat } from '../chat.js?v=3.2.3';
-import { workbook } from './excel.js?v=3.2.3';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.3';
+import {mountAdminCalculator} from './calculator.js?v=3.2.4';
+import {mountManualBackup} from './manual-backup.js?v=3.2.4';
+import {mountPushSettings} from '../push-settings.js?v=3.2.4';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.4';
+import {mountTrips} from '../trip.js?v=3.2.4';
+import {mountDataReset} from './reset.js?v=3.2.4';
+import {downloadCustomerCsv} from './customer-export.js?v=3.2.4';
+import {mountAdminChatPage} from './chat-page.js?v=3.2.4';
+import {mountAppSettings} from '../app-settings.js?v=3.2.4';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.2.4';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.2.4';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.4';
+import { mountChat } from '../chat.js?v=3.2.4';
+import { workbook } from './excel.js?v=3.2.4';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.4';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -29,8 +29,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.2.3';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.3';
+} from '../firebase.js?v=3.2.4';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.4';
 import {
   money,
   total,
@@ -41,7 +41,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.2.3';
+} from '../model.js?v=3.2.4';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;

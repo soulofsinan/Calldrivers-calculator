@@ -1,4 +1,4 @@
-// CD Drivers v3.2.3. Never intercept the nested admin application or Firebase.
+// CD Drivers v3.2.4. Never intercept the nested admin and calculator applications or Firebase.
 const root = new URL(self.registration.scope);
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) =>
@@ -15,7 +15,8 @@ self.addEventListener('fetch', (event) => {
     event.request.method !== 'GET' ||
     url.origin !== root.origin ||
     !url.pathname.startsWith(root.pathname) ||
-    url.pathname.startsWith(root.pathname + 'admin/')
+    url.pathname.startsWith(root.pathname + 'admin/') ||
+    url.pathname.startsWith(root.pathname + 'web/')
   )
     return;
   if (event.request.mode === 'navigate') {

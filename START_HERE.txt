@@ -1,4 +1,4 @@
-Call Drivers v3.2.3
+Call Drivers v3.2.4
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -14,7 +14,9 @@ Release checklist
   in Authentication > Authorized domains. Never add service credentials to Git.
 - Driver: https://soulofsinan.github.io/Calldrivers-calculator/
   Admin:  https://soulofsinan.github.io/Calldrivers-calculator/admin/
-  Install both separately from the phone browser if desired.
+  Calculator: https://soulofsinan.github.io/Calldrivers-calculator/web/
+  Install each link separately. CD Calculator works offline after setup and does not
+  log in, send WhatsApp, or access Firebase. Driver and Admin share existing Firebase.
 
 v3.2 Customer data and image upload
 - Admin Settings > Export customer data downloads a local Excel-compatible CSV
