@@ -1,6 +1,7 @@
-import { mountChat } from './chat.js?v=2.3.0';
-import { saveNumbered } from './numbered.js?v=2.3.0';
-import './calculator.js?v=2.3.0';
+import { driverNavigation } from './navigation.js?v=2.4.0';
+import { mountChat } from './chat.js?v=2.4.0';
+import { saveNumbered } from './numbered.js?v=2.4.0';
+import './calculator.js?v=2.4.0';
 import {
   connect,
   supportsProfiles,
@@ -16,16 +17,22 @@ import {
   where,
   onSnapshot,
   serverTimestamp,
-} from './firebase.js?v=2.3.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=2.3.0';
-import { money, total, stamp, reference } from './model.js?v=2.3.0';
-import { locationSharing } from './location.js?v=2.3.0';
-import { onboarding, resolveEmail } from './profile.js?v=2.3.0';
+} from './firebase.js?v=2.4.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=2.4.0';
+import { money, total, stamp, reference, enabled } from './model.js?v=2.4.0';
+import { locationSharing } from './location.js?v=2.4.0';
+import { onboarding, resolveEmail } from './profile.js?v=2.4.0';
 
 const { auth, db } = connect('CD Drivers');
 const chat = mountChat($('driverChat'), {db,auth,role:'driver',sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
 const gps = locationSharing(db, auth);
 const profile = onboarding(db, auth);
+const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
+  if (previous === 'chat') chat.close();
+  if (page === 'chat' && active) chat.open(auth.currentUser.uid);
+  show('reset', active && page === 'finance');
+  history();
+});
 let signature,
   versionCheck = 0,
   unsubscribe,
@@ -65,7 +72,7 @@ window.addEventListener('cd-draft-change', () => {
 function history() {
   historyStop?.();
   $('history').replaceChildren();
-  if (!active || !$('past').open) return;
+  if (!active || navigation.current !== 'finance' || !$('past').open) return;
   $('history').textContent = 'Loading…';
   const q = query(collection(db, 'calculations'), where('uid', '==', auth.currentUser.uid));
   historyStop = onSnapshot(
@@ -90,21 +97,18 @@ function history() {
   );
 }
 $('past').ontoggle = history;
-function access(allowed) {
+function access(allowed, pending = false) {
   active = allowed;
   show('calculator', active);
-  show('reset', active);
+  navigation.show(active ? 'approved' : pending ? 'pending' : 'off');
   if (!active) {
     chat.close();
     gps.end();
     window.cdReset();
     $('past').open = false;
-  }
-  if (active) {
+  } else {
     gps.open();
-    chat.open(auth.currentUser.uid);
   }
-  history();
   syncSend();
 }
 function close() {
@@ -135,7 +139,8 @@ async function open(user) {
       lastProfile = version;
       message('');
       signature = snap.data()?.username ? '@' + snap.data().username : snap.data()?.name;
-      access(profile.render(snap.data(), user, modern));
+      const data = snap.data();
+      access(profile.render(data, user, modern), modern && data?.profileComplete === true && enabled(data.status));
     },
     (e) => {
       profile.close();

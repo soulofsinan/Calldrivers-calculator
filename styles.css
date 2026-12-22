@@ -942,3 +942,129 @@ dialog .flat {
 #consent button + button {
   margin-inline-start: 8px;
 }
+
+/* Keep the phone dock persistent; the workspace grows in wide tablet and desktop views. */
+.driver-workspace-open {
+  max-width: 740px;
+}
+.driver-workspace-open .hero {
+  display: none;
+}
+.driver-workspace-open .account {
+  margin-bottom: 0;
+}
+.driver-dock-open {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+}
+.driver-panel {
+  min-width: 0;
+}
+.driver-panel:focus-visible {
+  outline: 2px solid #d6aa08;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.panel-title {
+  font-size: clamp(22px, 4.5vw, 30px);
+  margin: 12px 0 14px;
+  line-height: 1.14;
+}
+#profileSession {
+  margin-bottom: 16px;
+}
+#profileSession #accountState:not(:empty) {
+  margin-top: 12px;
+}
+#profileSession #refreshAccount {
+  text-align: start;
+}
+.finance-grid {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.finance-entry,
+.finance-history {
+  min-width: 0;
+}
+.finance-history #past {
+  margin-top: 0;
+}
+#panel-ride #rideHelp {
+  max-width: 52ch;
+}
+#panel-chat .driver-chat {
+  margin-top: 0;
+}
+#panel-chat .chat-transcript {
+  max-height: min(45vh, 480px);
+  max-height: min(45dvh, 480px);
+}
+.driver-dock {
+  position: fixed;
+  z-index: 10;
+  inset-inline: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 540px;
+  margin-inline: auto;
+  padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -4px 20px #0002;
+}
+.driver-dock button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 54px;
+  min-width: 0;
+  padding: 3px 1px;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font-size: clamp(11px, 3.5vw, 13px);
+  font-weight: 650;
+}
+.driver-dock button[aria-selected='true'] {
+  background: var(--card);
+  color: var(--card-text);
+  font-weight: 780;
+}
+.driver-dock svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (min-width: 720px) {
+  .finance-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .driver-dock {
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    border-bottom: 1px solid var(--line);
+    border-radius: 18px;
+    padding-block: 7px;
+  }
+}
+@media (max-height: 420px) and (max-width: 940px) {
+  .driver-dock button {
+    min-height: 44px;
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    align-content: center;
+    gap: 4px;
+  }
+}

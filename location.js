@@ -1,5 +1,5 @@
-import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=2.3.0';
-import { $, message } from './session.js?v=2.3.0';
+import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=2.4.0';
+import { $, message } from './session.js?v=2.4.0';
 
 const interval = 120000;
 export function locationSharing(db, auth) {

@@ -1,6 +1,7 @@
-import { mountChat } from '../chat.js?v=2.3.0';
-import { workbook } from './excel.js?v=2.3.0';
-import { details, displayName, routeFor } from './details.js?v=2.3.0';
+import {adminAccount,adminEmail} from './account.js?v=2.4.0';
+import { mountChat } from '../chat.js?v=2.4.0';
+import { workbook } from './excel.js?v=2.4.0';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=2.4.0';
 import {
   connect,
   supportsProfiles,
@@ -16,8 +17,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,
-} from '../firebase.js?v=2.3.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=2.3.0';
+} from '../firebase.js?v=2.4.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=2.4.0';
 import {
   money,
   total,
@@ -28,7 +29,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=2.3.0';
+} from '../model.js?v=2.4.0';
 
 const { auth, db } = connect('CD Admin');
 let roleStop,
@@ -63,7 +64,7 @@ function open(user) {
         if (token !== generation || auth.currentUser !== user) return;
         $('accountState').textContent = modern
           ? ''
-          : 'Publish the v2.3 Firestore rules and reload to enable review, presence and private chat.';
+          : 'Publish the v2.4 Firestore rules and reload to enable review, presence and private chat.';
         $('basis').querySelector('[value="paidAt"]').disabled = !modern;
         show('refreshAccount', false);
         show('dashboard', true);
@@ -76,9 +77,11 @@ function open(user) {
     },
   );
 }
-setup(auth, { open, close, themeKey: 'cd-admin-theme' });
+setup(auth, { open, close, resolveEmail:adminEmail, themeKey: 'cd-admin-theme' });
 
 function dashboard(modern) {
+  const cleanupAccount=adminAccount(db,auth);
+  const avatars=new Map();
   const profiles = new Map(),
     positions = new Map(),
     availability = new Map();
@@ -180,6 +183,8 @@ function dashboard(modern) {
     const batch = writeBatch(db);
     batch.set(doc(db, 'drivers', uid), { status:'deleted', deletedAt:serverTimestamp() });
     batch.delete(doc(db, 'drivers', uid, 'private', 'identity'));
+    batch.delete(doc(db, 'drivers', uid, 'private', 'supplemental'));
+    batch.delete(doc(db, 'driverAvatars', uid));
     batch.delete(doc(db, 'locations', uid));
     batch.delete(doc(db, 'availability', uid));
     await batch.commit();
@@ -189,7 +194,7 @@ function dashboard(modern) {
     if (!$('report').hidden) return;
     if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; }
     if (chatId) chat.setReady(readyNow(chatId));
-    page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId), readyNow(selectedId));
+    page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId), readyNow(selectedId),avatars.get(selectedId));
     const active = [...profiles.keys()].filter(current);
     $('stats').replaceChildren(
       card(profiles.size, 'Registered drivers'),
@@ -223,6 +228,7 @@ function dashboard(modern) {
       link.href = routeFor(uid);
       item.querySelector('strong').replaceChildren(link);
       item.prepend(element('span', label, 'badge ' + label));
+      item.prepend(avatarImage(avatars.get(uid),displayName(d)));
       action(item, 'History', () => (location.hash = historyFor(uid)));
       if (modern && uid !== auth.currentUser.uid)
         action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
@@ -394,6 +400,16 @@ function dashboard(modern) {
     },
     fail,
   );
+  const avatarStop = modern ? onSnapshot(collection(db,'driverAvatars'),{includeMetadataChanges:true},snap=>{
+    if(snap.metadata.fromCache)return;
+    for(const url of avatars.values())URL.revokeObjectURL(url);
+    avatars.clear();
+    for(const avatar of snap.docs){
+      const bytes=avatar.data()?.photo;
+      if(bytes?.toUint8Array) avatars.set(avatar.id,URL.createObjectURL(new Blob([bytes.toUint8Array()],{type:'image/jpeg'})));
+    }
+    draw();
+  },()=>{}) : null;
   const locationStop = onSnapshot(
     collection(db, 'locations'),
     (snap) => {
@@ -420,6 +436,10 @@ function dashboard(modern) {
     locationStop();
     availabilityStop?.();
     chat.dispose();
+    cleanupAccount();
+    avatarStop?.();
+    for(const url of avatars.values())URL.revokeObjectURL(url);
+    avatars.clear();
     reportStop?.();
     clearInterval(timer);
     window.removeEventListener('hashchange', route);

@@ -121,6 +121,7 @@ async function main() {
     assert.equal(await p.isVisible('#calculator'), false);
     await verify(email);
     await p.click('#refreshAccount');
+    await request(db+'usernames/alice',{fields:{uid:{stringValue:'test-reservation'}}},'PATCH');
     await p.fill('#username', 'Alice');
     await p.click('#claim button');
     await p.getByText(/Username unavailable/).waitFor();
@@ -130,6 +131,7 @@ async function main() {
     await p.fill('#profileName', 'Dia Thomas');
     await p.fill('#profilePhone', '9876543210');
     await p.fill('#address', '123 Sample Street, Kochi');
+    await p.fill('#onboardingCurrentAddress', '456 Current Street, Kozhikode');
     for (const key of ['portrait', 'front', 'back']) await p.setInputFiles('#' + key, 'icon-512.png');
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/onboarding.png', fullPage: true });
@@ -167,31 +169,37 @@ async function main() {
     assert.equal(await a.locator('#identity img').count(),3);
     await a.getByRole('button',{name:'Approve driver',exact:true}).click();
     await p.waitForSelector('#calculator');
+    await p.click('#tab-profile');
     await p.click('#manage summary');
     await p.fill('#managePhone','9876543211');
     await p.getByRole('button',{name:'Save profile'}).click();
     await p.getByText('Profile saved.').waitFor();
+    await p.click('#tab-ride');
     await p.click('#dutyToggle');
     await p.click('#consent [value="skip"]');
     await a.getByText(/Ready for trip/).first().waitFor();
     await a.getByRole('button',{name:'Open private chat'}).click();
     await a.locator('#driverChat textarea').fill('Synthetic admin message');
     await a.locator('#driverChat button').click();
+    await p.click('#tab-chat');
     await p.locator('#driverChat').getByText('Synthetic admin message').waitFor();
     await p.locator('#driverChat textarea').fill('Synthetic driver reply');
     await p.locator('#driverChat button').click();
     await a.locator('#driverChat').getByText('Synthetic driver reply').waitFor();
     await p.evaluate(() => (navigator.geolocation.getCurrentPosition = (_, fail) => fail({ code: 1 })));
+    await p.click('#tab-ride');
     await p.click('#gpsEnable');
     await p.click('#consent [value="allow"]');
     await p.getByText(/Check your phone and browser location settings/).first().waitFor();
     await p.reload();
     await p.waitForSelector('#calculator');
+    await p.click('#tab-ride');
     await p.click('#dutyToggle');
     await p.click('#consent [value="allow"]');
     await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
     await a.locator('#driverDetails a.back').click();
     console.log('Registration and verification OK');
+    await p.click('#tab-finance');
     await p.fill('#amount', '730');
     await p.click('.entry button');
     await p.fill('#amount', '300');
@@ -280,9 +288,11 @@ async function main() {
     await p.getByText(/Account blocked/).waitFor();
     await a.locator('#contact').getByText('Unblock', { exact: true }).click();
     await p.waitForSelector('#calculator');
+    await p.click('#tab-ride');
     await p.click('#dutyToggle');
     await p.click('#consent [value="allow"]');
     await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
+    await p.click('#tab-profile');
     await p.click('#logout');
     await p.waitForSelector('#email');
     assert.equal(

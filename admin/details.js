@@ -1,18 +1,24 @@
-import { doc, getDocFromServer, serverTimestamp, updateDoc } from '../firebase.js?v=2.3.0';
-import { $, element, action, card, show } from '../session.js?v=2.3.0';
-import { enabled, approved, stamp, recent } from '../model.js?v=2.3.0';
+import { doc, getDocFromServer, serverTimestamp, runTransaction } from '../firebase.js?v=2.4.0';
+import { $, element, action, card, show } from '../session.js?v=2.4.0';
+import { enabled, approved, stamp, recent } from '../model.js?v=2.4.0';
 
+export function avatarImage(src,name='Driver'){
+  if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}
+  const el=element('span',name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'driver-avatar avatar-placeholder');
+  el.setAttribute('aria-hidden','true');return el;
+}
 export const routeFor = (uid) => '#driver/' + encodeURIComponent(uid);
 export const displayName = (d) => d?.name || (d?.username ? '@' + d.username : d?.email) || 'Driver';
 
 export function details(db, auth, changeAccess, removeDriver, openChat, modern) {
   let hasDocuments = false, loading = false,
-    current,
+    current, inspectedVersion,
     urls = [],
     generation = 0;
   function clear() {
     generation++;
     current = null;
+    inspectedVersion = null;
     hasDocuments = loading = false;
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
@@ -25,33 +31,38 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
     const container = $('identity');
     container.textContent = 'Loading private profile…';
     try {
-      const result = await getDocFromServer(doc(db, 'drivers', uid, 'private', 'identity'));
+      const [result,extra] = await Promise.all(['identity','supplemental'].map(key=>getDocFromServer(doc(db,'drivers',uid,'private',key))));
       if (id !== generation) return;
-      const data = result.data();
+      const data=result.data(), supplemental=extra.data();
+      inspectedVersion=[data?.submittedAt??null,supplemental?.updatedAt??null];
       if (!data) throw Error('Missing documents');
       const grid = element('div', '', 'documents');
       for (const [key, title] of [
         ['portrait', 'Portrait'],
         ['front', 'Licence front'],
         ['back', 'Licence back'],
+        ['licenceSheet', 'Additional licence sheet'],
+        ['aadhaarMasked', 'Optional masked Aadhaar'],
       ]) {
+        const imageBytes=data[key]??supplemental?.[key];
+        if(!imageBytes)continue;
         const figure = element('figure', '');
         const photo = new Image();
-        const url = URL.createObjectURL(new Blob([data[key].toUint8Array()], { type: 'image/jpeg' }));
+        const url = URL.createObjectURL(new Blob([imageBytes.toUint8Array()], { type: 'image/jpeg' }));
         urls.push(url);
         photo.src = url;
         photo.alt = title;
         figure.append(element('figcaption', title), photo);
         grid.append(figure);
       }
-      container.replaceChildren(card('Home address', data.address), grid);
+      container.replaceChildren(card('Permanent address', data.address),card('Current address', supplemental?.currentAddress || 'Not supplied'), grid);
       return true;
     } catch {
       if (id === generation)
         container.textContent = 'Could not load private documents. Reopen this page to retry.';
     }
   }
-  function draw(uid, d, pos, ready) {
+  function draw(uid, d, pos, ready, avatar) {
     show('driverDetails', !!uid);
     show('fleet', !uid);
     show('stats', !uid);
@@ -75,9 +86,10 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
       d.username ? '@' + d.username : 'Username not selected',
       d.phone || 'Mobile not provided',
       d.email,
-      'Registered · ' + stamp(d.createdAt) + ' IST',
+      'Joined · ' + (d.createdAt ? stamp(d.createdAt) + ' IST' : 'Not recorded'),
       blocked ? 'Blocked' : ready ? 'Ready for trip' : approved(d) ? 'Approved · Off duty or offline' : 'Awaiting review',
     );
+    item.prepend(avatarImage(avatar,displayName(d)));
     $('contact').replaceChildren(item);
     $('latest').textContent =
       pos && ready
@@ -99,7 +111,7 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
       action(item, 'Delete driver', () => removeDriver(uid, d));
     }
     if (!modern) {
-      $('identity').textContent = 'Private profiles require the v2.3 Firestore rules.';
+      $('identity').textContent = 'Private profiles require the v2.4 Firestore rules.';
       return;
     }
     const container = $('identity');
@@ -115,11 +127,11 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
         if (inspectRequest !== generation || current !== uid) return;
         loading = false;
         hasDocuments = inspected;
-        if (inspected) draw(uid, d, pos, ready);
+        if (inspected) draw(uid, d, pos, ready, avatar);
         if (!hasDocuments && current === uid) {
           action(container, 'Try inspection again', () => {
             container.replaceChildren();
-            draw(uid, d, pos, ready);
+            draw(uid, d, pos, ready, avatar);
             container.querySelector('button')?.click();
           });
         }
@@ -127,8 +139,20 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
     }
     if (hasDocuments && !approved(d) && !blocked && uid !== auth.currentUser.uid)
       action(item, 'Approve driver', async () => {
-        if (!confirm('Approve '+displayName(d)+' after reviewing all three photos?')) return;
-        await updateDoc(doc(db,'drivers',uid), { status:'approved', reviewedAt:serverTimestamp() });
+        if (!confirm('Approve '+displayName(d)+' after reviewing the current addresses and uploaded documents?')) return;
+        const version=inspectedVersion, inspectGeneration=generation;
+        try {
+          await runTransaction(db,async tx=>{
+            const [identity,extra]=await Promise.all(['identity','supplemental'].map(key=>tx.get(doc(db,'drivers',uid,'private',key))));
+            const same=(a,b)=>a?.isEqual ? a.isEqual(b) : a===b;
+            if(!version || generation!==inspectGeneration || !same(version[0],identity.data()?.submittedAt??null) || !same(version[1],extra.data()?.updatedAt??null)) throw Error('Profile changed. Reopen the driver and inspect the latest documents.');
+            tx.update(doc(db,'drivers',uid),{status:'approved',reviewedAt:serverTimestamp()});
+          });
+        } catch(error) {
+           if(current===uid && generation===inspectGeneration){clear();draw(uid,d,pos,ready,avatar);}
+           throw error;
+        }
+
       });
 
   }

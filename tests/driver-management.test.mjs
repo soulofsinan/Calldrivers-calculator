@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildReview, forgetAlias, rememberAlias, normalizedUsername, normalizeAddress, validAddress, persistAvatar } from '../driver-management.js';
+
+const identity = { address: '12 Home Road', portrait: 'portrait', front: 'front', back: 'back' };
+const supplemental = { currentAddress: '4 Current Lane', licenceSheet: 'sheet', aadhaarMasked: 'masked' };
+const args = { identity, supplemental, home: identity.address, current: supplemental.currentAddress };
+
+test('no document revision is created for unchanged values', () => {
+  const r = buildReview(args);
+  assert.equal(r.changed,false);
+  assert.deepEqual(r.nextIdentity,identity);
+  assert.deepEqual(r.nextSupplemental,supplemental);
+});
+test('a driver can replace licence images and remove the optional masked copy', () => {
+  const r = buildReview({ ...args, current: '  12   Next\n Road  ', photos: { front: 'new front' },
+    remove: { aadhaarMasked: true } });
+  assert.equal(r.changed,true);
+  assert.equal(r.nextIdentity.front,'new front');
+  assert.equal(r.nextIdentity.back,'back');
+  assert.deepEqual(r.nextSupplemental,{ currentAddress:'12 Next Road', licenceSheet:'sheet' });
+});
+test('all required driver images must exist; supplemental documents remain optional', () => {
+  assert.throws(() => buildReview({ ...args, identity: { ...identity, back: null } }), /licence back/);
+  assert.throws(() => buildReview({ ...args, current:'   ' }), /both full addresses/);
+  const r = buildReview({ ...args, supplemental: undefined });
+  assert.deepEqual(r.nextSupplemental,{ currentAddress:'4 Current Lane' });
+  assert.equal(normalizeAddress('  A\r\n B  '),'A B');
+  assert.equal(validAddress('     '),false);
+  assert.equal(normalizedUsername('  Test_Driver '),'test_driver');
+});
+test('a changed username removes only the current account alias from this browser', () => {
+  const m = new Map();
+  const storage = { getItem: (k) => m.get(k), setItem: (k,v) => m.set(k,v), removeItem: (k) => m.delete(k) };
+  assert.equal(rememberAlias('old','driver@example.test',storage),true);
+  forgetAlias('old','someone@example.test',storage);
+  assert.equal(m.size,1);
+  forgetAlias('old','driver@example.test',storage);
+  assert.equal(m.size,0);
+});
+
+test('avatar save and remove return a Firebase-compatible async transaction', async () => {
+  const writes = [];
+  const sdk = {
+    serverTimestamp: () => 'timestamp',
+    runTransaction(_, callback) {
+      const result = callback({
+        set: (ref, value) => writes.push(['set', ref, value]),
+        delete: (ref) => writes.push(['delete', ref]),
+      });
+      assert.equal(typeof result?.then, 'function');
+      return result;
+    },
+  };
+  await persistAvatar({}, sdk, 'uid', 'bytes', () => true);
+  await persistAvatar({}, sdk, 'uid', null, () => true);
+  await assert.rejects(persistAvatar({}, sdk, 'uid', 'bytes', () => false), /Profile changed/);
+  assert.deepEqual(writes,[['set','uid',{photo:'bytes',updatedAt:'timestamp'}],['delete','uid']]);
+});

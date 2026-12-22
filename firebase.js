@@ -34,7 +34,7 @@ export function connect(name) {
 // Empty capability marker: do not open Driver access against older rules.
 export async function supportsProfiles(db) {
   try {
-    await getDocFromServer(doc(db, 'usernames', '_review_v23'));
+    await getDocFromServer(doc(db, 'usernames', '_review_v24'));
     return true;
   } catch (error) {
     if (error.code === 'permission-denied') return false;

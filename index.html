@@ -18,19 +18,19 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=2.3.0" />
-    <link rel="stylesheet" href="./chat.css?v=2.3.0" />
+    <link rel="stylesheet" href="./styles.css?v=2.4.0" />
+    <link rel="stylesheet" href="./chat.css?v=2.4.0" />
+    <link rel="stylesheet" href="./driver-management.css?v=2.4.0" />
   </head>
   <body>
     <main>
       <header>
         <div class="brand">
           <img class="brand-logo" src="logo.png" alt="Call Drivers logo" />
-          <h1 class="heading title-anim" aria-label="Call Drivers Calculator">
+          <h1 class="heading title-anim" aria-label="Call Drivers">
             <span>C</span><span>a</span><span>l</span><span>l</span><span class="space"></span
             ><span>D</span><span>r</span><span>i</span><span>v</span><span>e</span><span>r</span
-            ><span>s</span><br /><span>C</span><span>a</span><span>l</span><span>c</span><span>u</span
-            ><span>l</span><span>a</span><span>t</span><span>o</span><span>r</span>
+            ><span>s</span>
           </h1>
         </div>
         <button class="reset" id="reset" hidden type="button">Reset</button
@@ -123,7 +123,7 @@
           <button class="flat" id="switchAuth">Create driver account</button
           ><button class="flat" id="forgot">Forgot password?</button>
           <p class="small">
-            Use email once in each browser or Home Screen app. After that, sign in with your username.
+            Use email once in each browser or Home Screen app. After setting a username, sign in with it on that device.
             This device remembers your email until you clear site data.
           </p>
         </div>
@@ -151,8 +151,8 @@
             aria-describedby="usernameHelp"
           />
           <p id="usernameHelp" class="small">
-            Use 3–24 letters, numbers or underscores. Start with a letter. Usernames are permanent and
-            ignore capitals.
+            Use 3–24 letters, numbers or underscores, starting with a letter. You can change this later from
+            Profile. On a new device, sign in with your email once to use your username.
           </p>
           <button class="primary">Continue</button>
         </form>
@@ -165,7 +165,7 @@
           <label for="profilePhone">Mobile number</label>
           <input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" />
           <div id="verification">
-            <label for="address">Home address</label>
+            <label for="address">Home / permanent address</label>
             <input id="address" autocomplete="street-address" minlength="5" maxlength="400" required />
             <h3>Photos</h3>
             <p class="small">
@@ -196,98 +196,136 @@
         </form>
         <p id="accountError" role="status" class="small"></p>
       </section>
-      <section id="calculator" hidden>
-        <form id="entryForm">
-          <label for="amount">Amount (₹)</label>
-          <div class="entry">
-            <input
-              id="amount"
-              type="text"
-              inputmode="decimal"
-              placeholder="0"
-              autocomplete="off"
-              enterkeyhint="done"
-              aria-describedby="error"
-            /><button class="add" type="submit">+ Add</button>
-          </div>
-        </form>
-        <div class="entries" id="entries" aria-label="Added amounts"></div>
-        <p id="error" class="error" role="alert"></p>
-        <section class="result" aria-live="polite" aria-atomic="true">
-          <label>Final total · 13%</label>
-          <div id="result" class="number">₹0.00</div>
-          <div class="sub" id="sub">₹50 deducted per amount</div>
+      <section id="driverWorkspace" aria-label="Driver workspace" hidden>
+        <section id="panel-profile" class="driver-panel" role="tabpanel" aria-labelledby="tab-profile" tabindex="0" hidden>
+          <h2 class="panel-title">Profile</h2>
+          <div id="profileSession"></div>
+          <section id="managedProfileV24" hidden></section>
+          <details id="manage" class="details" hidden>
+            <summary>Manage profile</summary>
+            <form id="manageProfile">
+              <label for="manageName">Name</label>
+              <input id="manageName" required maxlength="80" autocomplete="name" />
+              <label for="managePhone">Mobile number</label>
+              <input id="managePhone" type="tel" required maxlength="20" autocomplete="tel" />
+              <button type="submit">Save profile</button>
+              <p class="small" id="manageStatus" role="status"></p>
+            </form>
+          </details>
         </section>
-        <div class="actions" aria-label="Send calculation to WhatsApp">
-          <a
-            class="wa"
-            id="wa1"
-            role="button"
-            aria-label="Send to CD on WhatsApp"
-            aria-disabled="true"
-            tabindex="-1"
-            target="_blank"
-            rel="noopener noreferrer"
-            ><svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.5l-4.4 1.2 1.2-4.3a8.5 8.5 0 1 1 15.8-4.4Z" />
-              <path
-                d="M9 8.3c-.2-.4-.4-.5-.7-.5h-.5c-.4 0-.8.4-1 1-.5 1.7 1.1 3.8 2.9 5.2 1.6 1.2 3.7 2 4.8 1.1.5-.4.7-1.2.6-1.5l-2-1c-.2-.1-.4 0-.6.2l-.6.7c-1.2-.5-2.2-1.3-2.8-2.5l.5-.6c.2-.2.2-.4.1-.6L9 8.3Z"
-              /></svg
-            ><span>Send to CD</span></a
-          >
+        <section id="panel-finance" class="driver-panel" role="tabpanel" aria-labelledby="tab-finance" tabindex="0" hidden>
+          <h2 class="panel-title">Calculator</h2>
+          <section id="calculator" class="finance-grid" hidden>
+            <div class="finance-entry">
+              <form id="entryForm">
+                <label for="amount">Amount (₹)</label>
+                <div class="entry">
+                  <input
+                    id="amount"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="0"
+                    autocomplete="off"
+                    enterkeyhint="done"
+                    aria-describedby="error"
+                  /><button class="add" type="submit">+ Add</button>
+                </div>
+              </form>
+              <div class="entries" id="entries" aria-label="Added amounts"></div>
+              <p id="error" class="error" role="alert"></p>
+              <section class="result" aria-live="polite" aria-atomic="true">
+                <label>Final total · 13%</label>
+                <div id="result" class="number">₹0.00</div>
+                <div class="sub" id="sub">₹50 deducted per amount</div>
+              </section>
+              <div class="actions" aria-label="Send calculation to WhatsApp">
+                <a
+                  class="wa"
+                  id="wa1"
+                  role="button"
+                  aria-label="Send to CD on WhatsApp"
+                  aria-disabled="true"
+                  tabindex="-1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.5l-4.4 1.2 1.2-4.3a8.5 8.5 0 1 1 15.8-4.4Z" />
+                    <path
+                      d="M9 8.3c-.2-.4-.4-.5-.7-.5h-.5c-.4 0-.8.4-1 1-.5 1.7 1.1 3.8 2.9 5.2 1.6 1.2 3.7 2 4.8 1.1.5-.4.7-1.2.6-1.5l-2-1c-.2-.1-.4 0-.6.2l-.6.7c-1.2-.5-2.2-1.3-2.8-2.5l.5-.6c.2-.2.2-.4.1-.6L9 8.3Z"
+                    /></svg
+                  ><span>Send to CD</span></a
+                >
+              </div>
+              <details class="details">
+                <summary>View calculation</summary>
+                <pre id="steps">Enter an amount to begin.</pre>
+              </details>
+              <p id="saveStatus" role="status" class="small"></p>
+              <a id="continueWA" class="wa" hidden target="_blank" rel="noopener noreferrer"
+                >Reopen WhatsApp</a
+              >
+            </div>
+            <div class="finance-history">
+              <details id="past" class="details">
+                <summary>My calculation history</summary>
+                <div id="history"></div>
+              </details>
+            </div>
+          </section>
+        </section>
+        <section id="panel-chat" class="driver-panel" role="tabpanel" aria-labelledby="tab-chat" tabindex="0" hidden>
+          <section id="driverChat" hidden></section>
+        </section>
+        <section id="panel-ride" class="driver-panel" role="tabpanel" aria-labelledby="tab-ride" tabindex="0" hidden>
+          <h2 class="panel-title">Ride availability</h2>
+          <p id="rideHelp" class="small">Mark yourself ready so admin knows you are available for a trip. Location sharing is optional.</p>
+          <section id="duty">
+            <h2 id="dutyState">Off duty</h2>
+            <p id="gps" role="status" class="small"></p>
+            <button type="button" id="dutyToggle">Ready for trip</button>
+            <button type="button" id="gpsEnable" hidden>Enable location</button>
+          </section>
+          <dialog id="consent" aria-labelledby="consentTitle">
+            <form method="dialog">
+              <h2 id="consentTitle">Share your location?</h2>
+              <p>Only Call Drivers administrators can see your location while you're on duty. Select Allow to get the phone's location prompt. Going off duty stops sharing.</p>
+              <button value="skip">Not now</button>
+              <button value="allow">Allow</button>
+            </form>
+          </dialog>
+        </section>
+        <div class="driver-dock" role="tablist" aria-label="Driver app pages" id="driverTabs" hidden>
+          <button id="tab-profile" type="button" role="tab" aria-selected="false" aria-controls="panel-profile" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></svg>
+            <span>Profile</span>
+          </button>
+          <button id="tab-finance" type="button" role="tab" aria-selected="true" aria-controls="panel-finance" tabindex="0">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6m-6 5h1m4 0h1m-6 4h1m4 0h1"/></svg>
+            <span>Calculator</span>
+          </button>
+          <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="panel-chat" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 17.5a3 3 0 0 0 2-2.8V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7.7a3 3 0 0 0 3 3h1v3l4-3h4m-8-8h10M7 13h6"/></svg>
+            <span>Chat</span>
+          </button>
+          <button id="tab-ride" type="button" role="tab" aria-selected="false" aria-controls="panel-ride" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 1.5-5a2 2 0 0 1 2-1.5h7a2 2 0 0 1 2 1.5l1.5 5M3.5 18v2m17-2v2m-14-6h2m7 0h2"/><rect x="3.5" y="11" width="17" height="7" rx="2"/></svg>
+            <span>Ride</span>
+          </button>
         </div>
-        <details class="details">
-          <summary>View calculation</summary>
-          <pre id="steps">Enter an amount to begin.</pre>
-        </details>
-        <p id="saveStatus" role="status" class="small"></p>
-        <a id="continueWA" class="wa" hidden target="_blank" rel="noopener noreferrer"
-          >Reopen WhatsApp</a
-        >
-        <details id="past" class="details">
-          <summary>My calculation history</summary>
-          <div id="history"></div>
-        </details>
-        <section id="driverChat" hidden></section>
-        <details id="manage" class="details" hidden>
-          <summary>Manage profile</summary>
-          <form id="manageProfile">
-            <label for="manageName">Name</label>
-            <input id="manageName" required maxlength="80" autocomplete="name" />
-            <label for="managePhone">Mobile number</label>
-            <input id="managePhone" type="tel" required maxlength="20" autocomplete="tel" />
-            <button type="submit">Save profile</button>
-            <p class="small" id="manageStatus" role="status"></p>
-          </form>
-        </details>
-        <section id="duty">
-          <h2 id="dutyState">Off duty</h2>
-          <p id="gps" role="status" class="small"></p>
-          <button type="button" id="dutyToggle">Ready for trip</button>
-          <button type="button" id="gpsEnable" hidden>Enable location</button>
-        </section>
-        <dialog id="consent" aria-labelledby="consentTitle">
-          <form method="dialog">
-            <h2 id="consentTitle">Share your location?</h2>
-            <p>Only Call Drivers administrators can see your location while you're on duty. Select Allow to get the phone's location prompt. Going off duty stops sharing.</p>
-            <button value="skip">Not now</button>
-            <button value="allow">Allow</button>
-          </form>
-        </dialog>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v2.3.0</footer>
+      <footer class="version-footer">v2.4.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=2.3.0').catch(
+      import('./accounts.js?v=2.4.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

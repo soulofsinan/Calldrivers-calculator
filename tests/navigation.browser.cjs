@@ -1,0 +1,84 @@
+const { chromium } = require('playwright');
+const http = require('node:http');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+const server = http.createServer((req, res) => {
+  const { pathname } = new URL(req.url, 'http://localhost');
+  const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+  if (!/^[\w.-]+\.(html|js|css|png|webp|webmanifest)$/.test(file) || !fs.existsSync(file)) {
+    res.writeHead(404).end();
+    return;
+  }
+  if (file === 'accounts.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript' });
+    res.end(`
+      import { driverNavigation } from '/navigation.js';
+      const $ = id => document.getElementById(id);
+      $('boot').hidden = true;
+      $('sessionUI').hidden = false;
+      $('driverChat').hidden = false;
+      window.changes = [];
+      const nav = driverNavigation($('driverWorkspace'), (page, prior) => changes.push([page, prior]));
+      window.mode = value => {
+        $('calculator').hidden = value !== 'approved';
+        nav.show(value);
+      };
+      mode('approved');
+    `);
+    return;
+  }
+  const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', webmanifest: 'application/manifest+json' };
+  res.setHeader('Content-Type', types[file.split('.').at(-1)]);
+  res.end(fs.readFileSync(file));
+});
+
+(async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  let b;
+  try {
+    b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] });
+    const page = await b.newPage();
+    const issues = [];
+    page.on('pageerror', (e) => issues.push(e.message));
+    for (const [width, height] of [[320, 568], [390, 844], [360, 800], [844, 390], [768, 1024], [1024, 768], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('http://127.0.0.1:' + server.address().port);
+      await page.waitForSelector('#driverTabs');
+      assert.deepEqual(await page.getByRole('tab').allTextContents().then((x) => x.map((v) => v.trim())), ['Profile', 'Calculator', 'Chat', 'Ride']);
+      assert.equal(await page.isVisible('#panel-finance'), true);
+      for (const name of ['profile', 'chat', 'ride', 'finance']) {
+        await page.click('#tab-' + name);
+        assert.equal(await page.getByRole('tabpanel').count(), 1);
+        assert.equal(await page.getByRole('tabpanel').getAttribute('id'), 'panel-' + name);
+        assert.equal(await page.locator('#calculator').evaluate((el) => el.hidden), false, 'approval survives tab changes');
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'no horizontal overflow');
+        const button = await page.locator('#tab-' + name).boundingBox();
+        assert.ok(button.height >= 44 && button.y + button.height <= height);
+      }
+    }
+    await page.focus('#tab-finance');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'tab-chat');
+    assert.equal(await page.isVisible('#panel-finance'), true, 'arrow moves focus, not selection');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.isVisible('#panel-chat'), true);
+    await page.click('#tab-ride');
+    assert.deepEqual(await page.evaluate(() => changes.at(-1)), ['ride', 'chat']);
+    await page.evaluate(() => mode('pending'));
+    assert.equal(await page.isVisible('#driverTabs'), false);
+    assert.equal(await page.isVisible('#panel-profile'), true);
+    assert.equal(await page.isVisible('#dutyToggle'), false);
+    assert.equal(await page.isVisible('#driverChat'), false);
+    assert.equal(await page.isVisible('#calculator'), false);
+    assert.equal(await page.locator('#sessionUI').evaluate((el) => el.parentElement.id), 'profileSession');
+    await page.evaluate(() => mode('off'));
+    assert.equal(await page.isVisible('#driverWorkspace'), false);
+    assert.equal(await page.locator('#sessionUI').evaluate((el) => el.parentElement.id), 'account');
+    assert.deepEqual(issues, []);
+    console.log('Driver navigation: seven portrait, landscape and desktop viewports, keyboard, and pending/off gates passed.');
+  } finally {
+    await b?.close();
+    server.close();
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

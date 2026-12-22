@@ -297,3 +297,10 @@ select {
 #report .back {
   padding: 0 2px;
 }
+
+.driver-avatar{inline-size:44px;block-size:44px;object-fit:cover;border-radius:50%;display:block;margin-block-end:.5rem}
+#contact .driver-avatar{inline-size:76px;block-size:76px}
+#adminAccountSettings form{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-block:1rem}
+#adminAccountSettings input{max-inline-size:100%;min-width:0}
+
+.driver-avatar.avatar-placeholder{display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);font-weight:700;color:var(--ink)}

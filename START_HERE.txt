@@ -1,4 +1,4 @@
-Call Drivers v2.3.0
+Call Drivers v2.4.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -65,3 +65,36 @@ and photos and intercepts WhatsApp navigation. On a physical iPhone separately
 verify the permission from Safari and the Home Screen app; verify production
 email delivery and the WhatsApp handoff using a test driver. Check 730 + 300 =
 ₹120.90, and verify independently before marking any real calculation paid.
+
+v2.4 Driver and Admin account update
+- Four driver pages: Profile, Calculator (including records), Chat and Ride.
+  On approved profiles tap the bottom tabs. Pending drivers have Profile only.
+  Switching tabs does not stop on-duty GPS; go off duty to explicitly stop.
+- Driver avatars are small separately-uploaded circular photos, not the licence
+  portrait. Profile editing supports a permanent address, current address,
+  licence front/back, optional additional licence sheet, and optional masked
+  Aadhaar image. Do not upload an unmasked ID or QR code. A masked Aadhaar
+  is optional; never deny service for leaving it blank. Only the owner and
+  verified authorized admins can see private identity images. The app checks
+  format and size, not the authenticity of the ID. Do not store ID numbers.
+- Address and identity-document changes return the account to pending review,
+  clear GPS availability, and lock calculator/chat until reviewed again.
+  Administrators inspect the current documents before approving; approval
+  transactions reject changes made since inspection.
+- Driver and admin usernames can be changed through their account settings.
+  Username reservations are unique within each role and are updated atomically.
+  Firebase still uses verified email and a proper password. First sign-in on
+  each device uses email; afterward that device can remember the username.
+  Clearing browser storage removes remembered aliases. Old local aliases
+  elsewhere may still resolve to the account email; they are not passwords.
+- Change password sends a secure Firebase reset link to the signed-in user's
+  verified email. Do not use a four-digit account password to protect ID,
+  location, conversations and transaction history.
+- Storage: current address and optional images in drivers/{uid}/private/supplemental,
+  avatar in driverAvatars/{uid}. Profile and contact fields remain in drivers/{uid}.
+  Admin preferences/aliases are restricted to adminProfiles and adminUsernames.
+  Driver removal also deletes supplemental docs and avatar. No Aadhaar/identity
+  data, messages or GPS data is committed to Git or included in Excel exports.
+- Test v2.4 security with tests/v24.rules.test.mjs on the demo emulator; no real
+  driver identities in development or testing. Real-device permission and layout
+  checks should be done on an iPhone/iPad/Android after deployment.
