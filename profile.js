@@ -1,13 +1,15 @@
-import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.0';
-import { $, show, attempt, message } from './session.js?v=3.2.0';
-import { enabled, approved } from './model.js?v=3.2.0';
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.0';
+import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.1';
+import { $, show, attempt, message } from './session.js?v=3.2.1';
+import { enabled, approved } from './model.js?v=3.2.1';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.1';
 
-import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress } from './driver-management.js?v=3.2.0';
+import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.1';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {
-  if (input.includes('@')) return input;
+  input=input.trim();
+  if (input.includes('@')&&!input.startsWith('@')) return input;
+  input=input.replace(/^@/,'');
   try {
     const email = localStorage.getItem(key(input));
     if (email) return email;
@@ -92,17 +94,13 @@ export function onboarding(db, auth) {
   }
   $('applyDriver').onclick = () => {
     if (!eligible(profile) || profile.profileLocked) return;
-    if (!profile.username) {
-      manager.focusUsername();
-      $('applicationHint').textContent = 'Choose a username above to start your driver application.';
-      show('applicationHint', true);
-      return;
-    }
     manager.onLeave();
     applying = true;
     $('profileName').value = profile.name || '';
     $('profilePhone').value = profile.phone || '';
-    $('contactEmail').textContent = '@' + profile.username + ' · ' + auth.currentUser.email;
+    $('contactEmail').textContent = auth.currentUser.email;
+    $('applicationUsername').value=profile.username||'';
+    $('applicationUsername').readOnly=!!profile.username;
     $('applicationHint').textContent = '';
     show('applicationHint', false);
     show('applyDriver', false);
@@ -118,8 +116,10 @@ export function onboarding(db, auth) {
     e.preventDefault();
     attempt(e.submitter, async () => {
       const user = auth.currentUser;
-      if (!user || !applying || !eligible(profile) || profile.profileLocked || !profile.username)
+      if (!user || !applying || !eligible(profile) || profile.profileLocked)
         throw Error('Your profile is not available for a new application.');
+      const username=normalizedUsername($('applicationUsername').value);
+      if(!/^[a-z][a-z0-9_]{2,23}$/.test(username))throw Error('Choose a username with 3–24 lowercase letters, numbers or underscores.');
       const name = $('profileName').value.trim(),
         phone = $('profilePhone').value.replace(/[\s-]/g, ''),
         address = normalizeAddress(homeField.value),
@@ -141,18 +141,22 @@ export function onboarding(db, auth) {
         await runTransaction(db, async (tx) => {
           const ref = doc(db, 'drivers', user.uid);
           const live = (await tx.get(ref)).data();
-          if (!same() || !eligible(live) || !live.username || live.profileLocked)
+          if (!same() || !eligible(live) || live.profileLocked || (live.username&&live.username!==username))
             throw Error('Your profile changed. Reopen the application and try again.');
           tx.set(doc(db, 'drivers', user.uid, 'private', 'identity'), data);
           tx.set(doc(db, 'drivers', user.uid, 'private', 'supplemental'), {
             currentAddress: current, updatedAt: serverTimestamp(),
           });
-          tx.update(ref, { name, phone, profileComplete: true, status: 'pending' });
+          if(!live.username)tx.set(doc(db,'usernames',username),{uid:user.uid});
+          tx.update(ref, { username,name, phone, profileComplete: true, status: 'pending' });
           tx.delete(doc(db, 'availability', user.uid));
           tx.delete(doc(db, 'locations', user.uid));
         });
+      } catch(error) {
+        if(error.code==='permission-denied')throw Error('Username unavailable or profile access changed. Choose another username or refresh your profile.');
+        throw error;
       } finally {
-        $('uploadStatus').textContent = '';
+        if(same())$('uploadStatus').textContent = '';
       }
     });
   };

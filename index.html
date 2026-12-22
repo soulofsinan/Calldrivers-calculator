@@ -18,13 +18,13 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=3.2.0" />
-    <link rel="stylesheet" href="./photo-upload.css?v=3.2.0" />
-    <link rel="stylesheet" href="./chat.css?v=3.2.0" />
-    <link rel="stylesheet" href="./app-settings.css?v=3.2.0" />
-    <link rel="stylesheet" href="./driver-management.css?v=3.2.0" />
-    <link rel="stylesheet" href="./app-visual.css?v=3.2.0" />
-  <link rel="stylesheet" href="trip.css?v=3.2.0">
+    <link rel="stylesheet" href="./styles.css?v=3.2.1" />
+    <link rel="stylesheet" href="./photo-upload.css?v=3.2.1" />
+    <link rel="stylesheet" href="./chat.css?v=3.2.1" />
+    <link rel="stylesheet" href="./app-settings.css?v=3.2.1" />
+    <link rel="stylesheet" href="./driver-management.css?v=3.2.1" />
+    <link rel="stylesheet" href="./app-visual.css?v=3.2.1" />
+  <link rel="stylesheet" href="trip.css?v=3.2.1">
 <link rel="stylesheet" href="interface.css?v=1">
 </head>
   <body class="cd-app">
@@ -78,7 +78,7 @@
           <form id="authForm">
             <label id="identifierLabel" for="email">Username or email</label>
             <input
-              id="email"
+              id="email" name="username"
               type="text"
               autocapitalize="none"
               spellcheck="false"
@@ -87,7 +87,7 @@
             />
             <label for="password">Password</label
             ><input
-              id="password"
+              id="password" name="password"
               type="password"
               minlength="1"
               autocomplete="current-password"
@@ -97,8 +97,7 @@
           <button class="flat" id="switchAuth">Create account</button
           ><button class="flat" id="forgot">Forgot password?</button>
           <p class="small">
-            Use email once in each browser or Home Screen app. After setting a username, sign in with it on that device.
-            This device remembers your email until you clear site data.
+            Stay signed in on this browser or Home Screen app until you sign out. Use your email the first time on a new device.
           </p>
         </div>
         <div id="sessionUI" hidden>
@@ -116,13 +115,15 @@
         <section id="panel-profile" class="driver-panel" role="tabpanel" aria-labelledby="tab-profile" tabindex="0" hidden>
           <h2 class="panel-title">Profile</h2>
           <div id="profileSession"></div>
+          <section id="guestWelcome" hidden class="account"><h3>Welcome to Call Drivers</h3><p>You are signed in as a guest. Applying to work as a driver is optional.</p><button id="guestApply" type="button" class="primary">Apply to be a driver</button></section>
           <section id="managedProfileV24" hidden></section>
           <p id="applicationHint" class="small" role="status" hidden></p>
           <button id="applyDriver" type="button" class="primary" hidden>Apply to be a driver</button>
           <form id="complete" hidden>
             <p class="eyebrow">Driver registration</p>
-            <h2>Complete your profile</h2>
+            <h2>Apply to be a driver</h2>
             <p class="small" id="contactEmail"></p>
+            <label for="applicationUsername">Choose username</label><input id="applicationUsername" required minlength="3" maxlength="24" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none" autocomplete="off" />
             <label for="profileName">Full name as shown on your licence</label>
             <input id="profileName" required maxlength="80" autocomplete="name" />
             <label for="profilePhone">Mobile number</label>
@@ -281,10 +282,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v3.2.0</footer>
+      <footer class="version-footer">v3.2.1</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=3.2.0').catch(
+      import('./accounts.js?v=3.2.1').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

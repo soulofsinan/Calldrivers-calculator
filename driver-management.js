@@ -1,4 +1,4 @@
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.0';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.1';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -194,6 +194,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   rideLink.type = 'button';
   rideLink.id = 'profileRide';
   rideLink.onclick = () => {
+    if(driver?.status!=='approved'||!driver.profileComplete||!driver.reviewedAt)return;
     document.getElementById('tab-ride').click();
     const duty=document.getElementById('dutyToggle');
     if (!duty.disabled && duty.getAttribute('aria-pressed')==='false') duty.click();
@@ -317,6 +318,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     badge.textContent = approved ? '✓ Approved driver' : data.profileComplete ? 'Pending review' : 'Guest';
     badge.classList.toggle('is-approved', !!approved);
     details.hidden = !data.profileComplete;
+    rideLink.hidden=!approved;documents.hidden=!data.profileComplete;
     avatarInitial.textContent = (data.name || data.username || account.email || 'CD').trim().split(/\s+/u).slice(0,2)
       .map((word) => Array.from(word)[0]).join('').toUpperCase();
     if (!before || before.name !== data.name || before.phone !== data.phone) {
@@ -372,6 +374,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
         status.textContent = 'Preparing ' + names[key].toLowerCase() + '…';
         photos[key] = await photo(file);
       }
+      if(driver.status==='approved'&&(await getDocFromServer(doc(db,'tripAssignments',account.uid))).exists())throw Error('Finish your current trip before submitting document changes.');
       const { nextIdentity, nextSupplemental, changed } = buildReview({ ...loaded, ...addresses, photos, remove });
       if (!changed) { status.textContent = 'No changes to submit.'; return; }
       if (!sameView()) return;

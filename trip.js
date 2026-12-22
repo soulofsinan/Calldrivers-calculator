@@ -95,17 +95,14 @@ export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState
   // The server-confirmed assignment pointer is authoritative for driver actions, not a cached history row.
   if(role==='admin')onSummary(sortedTrips([...combined.values()],'active','newest'));
   const shown=sortedTrips([...combined.values()],filter.value,order.value);
-  if(role==='driver'&&selectedActive){
-    const current=combined.get(selectedActive);
-    if(current&&liveTrip(current.trip.status)&&!shown.includes(current))shown.unshift(current);
-  }
+  if(role==='driver'&&selectedActive){const current=combined.get(selectedActive);if(current&&liveTrip(current.trip.status)&&!shown.includes(current))shown.unshift(current);}
   if(!shown.length){list.replaceChildren(node('li','No matching trips.'));return;}
   list.replaceChildren(...shown.map(({id,trip})=>{
    const li=node('li','','trip-card');li.dataset.status=trip.status;
    const header=node('div','','trip-card-header');
    header.append(node('h3',role==='driver'&&trip.status==='offered'?'New trip offer':statusCopy[trip.status]||'Trip'),node('span',stamp(trip.updatedAt),'small'));li.append(header);
    if(role==='admin')li.append(node('p','Driver: '+(drivers.find(d=>d.uid===trip.driverUid)?.name||'Driver')));
-   if(trip.customerPhone){const contact=node('a',trip.customerPhone,'trip-call');contact.href='tel:'+trip.customerPhone;const p=node('p','Customer: ');p.append(contact);li.append(p);}
+   if(trip.customerPhone){const valid=/^\+?[0-9]{10,15}$/.test(trip.customerPhone);const contact=node(valid?'a':'span',trip.customerPhone,'trip-call');if(valid)contact.href='tel:'+trip.customerPhone;const p=node('p','Customer: ');p.append(contact);li.append(p);}
    li.append(node('p','Pickup: '+trip.pickup,'pickup'),node('p','Drop-off: '+trip.dropoff,'dropoff'));
    if(Number.isInteger(trip.amountPaise))header.append(node('strong','₹'+(trip.amountPaise/100).toFixed(2),'fare'));
    if(trip.amountNotes)li.append(node('p','Amount notes: '+trip.amountNotes));

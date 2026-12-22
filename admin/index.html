@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.2.0" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.2.0" />
+    <link rel="stylesheet" href="../styles.css?v=3.2.1" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.2.1" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,11 +32,11 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.2.0" />
-    <link rel="stylesheet" href="../chat.css?v=3.2.0" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.2.0" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.2.0" />
-  <link rel="stylesheet" href="../trip.css?v=3.2.0">
+    <link rel="stylesheet" href="./admin.css?v=3.2.1" />
+    <link rel="stylesheet" href="../chat.css?v=3.2.1" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.2.1" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.2.1" />
+  <link rel="stylesheet" href="../trip.css?v=3.2.1">
 <link rel="stylesheet" href="../interface.css?v=1">
 </head>
   <body class="cd-app">
@@ -54,17 +54,17 @@
           <h2 id="loginTitle">Administrator login</h2>
           <form id="authForm">
             <label for="email">Email or username</label>
-            <input id="email" type="text" autocomplete="username" autocapitalize="none" required /><label for="password"
+            <input id="email" name="username" type="text" autocomplete="username" autocapitalize="none" required /><label for="password"
               >Password</label
             ><input
-              id="password"
+              id="password" name="password"
               type="password"
               minlength="1"
               autocomplete="current-password"
               required
             /><button class="primary" id="authSubmit">Sign in</button>
           </form>
-          <button class="flat" id="forgot">Forgot password?</button><button type="button" class="flat" id="adminAcceptInvite">Accept admin invitation</button>
+          <p class="small">Stay signed in on this device until you sign out. Use email on a new device.</p><button class="flat" id="forgot">Forgot password?</button><button type="button" class="flat" id="adminAcceptInvite">Accept admin invitation</button>
         </div>
         <div id="sessionUI" hidden>
           <div class="session">
@@ -189,10 +189,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.2.0</footer>
+      <footer class="version-footer">v3.2.1</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.2.0').catch(
+      import('./dashboard.js?v=3.2.1').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

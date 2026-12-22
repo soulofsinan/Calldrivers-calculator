@@ -1,6 +1,6 @@
-import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.2.0';
-import { $, element, action, card, show } from '../session.js?v=3.2.0';
-import { enabled, approved, stamp, recent } from '../model.js?v=3.2.0';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.2.1';
+import { $, element, action, card, show } from '../session.js?v=3.2.1';
+import { enabled, approved, stamp, recent } from '../model.js?v=3.2.1';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}
@@ -145,7 +145,9 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
         const version=inspectedVersion, inspectGeneration=generation;
         try {
           await runTransaction(db,async tx=>{
-            const [identity,extra]=await Promise.all(['identity','supplemental'].map(key=>tx.get(doc(db,'drivers',uid,'private',key))));
+            const [identity,extra,profile]=await Promise.all([tx.get(doc(db,'drivers',uid,'private','identity')),tx.get(doc(db,'drivers',uid,'private','supplemental')),tx.get(doc(db,'drivers',uid))]);
+            const latest=profile.data();
+            if(!latest||latest.name!==d.name||latest.phone!==d.phone||latest.username!==d.username||latest.status!==d.status)throw Error('Driver details changed. Inspect the latest profile before approval.');
             const same=(a,b)=>a?.isEqual ? a.isEqual(b) : a===b;
             if(!version || generation!==inspectGeneration || !same(version[0],identity.data()?.submittedAt??null) || !same(version[1],extra.data()?.updatedAt??null)) throw Error('Profile changed. Reopen the driver and inspect the latest documents.');
             tx.update(doc(db,'drivers',uid),{status:'approved',reviewedAt:serverTimestamp()});

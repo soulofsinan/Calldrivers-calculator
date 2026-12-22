@@ -1,11 +1,11 @@
-import {mountPushSettings} from './push-settings.js?v=3.2.0';
-import {mountTrips} from './trip.js?v=3.2.0';
-import { driverNavigation } from './navigation.js?v=3.2.0';
-import { mountAppSettings } from './app-settings.js?v=3.2.0';
-import { mountChatNotifications } from './chat-notifications.js?v=3.2.0';
-import { mountChat } from './chat.js?v=3.2.0';
-import { saveNumbered } from './numbered.js?v=3.2.0';
-import './calculator.js?v=3.2.0';
+import {mountPushSettings} from './push-settings.js?v=3.2.1';
+import {mountTrips} from './trip.js?v=3.2.1';
+import { driverNavigation } from './navigation.js?v=3.2.1';
+import { mountAppSettings } from './app-settings.js?v=3.2.1';
+import { mountChatNotifications } from './chat-notifications.js?v=3.2.1';
+import { mountChat } from './chat.js?v=3.2.1';
+import { saveNumbered } from './numbered.js?v=3.2.1';
+import './calculator.js?v=3.2.1';
 import {
   connect,
   supportsProfiles,
@@ -21,11 +21,11 @@ import {
   where,
   onSnapshot, getDocsFromServer, startAfter,
   serverTimestamp, setDoc, deleteDoc, Bytes,
-} from './firebase.js?v=3.2.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=3.2.0';
-import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.2.0';
-import { locationSharing } from './location.js?v=3.2.0';
-import { onboarding, resolveEmail } from './profile.js?v=3.2.0';
+} from './firebase.js?v=3.2.1';
+import { $, show, setup, message, attempt, card } from './session.js?v=3.2.1';
+import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.2.1';
+import { locationSharing } from './location.js?v=3.2.1';
+import { onboarding, resolveEmail } from './profile.js?v=3.2.1';
 
 const { app, auth, db } = connect('CD Drivers');
 const settings = mountAppSettings({app:'driver', hasLocation:false,
@@ -68,7 +68,6 @@ function mode(register) {
   $('authUI').dataset.authMode = register ? 'signup' : 'login';
   $('identifierLabel').textContent = register ? 'Email address' : 'Username or email';
   $('email').type = register ? 'email' : 'text';
-  $('email').value = '';
   $('email').autocomplete = register ? 'email' : 'username';
   $('loginTitle').textContent = register ? 'Create a Call Drivers account' : 'Sign in to Call Drivers';
   $('authSubmit').textContent = register ? 'Register' : 'Sign in';
@@ -105,9 +104,10 @@ function history() {
   if (!historyUser) return;
   const q = query(collection(db, 'calculations'), where('uid', '==', historyUser.uid));
   historyStop = onSnapshot(
-    q,
+    q,{includeMetadataChanges:true},
     (snap) => {
       if(auth.currentUser!==historyUser||!active||navigation.current!=='finance'||!$('past').open)return;
+      if(snap.metadata.fromCache){$('history').textContent='Reconnect to view your current history.';return;}
       const rows = snap.docs
         .map((d) => d.data())
         .sort((a, b) => b.createdAt?.toMillis() - a.createdAt?.toMillis());
@@ -168,6 +168,7 @@ function access(allowed, pending = false) {
 function close() {
   versionCheck++;
   currentModern=false;
+  show('guestWelcome',false);
   ++refreshSeq;
   unsubscribe?.();
   profile.close();
@@ -242,12 +243,23 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refre
 // Recheck the authoritative profile while open: a delayed Firestore watch or
 // individual subscription failure must not leave stale unlocked screens.
 setInterval(()=>{if(!document.hidden&&navigator.onLine&&auth.currentUser?.emailVerified&&currentModern) void refreshAccess()},30000);
+function openGuest(user){
+  if(user!==auth.currentUser)return;
+  navigation.show('pending');
+  show('guestWelcome',true);
+  show('verifyAgain',false);show('refreshAccount',false);
+  $('accountState').textContent='Guest account';
+}
+$('guestApply').onclick=()=>{
+  show('verifyAgain',true);show('refreshAccount',true);
+  $('accountState').textContent='Verify your email to apply. Open your verification email, then return here. No need to sign in again.';
+};
 setup(auth, {
-  open,
+  open,openGuest,
   close,
   register,
   resolveEmail,
-  beforeLogout:async()=>{await push.close();await gps.logout();},
+  beforeLogout:()=>Promise.allSettled([gps.logout(),push.close()]),
   themeKey: 'calculator-theme',
 });
 
@@ -289,7 +301,7 @@ $('wa1').onclick = async (e) => {
       $('saveStatus').textContent = 'Saved. Tap Reopen WhatsApp to send.';
     }
   } catch (e) {
-    $('saveStatus').textContent = 'Not saved. Check your connection. ' + (e.code || '');
+    if(user===auth.currentUser && active)$('saveStatus').textContent = 'Not saved. Check your connection. ' + (e.code || '');
   } finally {
     busy = false;
     syncSend();

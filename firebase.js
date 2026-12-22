@@ -22,7 +22,7 @@ const config = {
 export function connect(name) {
   const app = initializeApp(config, name);
   const auth = initializeAuth(app, {
-    persistence: [browserLocalPersistence, indexedDBLocalPersistence],
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
   });
   return { app, auth, db: getFirestore(app) };
 }

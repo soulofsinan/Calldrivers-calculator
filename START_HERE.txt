@@ -1,4 +1,4 @@
-Call Drivers v3.2.0
+Call Drivers v3.2.1
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -260,3 +260,17 @@ Free-plan operating choices:
   Never restore on a real project as a test.
 - Tap Ready for trip to request device location directly. Denial does not
   grant GPS access; optional availability still works. Off duty clears GPS.
+
+v3.2.1 — Security and sign-in maintenance
+- Persistent Firebase authentication uses IndexedDB first, local storage as fallback;
+  same browser/home-screen installation remains signed in unless explicitly signed out,
+  storage is cleared/unavailable, or Firebase requires reauthentication. Separate device
+  or browser storage requires its own sign-in. Never store raw passwords.
+- After registration/sign-in, a not-yet-verified user sees a guest profile immediately;
+  verification is necessary before submitting private driver documents or using privileged
+  features. Apply to be a driver collects username, contact, addresses and three photos
+  together. A previously selected username is preserved. Approval is server-enforced.
+- Cancel/complete an active trip before blocking/deleting a driver or resubmitting
+  identity documents; the rules prevent orphaned live trips. Original admin's
+  backup/reset lock excludes admin-team changes. Admin reviews verify driver profile and
+  documents together; finance export verifies the live admin role.

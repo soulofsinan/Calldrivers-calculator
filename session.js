@@ -5,7 +5,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=3.2.0';
+} from './firebase.js?v=3.2.1';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);
@@ -27,7 +27,8 @@ export async function attempt(button, fn) {
   try {
     await fn();
   } catch (e) {
-    message(e.code || e.message);
+    const authErrors={'auth/invalid-credential':'Email/username or password is incorrect.','auth/wrong-password':'Email/username or password is incorrect.','auth/user-not-found':'Email/username or password is incorrect.','auth/network-request-failed':'Connection unavailable. Reconnect and try again.','auth/too-many-requests':'Too many attempts. Wait before trying again.','auth/email-already-in-use':'This email already has an account. Sign in or reset your password.'};
+    message(authErrors[e.code]||(e.code ? 'Could not complete this action. Check your access and connection.' : e.message)||'Something went wrong. Try again.');
   } finally {
     button.disabled = false;
   }
@@ -37,7 +38,7 @@ export function action(parent, label, fn) {
   b.onclick = () => attempt(b, fn);
   parent.append(b);
 }
-export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey, displaySessionName }) {
+export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey, displaySessionName, openGuest }) {
   const root = document.documentElement,
     theme = $('theme');
   function applyTheme(mode) {
@@ -75,7 +76,9 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
     $('accountState').textContent = user.emailVerified
       ? 'Checking account…'
       : 'Check your email to verify your address, then refresh here.';
+    $('password').value = '';
     if (user.emailVerified) open(user);
+    else if (openGuest) openGuest(user);
   }
   onAuthStateChanged(auth, (user) => {
     if (!creating) render(user);
@@ -85,12 +88,15 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
     attempt($('authSubmit'), async () => {
       const email = $('email').value.trim(),
         pw = $('password').value;
-      $('password').value = '';
-      if (!register || $('email').type !== 'email')
-        return signInWithEmailAndPassword(auth, resolveEmail ? resolveEmail(email) : email, pw);
+      if (!register || $('email').type !== 'email') {
+        await signInWithEmailAndPassword(auth, resolveEmail ? resolveEmail(email) : email, pw);
+        $('password').value = '';
+        return;
+      }
       creating = true;
       try {
         await register(email, pw);
+        $('password').value = '';
       } finally {
         creating = false;
         render(auth.currentUser);
@@ -114,16 +120,22 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
       const user = auth.currentUser;
       await reload(user);
       await user.getIdToken(true);
-      if (user === auth.currentUser) render(user);
+      if (user === auth.currentUser) {
+        if(openGuest&&!user.emailVerified) { if(!$('verifyAgain').hidden)message('Email not verified yet. Open the link in your inbox, then return.'); }
+        else render(user);
+      }
     });
   // Refresh the ID token on return from the email link, even on mobile.
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && auth.currentUser && !auth.currentUser.emailVerified && !creating)
+  const refreshVerification = () => {
+    if (!document.hidden && auth.currentUser && !auth.currentUser.emailVerified && !creating && !$('refreshAccount').disabled)
       $('refreshAccount').click();
-  });
+  };
+  document.addEventListener('visibilitychange',refreshVerification);
+  window.addEventListener('pageshow',refreshVerification);
+  window.addEventListener('focus',refreshVerification);
   $('logout').onclick = () =>
     attempt($('logout'), async () => {
-      await beforeLogout?.();
+      try { await Promise.race([Promise.resolve(beforeLogout?.()), new Promise(resolve=>setTimeout(resolve,3000))]); } catch { /* Local sign-out must not depend on network cleanup. */ }
       await signOut(auth);
       location.replace('./');
     });

@@ -1,17 +1,17 @@
-import {mountManualBackup} from './manual-backup.js?v=3.2.0';
-import {mountPushSettings} from '../push-settings.js?v=3.2.0';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.0';
-import {mountTrips} from '../trip.js?v=3.2.0';
-import {mountDataReset} from './reset.js?v=3.2.0';
-import {downloadCustomerCsv} from './customer-export.js?v=3.2.0';
-import {mountAdminChatPage} from './chat-page.js?v=3.2.0';
-import {mountAppSettings} from '../app-settings.js?v=3.2.0';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.2.0';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.2.0';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.0';
-import { mountChat } from '../chat.js?v=3.2.0';
-import { workbook } from './excel.js?v=3.2.0';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.0';
+import {mountManualBackup} from './manual-backup.js?v=3.2.1';
+import {mountPushSettings} from '../push-settings.js?v=3.2.1';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.1';
+import {mountTrips} from '../trip.js?v=3.2.1';
+import {mountDataReset} from './reset.js?v=3.2.1';
+import {downloadCustomerCsv} from './customer-export.js?v=3.2.1';
+import {mountAdminChatPage} from './chat-page.js?v=3.2.1';
+import {mountAppSettings} from '../app-settings.js?v=3.2.1';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.2.1';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.2.1';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.1';
+import { mountChat } from '../chat.js?v=3.2.1';
+import { workbook } from './excel.js?v=3.2.1';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.1';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -28,8 +28,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.2.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.0';
+} from '../firebase.js?v=3.2.1';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.1';
 import {
   money,
   total,
@@ -40,7 +40,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.2.0';
+} from '../model.js?v=3.2.1';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
@@ -181,6 +181,7 @@ function dashboard(modern) {
   $('showHistory').onclick = () => (location.hash = 'history');
   $('showTrips').onclick=()=>{location.hash='trips';};
   function renderActive(entries) {
+    if(destroyed)return;
     const list=$('activeTrips');
     list.replaceChildren();
     for (const {trip} of entries.slice(0,3)) {
@@ -318,9 +319,13 @@ function dashboard(modern) {
     markers = L.layerGroup().addTo(map);
     draw();
   }
-  function changeAccess(uid, driver) {
+  async function checkNoTrip(uid){
+    if((await getDocFromServer(doc(db,'tripAssignments',uid))).exists())throw Error('This driver has an active trip. Cancel or complete the trip before changing access.');
+  }
+  async function changeAccess(uid, driver) {
     if (!modern || driver.status === 'deleted') return;
     const blocking = enabled(driver.status);
+    if(blocking)await checkNoTrip(uid);
     if (!confirm((blocking ? 'Block ' : 'Unblock ') + displayName(driver) + '?')) return;
     const status = blocking ? 'blocked' : approved({...driver,status:'approved'}) ? 'approved' : 'pending';
     const batch = writeBatch(db);
@@ -332,7 +337,9 @@ function dashboard(modern) {
     return batch.commit();
   }
   async function removeDriver(uid, driver) {
-    if (!modern || !confirm('Remove '+displayName(driver)+'? This removes profile details and licence photos, and disables app access. Accounting records remain.')) return;
+    if(!modern)return;
+    await checkNoTrip(uid);
+    if (!confirm('Remove '+displayName(driver)+'? This removes profile details and licence photos, and disables app access. Accounting records remain.')) return;
     if (prompt('Type DELETE to confirm profile removal.') !== 'DELETE') return;
     const batch = writeBatch(db);
     batch.set(doc(db, 'drivers', uid), { status:'deleted', deletedAt:serverTimestamp() });
@@ -575,8 +582,10 @@ function dashboard(modern) {
     rows.sort(sort==='oldest'?(a,b)=>newest(b,a):sort==='largest'?(a,b)=>total(b.amounts)-total(a.amounts)||newest(a,b):newest);
   }
   $('financeSort').onchange=()=>{if(!rows.length)return;sortReport();drawReport();};
-  $('export').onclick = () => {
+  $('export').onclick = async () => {
     if(!reportTrusted||!navigator.onLine||!rows.length||rows.some(r=>r.saving))return;
+    const user=auth.currentUser,epoch=reportGeneration;
+    try{if(!user?.emailVerified||!(await getDocFromServer(doc(db,'admins',user.uid))).exists()||destroyed||auth.currentUser!==user||epoch!==reportGeneration||!reportTrusted)return;}catch{if(!destroyed)$('financeStatus').textContent='Could not verify administrator access. Reconnect and retry.';return;}
     const blob = workbook(rows, profiles, $('range').textContent);
     const a = document.createElement('a');
     a.download =
@@ -597,7 +606,9 @@ function dashboard(modern) {
   for (const id of ['date', 'endDate', 'period', 'driver', 'basis']) $(id).onchange = report;
   const driverStop = onSnapshot(
     collection(db, 'drivers'),
+    {includeMetadataChanges:true},
     (snap) => {
+      if(destroyed||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const selected = $('driver').value;
       $('driver').replaceChildren(new Option('All drivers', ''));
       profiles.clear();
@@ -627,7 +638,7 @@ function dashboard(modern) {
     fail,
   );
   const avatarStop = modern ? onSnapshot(collection(db,'driverAvatars'),{includeMetadataChanges:true},snap=>{
-    if(snap.metadata.fromCache)return;
+    if(destroyed||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
     for(const url of avatars.values())URL.revokeObjectURL(url);
     avatars.clear();
     for(const avatar of snap.docs){
@@ -639,6 +650,7 @@ function dashboard(modern) {
   const locationStop = onSnapshot(
     collection(db, 'locations'), {includeMetadataChanges:true},
     (snap) => {
+      if(destroyed)return;
       positions.clear();
       if(!snap.metadata.fromCache)snap.forEach((d) => positions.set(d.id, d.data()));
       draw();

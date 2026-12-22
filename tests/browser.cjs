@@ -121,6 +121,9 @@ async function main() {
     await p.click('#switchAuth');
 
     await signIn(p, email);
+    await p.waitForSelector('#guestWelcome');
+    assert.equal(await p.isVisible('#complete'),false);
+    await p.click('#guestApply');
     await p.waitForSelector('#verifyAgain');
     assert.equal(await p.isVisible('#calculator'), false);
     await verify(email);
