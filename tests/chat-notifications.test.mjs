@@ -59,3 +59,81 @@ test('device permission requires a button click; cache and existing messages can
   incoming('too late','admin',5);
   assert.equal(popup.hidden,true);
 });
+
+test('separate settings controls persist approval but never prompt when app opens',async()=>{
+  const root=new El(),settings=new El(),store=new Map();
+  root.ownerDocument={createElement:()=>new El(),hidden:false};
+  const network=new EventTarget();
+  let grants=0, outcome='default';
+  network.localStorage={getItem:(k)=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  network.Notification={permission:'default',async requestPermission(){grants++;this.permission=outcome;return outcome;}};
+  const auth={currentUser:{uid:'alice'}};
+  const sdk={doc:()=>[],onSnapshot:()=>()=>{}};
+  const alerts=mountChatNotifications(root,{db:{},auth,sdk,role:'driver',onOpen:()=>{},network,controlsParent:settings});
+  alerts.open('alice');
+  assert.equal(root.children.length,1);
+  const button=settings.children[0].children[1];
+  assert.equal(grants,0);
+  assert.equal(await alerts.requestPermission(),false);
+  assert.equal(grants,1);
+  assert.match(button.textContent,/Retry device alerts/);
+  alerts.close();
+  alerts.open('alice');
+  assert.equal(grants,1);
+  assert.match(button.textContent,/Retry device alerts/);
+  outcome='granted';
+  assert.equal(await alerts.requestPermission(),true);
+  alerts.close();
+  alerts.open('alice');
+  assert.equal(grants,2);
+  assert.equal(button.textContent,'Turn off device alerts');
+  button.dispatchEvent(new Event('click'));
+  alerts.close();
+  alerts.open('alice');
+  assert.equal(button.textContent,'Enable device alerts');
+  network.Notification.permission='denied';
+  assert.equal(await alerts.requestPermission(),false);
+  assert.equal(grants,2);
+  assert.match(settings.children[1].textContent,/browser or phone settings/);
+  alerts.dispose();
+  assert.equal(settings.children.length,0);
+});
+
+test('remembered chat sound waits for a gesture and can be muted before audio starts', async()=>{
+  const root=new El(),store=new Map();
+  root.ownerDocument={createElement:()=>new El(),hidden:false};
+  const network=new EventTarget();
+  let resumes=0;
+  network.localStorage={getItem:(k)=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  network.AudioContext=class {
+    state='suspended';
+    async resume(){resumes++;this.state='running';}
+    async close(){this.state='closed';}
+  };
+  const auth={currentUser:{uid:'alice'}};
+  const sdk={doc:()=>[],onSnapshot:()=>()=>{}};
+  const alerts=mountChatNotifications(root,{db:{},auth,sdk,role:'driver',onOpen:()=>{},network});
+  alerts.open('alice');
+  const sound=root.children[0].children[0];
+  assert.equal(resumes,0);
+  assert.equal(await alerts.enableSound(),true);
+  assert.equal(resumes,1);
+  alerts.close();
+  alerts.open('alice');
+  assert.equal(sound.textContent,'Mute chat sound');
+  assert.equal(resumes,1);
+  network.dispatchEvent(new Event('keydown'));
+  await Promise.resolve();
+  assert.equal(resumes,2);
+  alerts.close();
+  alerts.open('alice');
+  sound.dispatchEvent(new Event('click'));
+  network.dispatchEvent(new Event('click'));
+  await Promise.resolve();
+  assert.equal(resumes,2);
+  assert.equal(sound.textContent,'Enable chat sound');
+  alerts.close();
+  alerts.open('alice');
+  assert.equal(sound.textContent,'Enable chat sound');
+  alerts.dispose();
+});

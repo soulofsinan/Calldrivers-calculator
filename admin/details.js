@@ -1,6 +1,6 @@
-import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=2.5.0';
-import { $, element, action, card, show } from '../session.js?v=2.5.0';
-import { enabled, approved, stamp, recent } from '../model.js?v=2.5.0';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=2.6.0';
+import { $, element, action, card, show } from '../session.js?v=2.6.0';
+import { enabled, approved, stamp, recent } from '../model.js?v=2.6.0';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}

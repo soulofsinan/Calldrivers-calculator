@@ -5,7 +5,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=2.5.0';
+} from './firebase.js?v=2.6.0';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);
@@ -43,15 +43,18 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
   function applyTheme(mode) {
     root.dataset.theme = mode;
     const dark = mode === 'dark';
-    theme.setAttribute('aria-pressed', String(dark));
-    theme.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode');
+    if (theme?.getAttribute('role') === 'switch') theme.setAttribute('aria-checked', String(dark));
+    else {
+      theme?.setAttribute('aria-pressed', String(dark));
+      theme?.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode');
+    }
     $('themeColor').content = dark ? '#111315' : '#fffdf7';
     try {
       localStorage.setItem(themeKey, mode);
     } catch {}
   }
   applyTheme(root.dataset.theme || 'dark');
-  theme.onclick = () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  if (theme) theme.onclick = () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
   if ('serviceWorker' in navigator)
     navigator.serviceWorker
       .register('./sw.js', { scope: './', updateViaCache: 'none' })

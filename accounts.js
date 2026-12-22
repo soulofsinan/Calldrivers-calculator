@@ -1,8 +1,9 @@
-import { driverNavigation } from './navigation.js?v=2.5.0';
-import { mountChatNotifications } from './chat-notifications.js?v=2.5.0';
-import { mountChat } from './chat.js?v=2.5.0';
-import { saveNumbered } from './numbered.js?v=2.5.0';
-import './calculator.js?v=2.5.0';
+import { driverNavigation } from './navigation.js?v=2.6.0';
+import { mountAppSettings } from './app-settings.js?v=2.6.0';
+import { mountChatNotifications } from './chat-notifications.js?v=2.6.0';
+import { mountChat } from './chat.js?v=2.6.0';
+import { saveNumbered } from './numbered.js?v=2.6.0';
+import './calculator.js?v=2.6.0';
 import {
   connect,
   supportsProfiles,
@@ -18,29 +19,39 @@ import {
   where,
   onSnapshot,
   serverTimestamp,
-} from './firebase.js?v=2.5.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=2.5.0';
-import { money, total, stamp, reference, enabled } from './model.js?v=2.5.0';
-import { locationSharing } from './location.js?v=2.5.0';
-import { onboarding, resolveEmail } from './profile.js?v=2.5.0';
+} from './firebase.js?v=2.6.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=2.6.0';
+import { money, total, stamp, reference, enabled } from './model.js?v=2.6.0';
+import { locationSharing } from './location.js?v=2.6.0';
+import { onboarding, resolveEmail } from './profile.js?v=2.6.0';
 
 const { auth, db } = connect('CD Drivers');
-const chat = mountChat($('driverChat'), {db,auth,role:'driver',sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
+const settings = mountAppSettings({app:'driver', hasLocation:true,
+  onOpenRide: () => navigation.select('ride'),
+  requestNotifications: () => alerts.requestPermission(),
+  enableSound: () => alerts.enableSound(),
+  requestLocation: () => gps.requestPermission(),
+});
+settings.setAccess(false);
+const chat = mountChat($('driverChat'), {db,auth,role:'driver', onBack:()=>navigation.select(previousChatPage), sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
 const gps = locationSharing(db, auth);
 const profile = onboarding(db, auth);
 const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
   if (previous === 'chat') chat.close();
   if (previous === 'profile') profile.onLeave();
-  if (page === 'chat' && active) chat.open(auth.currentUser.uid);
+  if (page === 'chat' && active) {
+    previousChatPage = previous || 'finance';
+    chat.open(auth.currentUser.uid);
+  }
   show('reset', active && page === 'finance');
   history();
 });
 const alerts = mountChatNotifications($('chatAlerts'), {
-  db, auth, role: 'driver', sdk: { collection, doc, onSnapshot },
+  db, auth, role: 'driver', controlsParent: settings.chatControls, sdk: { collection, doc, onSnapshot },
   onOpen: () => navigation.select('chat'),
   onDenied: () => refreshAccess(true),
 });
-let signature, currentModern=false, refreshSeq=0,
+let signature, previousChatPage = 'finance', currentModern=false, refreshSeq=0,
   versionCheck = 0,
   unsubscribe,
   historyStop,
@@ -106,6 +117,7 @@ function history() {
 $('past').ontoggle = history;
 function access(allowed, pending = false) {
   active = allowed;
+  settings.setAccess(active);
   show('calculator', active);
   navigation.show(active ? 'approved' : pending ? 'pending' : 'off');
   if (!active) {
@@ -117,6 +129,7 @@ function access(allowed, pending = false) {
   } else {
     gps.open();
     alerts.open(auth.currentUser.uid);
+    settings.showPermissions(auth.currentUser.uid);
   }
   syncSend();
 }

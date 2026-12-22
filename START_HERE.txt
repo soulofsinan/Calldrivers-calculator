@@ -1,10 +1,10 @@
-Call Drivers v2.5.0
+Call Drivers v2.6.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
-- This release needs the matching firestore.rules. Back up current rules and
-  verify collection requirements before publishing. Test on the local emulator
-  with synthetic accounts/photos before changing production.
+- v2.6 retains the existing v2.5 Firestore rules. Do not overwrite production
+  rules or change permissions for this UI/reporting update. Test on a local
+  emulator with synthetic accounts/photos before deploying.
 - Prepare existing drivers for a review: profiles with uploaded photos still
   need inspection and approval in CD Admin; incomplete profiles need all three
   photos first. Existing waivers no longer unlock the calculator. Roll the web
@@ -137,3 +137,21 @@ v2.5 Guest accounts, alerts and account management
 
 - Admin and Driver sign-ins now persist on this device across closed windows;
   use Sign out on shared devices. Revocation still removes admin permissions.
+
+v2.6 Settings, chat and reporting
+- Settings (gear): appearance, notification preferences and driver location
+  setup. First setup offers optional device permissions. They remain under
+  browser/OS control; any withdrawn grant must be restored by the user.
+  Drivers never send a position until Ready for trip and location sharing
+  is enabled. Notifications still require the signed-in app to remain open.
+- Private chat now occupies the full viewport, with a black/yellow conversation
+  layout, fixed composer and Back control.
+- Admin Overview shows live driver counts, status breakdown, registrations,
+  30-day calculated/paid/pending totals and 14-day trend from actual records.
+  Growth compares the current and previous 30-day calculation totals.
+- Admin Finance filters by driver, calculation vs paid date, day, month,
+  all dates or inclusive custom IST date range. Excel downloads use the
+  currently selected filters; no separate customer data exists in this schema.
+- Admin Settings exports supplied driver names and currently saved mobile
+  numbers as private .vcf (import into contacts) or CSV. It does not access
+  your contact book or automatically send contact data to any service.

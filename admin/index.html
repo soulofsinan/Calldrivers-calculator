@@ -18,7 +18,7 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=2.5.0" />
+    <link rel="stylesheet" href="../styles.css?v=2.6.0" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -31,8 +31,9 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=2.5.0" />
-    <link rel="stylesheet" href="../chat.css?v=2.5.0" />
+    <link rel="stylesheet" href="./admin.css?v=2.6.0" />
+    <link rel="stylesheet" href="../chat.css?v=2.6.0" />
+    <link rel="stylesheet" href="../app-settings.css?v=2.6.0" />
   </head>
   <body>
     <main>
@@ -41,38 +42,7 @@
           <img class="brand-logo" src="../logo.png" alt="Call Drivers logo" />
           <h1 class="heading">CD Admin</h1>
         </div>
-        <button
-          class="theme"
-          id="theme"
-          type="button"
-          aria-label="Toggle theme"
-          aria-pressed="true"
-          title="Toggle dark mode"
-        >
-          <svg
-            class="moon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z" /></svg
-          ><svg
-            class="sun"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
-          </svg>
-        </button>
+        <button type="button" id="openSettings" class="cd-settings-open" aria-label="Settings"></button>
       </header>
       <section id="account" class="account">
         <p id="boot">Connecting to Call Drivers…</p>
@@ -102,17 +72,19 @@
         </div>
         <p id="accountError" role="status" class="small"></p>
       </section>
-      <details id="adminAccountSettings" class="account" hidden><summary>Manage admin account</summary><img id="adminPhotoPreview" class="driver-avatar" alt="Admin profile photo" hidden><label>Profile photo <input id="adminPhotoFile" type="file" accept="image/*"></label>
+      <section id="adminProfileSession" class="account" hidden><h2>Administrator profile</h2></section>
+<details id="adminAccountSettings" class="account" hidden><summary>Manage admin account</summary><img id="adminPhotoPreview" class="driver-avatar" alt="Admin profile photo" hidden><label>Profile photo <input id="adminPhotoFile" type="file" accept="image/*"></label>
 <form id="adminUsernameForm"><label for="adminUsername">Username</label><input id="adminUsername" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"/><button type="submit">Save username</button></form>
 <p class="small">Use your email and strong password on a new device. This browser remembers your username.</p>
 <button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p></details>
+<section class="cd-settings-group" id="contactExports" hidden><h3>Export driver contacts</h3><p class="small">Downloads supplied driver names and numbers only. Save the file somewhere private.</p><button id="contactsVcf" class="cd-settings-action" type="button">Download vCard</button> <button id="contactsCsv" class="cd-settings-action" type="button">Download CSV</button><p id="contactsStatus" role="status"></p></section>
 <section id="adminTeam" class="account" hidden><h2>Admin team</h2><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></section>
-<div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages">
+<div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Overview</span></a>
 <a href="#drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Drivers</span></a>
 <a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Find Drivers</span></a>
 <a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8m-8 5h8m-8 5h4"/></svg><span>Finance</span></a>
 <a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Profile</span></a></nav>
-        <div id="overview">
+        <section class="panel" id="overviewInsights" hidden></section><div id="overview">
           <div class="section-title" id="overviewNav">
             <h2>Overview</h2>
             <button id="showHistory">History</button>
@@ -157,7 +129,7 @@
             <label
               >Period<select id="period">
                 <option value="day" selected>Daily</option>
-                <option value="month">Monthly</option>
+                <option value="custom">Custom range</option><option value="month">Monthly</option>
                 <option value="all">All time</option>
               </select></label
             >
@@ -167,7 +139,7 @@
                 <option value="paidAt">Marked paid</option>
               </select></label
             >
-            <label id="dateLabel">Date in India<input id="date" type="date" required /></label>
+            <label id="dateLabel">Date in India<input id="date" type="date" required /></label><label id="endDateLabel" hidden>Through (IST)<input id="endDate" type="date" /></label>
             <label
               >Driver<select id="driver">
                 <option value="">All drivers</option>
@@ -185,10 +157,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v2.5.0</footer>
+      <footer class="version-footer">v2.6.0</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=2.5.0').catch(
+      import('./dashboard.js?v=2.6.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

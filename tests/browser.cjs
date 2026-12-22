@@ -71,13 +71,17 @@ async function verify(mail) {
   assert.ok(code);
   await request(endpoint + 'update?key=fake', { oobCode: code.oobCode });
 }
+async function dismissSetup(page){
+ const later=page.locator('.cd-settings-intro').getByRole('button',{name:'Not now',exact:true});
+ try{await later.waitFor({state:'visible',timeout:5000});await later.click()}catch{}
+}
 async function main() {
   await new Promise((r) => server.listen(4581, '127.0.0.1', r));
   const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
   const ctx = await b.newContext({
     viewport: { width: 375, height: 820 },
     geolocation: { latitude: 10.12, longitude: 76.33, accuracy: 7 },
-    permissions: ['geolocation'],
+    permissions: ['geolocation','notifications'],
   });
   await ctx.route('https://**/*', async (route) => {
     const url = route.request().url();
@@ -166,6 +170,12 @@ async function main() {
     );
     await signIn(a, ops);
     await a.waitForSelector('#dashboard');
+    await a.locator('.cd-settings-intro').getByRole('button',{name:'Enable device alerts',exact:true}).click();
+    await a.locator('.cd-settings-intro [role=status]').filter({hasText:/Device alerts (?:enabled|were not enabled)/}).waitFor();
+    console.log('Browser permission:',await a.evaluate(()=>Notification.permission),await a.locator('.cd-settings-intro [role=status]').textContent());
+    await dismissSetup(a);
+    await a.waitForSelector('#overviewInsights');
+    await a.locator('#adminDock a[href="#drivers"]').click();
     a.on('dialog', (d) => d.type() === 'prompt' ? d.accept('DELETE') : d.accept());
     await a.fill('#search', username);
     await a.locator('#drivers .driverLink').click();
@@ -174,6 +184,11 @@ async function main() {
     assert.equal(await a.locator('#identity img').count(),3);
     await a.getByRole('button',{name:'Approve driver',exact:true}).click();
     await p.waitForSelector('#calculator');
+    await p.locator('.cd-settings-intro').getByRole('button',{name:'Allow location permission'}).click();
+    await p.getByText('Location permission granted. Your position was not saved or shared.').waitFor();
+    const uidForSetup=(await request(db+'usernames/'+username,undefined,'GET')).fields.uid.stringValue;
+    for(const col of ['locations','availability'])assert.equal((await fetch(db+col+'/'+uidForSetup,{headers:{Authorization:'Bearer owner'}})).status,404);
+    await dismissSetup(p);
     await p.click('#tab-profile');
     await p.locator('.profile-v25-edit > summary').click();
     await p.click('#manage summary');
@@ -182,28 +197,39 @@ async function main() {
     await p.getByText('Profile saved.').waitFor();
     await p.click('#tab-ride');
     await p.click('#dutyToggle');
-    await p.click('#consent [value="skip"]');
-    await a.getByText(/Ready for trip/).first().waitFor();
+    await p.waitForFunction(()=>document.querySelector('#gps').textContent.includes('Location shared at'));
+    await a.locator('#contact').getByText('Ready for trip',{exact:true}).waitFor();
     await a.getByRole('button',{name:'Open private chat'}).click();
     await a.locator('#driverChat textarea').fill('Synthetic admin message');
-    await a.locator('#driverChat button').click();
+    await a.locator('#driverChat .chat-send').click();
     await p.getByText('New private message from Admin.').waitFor();
     await p.click('#tab-chat');
     await p.locator('#driverChat').getByText('Synthetic admin message').waitFor();
     await p.locator('#driverChat textarea').fill('Synthetic driver reply');
-    await p.locator('#driverChat button').click();
+    await p.locator('#driverChat .chat-send').click();
     await a.getByText('New private driver message.').waitFor();
     await a.locator('#driverChat').getByText('Synthetic driver reply').waitFor();
+    // Full-screen view covers viewport and returns using the in-chat Back control.
+    for(const page of [p,a]){
+      const bounds=await page.locator('#driverChat').boundingBox();
+      assert.ok(bounds.width>=374&&bounds.height>=819);
+      if(process.env.CD_TEST_CACHE)await page.screenshot({path:process.env.CD_TEST_CACHE+(page===p?'/driver-chat.png':'/admin-chat.png')});
+      await page.locator('#driverChat').getByRole('button',{name:'Back from chat'}).click();
+    }
     await p.evaluate(() => (navigator.geolocation.getCurrentPosition = (_, fail) => fail({ code: 1 })));
     await p.click('#tab-ride');
-    await p.click('#gpsEnable');
-    await p.click('#consent [value="allow"]');
+    await p.click('#dutyToggle');
+    await p.getByText('Off duty',{exact:true}).waitFor();
+    await p.click('#dutyToggle');
     await p.getByText(/Turn on Location Services/).first().waitFor();
     await p.reload();
     await p.waitForSelector('#calculator');
     await p.click('#tab-ride');
     await p.click('#dutyToggle');
-    await p.click('#consent [value="allow"]');
+    // Repeated duty sessions reuse an existing grant. If the previous request
+    // was denied, location can be enabled explicitly in Ride.
+    if(await p.locator('#consent').isVisible())await p.click('#consent [value="allow"]');
+    else if(await p.locator('#gpsEnable').isVisible()){await p.click('#gpsEnable');await p.click('#consent [value="allow"]');}
     await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
     await a.locator('#driverDetails a.back').click();
     console.log('Registration and verification OK');
@@ -250,6 +276,9 @@ async function main() {
     assert.equal(await a.inputValue('#driver'), '');
     assert.ok(!(await a.isVisible('#overview')));
     await a.click('#backHistory');
+    await a.waitForSelector('#overviewInsights');
+    await a.locator('#overviewInsights').getByText('₹120.90',{exact:true}).first().waitFor();
+    await a.locator('#adminDock a[href="#drivers"]').click();
     await a.waitForSelector('#overview');
     assert.equal(await a.locator('#records .record').count(), 0);
     await a.fill('#search', username);
@@ -289,10 +318,24 @@ async function main() {
     assert.ok(data.includes(code));
     if (process.env.CD_TEST_CACHE) fs.writeFileSync(process.env.CD_TEST_CACHE + '/report.xlsx', data);
     await a.selectOption('#basis', 'createdAt');
+    await a.selectOption('#period','custom');
+    await a.fill('#date',new Date(Date.now()+19800000).toISOString().slice(0,10));
+    await a.fill('#endDate',new Date(Date.now()+19800000).toISOString().slice(0,10));
     await a.locator('#records').getByText('Mark pending').click();
     await p.getByText('Pending', { exact: true }).waitFor();
     await a.click('#backHistory');
     await a.waitForSelector('#contact');
+    await a.click('#openSettings');
+    await a.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+    const contactDownload=a.waitForEvent('download');
+    await a.click('#contactsVcf');
+    const contactFile=await contactDownload;
+    assert.match(contactFile.suggestedFilename(),/\.vcf$/);
+    const contactText=fs.readFileSync(await contactFile.path(),'utf8');
+    assert.ok(contactText.includes('FN:Dia Thomas'));
+    assert.ok(contactText.includes('TEL;TYPE=CELL:+919876543211'));
+    assert.ok(!contactText.includes(email));
+    await a.getByRole('button',{name:'Done',exact:true}).click();
     console.log('Separate dashboard and driver history, payment dates and Excel OK');
     await a.getByRole('button',{name:'Lock profile edits'}).click();
     await p.click('#tab-profile');
@@ -306,7 +349,8 @@ async function main() {
     await p.waitForSelector('#calculator');
     await p.click('#tab-ride');
     await p.click('#dutyToggle');
-    await p.click('#consent [value="allow"]');
+    // Permission was granted in the earlier session; don't race an automatic
+    // permission check by pressing the temporarily visible GPS button.
     await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
     await p.click('#tab-profile');
     await p.click('#logout');
@@ -341,7 +385,10 @@ async function main() {
     assert.ok(await a.isVisible('#dashboard'));
     console.log('Block, unblock, sign-out cleanup and password recovery OK');
     for (const page of [p, a]) {
+      await page.click('#openSettings');
       await page.click('#theme');
+      if(process.env.CD_TEST_CACHE)await page.screenshot({path:process.env.CD_TEST_CACHE+(page===p?'/driver-settings.png':'/admin-settings.png')});
+      await page.getByRole('button',{name:'Done',exact:true}).click();
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -353,6 +400,7 @@ async function main() {
     try{await persistent.waitForSelector('#dashboard',{timeout:25000});console.log('Admin survives reopening in a new tab');}finally{await persistent.close();}
     await a.locator('#adminDock a[href="#profile"]').click();
     await a.waitForSelector('#adminInviteForm');
+    assert.ok(await a.isVisible('#logout'));
     const invitedEmail='invited'+run+'@example.org',invitedUsername='ops'+run;
     await a.fill('#inviteEmail',invitedEmail);
     await a.fill('#inviteUsername',invitedUsername);
@@ -376,6 +424,7 @@ async function main() {
       await verify(invitedEmail);
       await invitePage.click('#refreshAccount');
       await invitePage.waitForSelector('#dashboard');
+      await dismissSetup(invitePage);
       await a.getByText('@'+invitedUsername,{exact:true}).waitFor();
       assert.equal(await invitePage.getByText(ops,{exact:true}).count(),0);
       await a.getByRole('button',{name:'Remove admin',exact:true}).click();
@@ -388,7 +437,7 @@ async function main() {
     }finally{await inviteContext.close();}
 
   } catch (e) {
-    for (const page of [p, a]) console.log((await page.locator('body').innerText()).slice(0, 600));
+    for (const page of [p, a]) {console.log((await page.locator('body').innerText()).slice(0, 900));console.log('Setup:',await page.locator('.cd-settings-intro').textContent().catch(()=>''));}
     throw e;
   } finally {
     await b.close();

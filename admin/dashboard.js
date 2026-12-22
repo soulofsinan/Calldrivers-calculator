@@ -1,8 +1,10 @@
-import { mountChatNotifications } from '../chat-notifications.js?v=2.5.0';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=2.5.0';
-import { mountChat } from '../chat.js?v=2.5.0';
-import { workbook } from './excel.js?v=2.5.0';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=2.5.0';
+import {mountAppSettings} from '../app-settings.js?v=2.6.0';
+import { rangeBounds,overviewBounds,renderOverview,downloadContacts } from './overview.js?v=2.6.0';
+import { mountChatNotifications } from '../chat-notifications.js?v=2.6.0';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=2.6.0';
+import { mountChat } from '../chat.js?v=2.6.0';
+import { workbook } from './excel.js?v=2.6.0';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=2.6.0';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer,
@@ -19,8 +21,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,
-} from '../firebase.js?v=2.5.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=2.5.0';
+} from '../firebase.js?v=2.6.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=2.6.0';
 import {
   money,
   total,
@@ -31,9 +33,14 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=2.5.0';
+} from '../model.js?v=2.6.0';
 
 const { auth, db } = connect('CD Admin');
+let permissionAlerts;
+const settings=mountAppSettings({app:'admin',requestNotifications:()=>permissionAlerts?.requestPermission(),enableSound:()=>permissionAlerts?.enableSound()});
+settings.setAccess(false);
+$('appSettings').append($('contactExports'));
+const sessionHome=$('sessionUI').nextElementSibling;
 let roleStop,
   dispose,
   generation = 0;
@@ -43,6 +50,8 @@ function close() {
   dispose?.();
   dispose = null;
   show('dashboard', false);
+  settings.setAccess(false);show('contactExports',false);
+  $('account').insertBefore($('sessionUI'),sessionHome);show('adminProfileSession',false);
 }
 async function open(user) {
   const token=++generation;
@@ -74,6 +83,8 @@ async function open(user) {
         show('refreshAccount', false);
         show('dashboard', true);
         dispose = dashboard(modern);
+        $('adminProfileSession').append($('sessionUI'));
+        settings.setAccess(true);show('contactExports',true);settings.showPermissions(user.uid);
       }
     },
     (e) => {
@@ -111,7 +122,7 @@ function dashboard(modern) {
     reportStop,
     rows = [],
     destroyed = false;
-  const chat = mountChat($('driverChat'), {db,auth,role:'admin',sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
+  const chat = mountChat($('driverChat'), {db,auth,role:'admin',onBack:()=>{chatId='';},sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
   let chatId = '';
   const readyNow = (uid) => navigator.onLine && approved(profiles.get(uid)) && recent(availability.get(uid));
   const openChat = (uid) => {
@@ -119,12 +130,23 @@ function dashboard(modern) {
     if (!approved(d) || auth.currentUser?.uid === uid) return;
     chatId = uid;
     chat.open(uid, {name:displayName(d), ready:readyNow(uid)});
-    $('driverChat').scrollIntoView({block:'nearest'});
+
   };
-  const alerts=mountChatNotifications($('chatAlerts'),{db,auth,role:'admin',sdk:{collection,doc,onSnapshot},
+  const alerts=mountChatNotifications($('chatAlerts'),{db,auth,role:'admin',controlsParent:settings.chatControls,sdk:{collection,doc,onSnapshot},
     canNotify:uid=>approved(profiles.get(uid)),onOpen:uid=>{location.hash=routeFor(uid);openChat(uid);}});
+  permissionAlerts=alerts;
   if(modern)alerts.open(auth.currentUser.uid);
   const page = details(db, auth, changeAccess, removeDriver, openChat, modern);
+  let insightsStop, insightsRows=[], insightsLoading=false, insightsError=false, insightsEpoch=0;
+  const isOverview=()=>!location.hash||location.hash==='#overview';
+  const paintInsights=()=>{if(isOverview())renderOverview($('overviewInsights'),profiles,readyNow,insightsRows,{loading:insightsLoading,error:insightsError});};
+  function subscribeInsights(){
+    const version=++insightsEpoch;insightsStop?.();insightsStop=null;insightsRows=[];insightsError=false;insightsLoading=isOverview();paintInsights();if(!isOverview())return;
+    const [a,z]=overviewBounds();insightsStop=onSnapshot(query(collection(db,'calculations'),where('createdAt','>=',a),where('createdAt','<',z)),{includeMetadataChanges:true},snap=>{if(snap.metadata.fromCache||version!==insightsEpoch)return;insightsRows=snap.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>d.data());insightsLoading=false;paintInsights();},()=>{if(version===insightsEpoch){insightsLoading=false;insightsError=true;paintInsights();}});
+  }
+  for(const [id,format] of [['contactsVcf','vcf'],['contactsCsv','csv']]) $(id).onclick=async()=>{const user=auth.currentUser,epoch=generation;if(!user?.emailVerified||!confirm('Download private driver contact details to this device?'))return;
+    try{const role=await getDocFromServer(doc(db,'admins',user.uid));if(!role.exists()||auth.currentUser!==user||epoch!==generation||destroyed){return;}const n=downloadContacts(profiles,format);$('contactsStatus').textContent=n ? n+' contacts prepared for download.' : 'No driver contacts with valid numbers.';}
+    catch{$('contactsStatus').textContent='Unable to verify access. Connect and try again.';}};
   let selectedId = '',
     loaded = false;
   const historyFor = (uid) => '#history/' + encodeURIComponent(uid);
@@ -134,19 +156,21 @@ function dashboard(modern) {
     const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
     const historyOpen = location.hash === '#history' || !!historyUid;
     const profileOpen=location.hash==='#profile', findOpen=location.hash==='#find';
-    show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);
+    show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);show('overviewInsights',isOverview());subscribeInsights();
     if(profileOpen) $('adminAccountSettings').open=true;
-    for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':'#drivers';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+    for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':isOverview()?'#overview':'#drivers';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
     if (chatId && chatId !== selectedId) { chatId = ''; chat.close(); }
-    show('overview', !historyOpen && !profileOpen);
+    show('overview', !historyOpen && !profileOpen && !isOverview());
     show('overviewNav', !selectedId);
+    $('overviewNav').querySelector('h2').textContent=findOpen?'Driver locations':'Manage drivers';
     show('report', historyOpen);
     reportStop?.();
     reportStop = null;
     rows = [];
     $('records').replaceChildren();
     $('totals').replaceChildren();
+    if(profileOpen||isOverview()){page.clear();$('dashboard').classList.remove('personal');}
     if (historyOpen) {
       page.clear();
       $('backHistory').href = historyUid ? routeFor(historyUid) : '#overview';
@@ -155,7 +179,7 @@ function dashboard(modern) {
       $('driver').disabled = !!historyUid;
       $('basis').value = 'createdAt';
       $('period').value = historyUid ? 'all' : 'day';
-      $('date').value = today();
+      $('date').value = today();$('endDate').value=today();
       report();
     } else {
       firstFix = true;
@@ -219,6 +243,7 @@ function dashboard(modern) {
     location.hash = 'overview';
   }
   function draw() {
+    if(isOverview()){paintInsights();return;}
     if (!$('report').hidden || location.hash==='#profile') return;
     if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; }
     if (chatId) chat.setReady(readyNow(chatId));
@@ -357,7 +382,9 @@ function dashboard(modern) {
       date = $('date').value,
       uid = $('driver').value;
     const field = $('basis').value;
-    show('dateLabel', period !== 'all');
+    show('dateLabel', period !== 'all');show('endDateLabel',period==='custom');
+    $('dateLabel').firstChild.textContent=period==='custom'?'From (IST)':period==='month'?'Month (IST)':'Date in India';
+    $('export').textContent=uid?'Driver Excel (.xlsx)':'All drivers Excel (.xlsx)';
     const constraints = [];
     $('range').textContent = 'All dates';
     if (period !== 'all') {
@@ -365,9 +392,11 @@ function dashboard(modern) {
         $('records').textContent = 'Choose a valid date.';
         return;
       }
-      const [start, end] = periodBounds(date, period);
+      const bounds=period==='custom'?rangeBounds(date,$('endDate').value):periodBounds(date,period);
+      if(!bounds){$('records').textContent='Choose a valid start and end date.';return;}
+      const [start,end]=bounds;
       constraints.push(where(field, '>=', start), where(field, '<', end));
-      $('range').textContent = period === 'day' ? date : date.slice(0, 7);
+      $('range').textContent = period === 'custom' ? date+' to '+$('endDate').value : period === 'day' ? date : date.slice(0,7);
     } else if (uid) constraints.push(where('uid', '==', uid));
     // One indexed date range for the fleet. Filter the selected driver locally
     // to avoid requiring a composite index for daily and monthly reports.
@@ -395,7 +424,7 @@ function dashboard(modern) {
       'CD-' +
       ($('basis').value === 'paidAt' ? 'Payments' : 'Calculations') +
       '-' +
-      $('range').textContent +
+      ($('driver').value?('Driver-'+displayName(profiles.get($('driver').value)).replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,60)+'-'):'Fleet-') + $('range').textContent +
       '.xlsx';
     a.href = URL.createObjectURL(blob);
     a.click();
@@ -406,7 +435,7 @@ function dashboard(modern) {
     firstFix = true;
     draw();
   };
-  for (const id of ['date', 'period', 'driver', 'basis']) $(id).onchange = report;
+  for (const id of ['date', 'endDate', 'period', 'driver', 'basis']) $(id).onchange = report;
   const driverStop = onSnapshot(
     collection(db, 'drivers'),
     (snap) => {
@@ -470,8 +499,9 @@ function dashboard(modern) {
     locationStop();
     availabilityStop?.();
     chat.dispose();
-    alerts.dispose();
+    alerts.dispose();permissionAlerts=null;
     cleanupAccount();
+    insightsEpoch++;insightsStop?.();show('contactExports',false);show('overviewInsights',false);$('overviewInsights').replaceChildren();$('contactsStatus').textContent='';$('contactsVcf').onclick=$('contactsCsv').onclick=null;
     cleanupTeam();
     $('driverReadiness').onchange=null;
     avatarStop?.();
@@ -495,6 +525,6 @@ function dashboard(modern) {
     $('search').value = '';
     $('period').value = 'month';
     $('export').onclick = $('search').oninput = null;
-    for (const id of ['date', 'period', 'driver', 'basis']) $(id).onchange = null;
+    for (const id of ['date', 'endDate', 'period', 'driver', 'basis']) $(id).onchange = null;
   };
 }

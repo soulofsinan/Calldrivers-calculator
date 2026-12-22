@@ -119,3 +119,55 @@ test('on-duty heartbeat continues without GPS, then stops on leaving duty', asyn
   assert.equal(data.size, 0);
   assert.equal(ticks[0], null);
 });
+
+test('remembering a declined grant avoids unsolicited prompts after duty restarts', async () => {
+  const { gps, data, controls, allow, requests, values } = await build();
+  gps.open();
+  controls.dutyToggle.onclick();
+  allow.onclick({ preventDefault() {} });
+  assert.equal(requests.length, 1);
+  requests[0].error({ code: 1 });
+  await flush();
+  assert.equal(values.get('cd-location-choice:driver'), 'denied');
+  controls.dutyToggle.onclick();
+  await flush();
+  controls.dutyToggle.onclick();
+  await flush();
+  assert.ok(data.has('availability/driver'));
+  assert.equal(controls.consent.open, false);
+  assert.equal(requests.length, 1);
+});
+
+test('skip is remembered and a Settings visit/off-duty open never collects a position', async () => {
+  const { gps, data, controls, requests, values } = await build();
+  gps.open();
+  assert.equal(requests.length, 0);
+  controls.dutyToggle.onclick();
+  controls.consent.close();
+  controls.consent.onclose();
+  await flush();
+  assert.equal(values.get('cd-location-choice:driver'), 'skipped');
+  await gps.logout();
+  assert.equal(data.size, 0);
+  controls.dutyToggle.onclick();
+  await flush();
+  assert.equal(controls.consent.open, false);
+  assert.equal(requests.length, 0);
+});
+
+test('optional first setup checks permission once and discards the off-duty fix', async () => {
+  const { gps, data, controls, requests, values, ticks } = await build();
+  assert.equal(await gps.requestPermission(), false, 'only an approved open account may ask');
+  gps.open();
+  assert.equal(requests.length, 0);
+  const grant = gps.requestPermission();
+  assert.equal(requests.length, 1, 'permission begins synchronously in the explicit gesture');
+  requests[0].success(point());
+  assert.equal(await grant, true);
+  assert.equal(data.size, 0, 'no location or availability write');
+  assert.equal(ticks.length, 0, 'no sample loop');
+  assert.equal(values.get('cd-location-choice:driver'), 'granted');
+  assert.equal(controls.dutyToggle.textContent, 'Ready for trip');
+  assert.equal(await gps.requestPermission(), true);
+  assert.equal(requests.length, 1, 'a repeated setup action cannot call the location API');
+});

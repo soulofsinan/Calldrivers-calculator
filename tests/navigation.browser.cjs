@@ -14,6 +14,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/javascript' });
     res.end(`
       import { driverNavigation } from '/navigation.js';
+      import { mountAppSettings } from '/app-settings.js';
       const $ = id => document.getElementById(id);
       $('boot').hidden = true;
       $('sessionUI').hidden = false;
@@ -21,7 +22,14 @@ const server = http.createServer((req, res) => {
       $('driverChat').textContent = 'Chat with Admin';
       window.changes = [];
       const nav = driverNavigation($('driverWorkspace'), (page, prior) => changes.push([page, prior]));
+      window.requests = [];
+      window.settings = mountAppSettings({
+        app:'driver',hasLocation:true,onOpenRide:()=>nav.select('ride'),
+        requestLocation:async()=>{requests.push('location');return true;},
+        requestNotifications:async()=>{requests.push('notification');return true;},
+      });
       window.mode = value => {
+        settings.setAccess(value === 'approved');
         $('calculator').hidden = value !== 'approved';
         nav.show(value);
       };
@@ -66,6 +74,28 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.isVisible('#panel-chat'), true);
     await page.click('#tab-ride');
     assert.deepEqual(await page.evaluate(() => changes.at(-1)), ['ride', 'chat']);
+    await page.setViewportSize({width:390,height:844});
+    assert.deepEqual(await page.evaluate(() => requests), []);
+    await page.evaluate(() => settings.showPermissions('driver'));
+    const intro = page.locator('.cd-settings-intro');
+    await intro.getByRole('button',{name:'Allow location permission'}).click();
+    await intro.getByText('Location permission granted. Your position was not saved or shared.').waitFor();
+    await intro.getByRole('button',{name:'Enable device alerts'}).click();
+    await intro.getByText('Device alerts enabled while the app is running.').waitFor();
+    assert.deepEqual(await page.evaluate(() => requests), ['location','notification']);
+    await intro.getByRole('button',{name:'Open settings'}).click();
+    const settingsPage = page.locator('#appSettings');
+    await settingsPage.waitFor();
+    assert.equal((await settingsPage.boundingBox()).width,390);
+    assert.equal(await settingsPage.getByRole('switch',{name:'Night mode'}).getAttribute('aria-checked'),'true');
+    await settingsPage.getByRole('button',{name:'Open Ride'}).click();
+    assert.equal(await settingsPage.isVisible(),false);
+    assert.equal(await page.isVisible('#panel-ride'),true);
+    await page.evaluate(() => settings.showPermissions('driver'));
+    assert.equal(await intro.isVisible(),false);
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
+    await settingsPage.getByRole('button',{name:'Done'}).click();
+    assert.equal(await settingsPage.isVisible(),false);
     await page.evaluate(() => mode('pending'));
     assert.equal(await page.isVisible('#driverTabs'), false);
     assert.equal(await page.isVisible('#panel-profile'), true);
@@ -77,7 +107,7 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.isVisible('#driverWorkspace'), false);
     assert.equal(await page.locator('#sessionUI').evaluate((el) => el.parentElement.id), 'account');
     assert.deepEqual(issues, []);
-    console.log('Driver navigation: seven portrait, landscape and desktop viewports, keyboard, and pending/off gates passed.');
+    console.log('Driver navigation: seven viewports, keyboard, Settings setup, and pending/off gates passed.');
   } finally {
     await b?.close();
     server.close();

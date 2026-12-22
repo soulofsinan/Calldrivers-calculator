@@ -1,0 +1,59 @@
+.cd-settings-open {
+  display:grid; place-items:center; flex:none; width:44px; height:44px;
+  border-radius:50%; border:1px solid var(--line); color:var(--ink);
+  background:var(--surface); cursor:pointer;
+}
+.cd-settings-open svg { width:23px; height:23px; }
+dialog.cd-settings-page, dialog.cd-settings-intro {
+  z-index:100; border:1px solid var(--line); background:var(--bg); color:var(--ink);
+  border-radius:24px; margin:auto; padding:18px; width:min(94vw,520px);
+  max-height:min(92dvh,780px); overflow:auto; box-shadow:0 24px 60px #0005;
+}
+dialog.cd-settings-page::backdrop, dialog.cd-settings-intro::backdrop { background:#0009; }
+.cd-settings-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.cd-settings-header h2, .cd-settings-intro h2 { margin:0; line-height:1.18; font-size:clamp(27px,7vw,34px); letter-spacing:-.045em; }
+.cd-settings-intro h2 { font-size:25px; }
+.cd-settings-done, .cd-settings-action {
+  background:var(--surface); color:var(--ink); min-height:44px; border:1px solid var(--line);
+  border-radius:12px; padding:10px 13px; cursor:pointer;
+}
+.cd-settings-primary { background:var(--yellow, #ffd54a); color:#191919; }
+.cd-settings-group {
+  background:var(--surface); border:1px solid var(--line); border-radius:16px;
+  padding:13px 12px; margin:0 0 12px; overflow-wrap:anywhere;
+}
+.cd-settings-group h3 { font-size:13px; color:var(--muted); margin:0 0 9px; text-transform:uppercase; letter-spacing:.04em; }
+.cd-settings-row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:46px; }
+button.theme.cd-settings-switch {
+  min-width:56px; width:56px; height:44px; position:relative; border:0; background:transparent;
+}
+.cd-settings-switch::before, .cd-settings-switch::after {
+  content:''; position:absolute; top:50%; border-radius:999px; transform:translateY(-50%);
+}
+.cd-settings-switch::before { inset-inline:2px; height:32px; background:var(--line); }
+.cd-settings-switch::after { inset-inline-start:5px; width:26px; height:26px; background:#fff; box-shadow:0 1px 4px #0003; }
+.cd-settings-switch[aria-checked='true']::before { background:#238443; }
+.cd-settings-switch[aria-checked='true']::after { inset-inline-start:25px; }
+.cd-settings-note, .cd-settings-intro p { font-size:14px; color:var(--muted); line-height:1.45; margin:7px 0; }
+.cd-settings-intro-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:15px; }
+.cd-settings-group .chat-alert-controls, .cd-settings-chat-controls:empty { margin:0; }
+.cd-settings-chat-controls:not(:empty) { min-width:0; }
+@media (max-width:560px) {
+  dialog.cd-settings-page {
+    width:100%; max-width:none; height:100%; height:100dvh; max-height:none;
+    border:0; border-radius:0;
+    padding:max(16px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
+  }
+}
+.cd-settings-permission-actions {
+  display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 5px;
+}
+.cd-settings-permission-actions .cd-settings-action:disabled { opacity:.55; cursor:default; }
+/* Familiar Settings rows; switch state communicated by both label and styling. */
+.cd-settings-page .chat-alert-controls {display:grid;gap:0}
+.cd-settings-page .chat-alert-controls button {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;min-height:50px;width:100%;background:transparent;border:0;color:var(--ink);font-size:15px;font-weight:550;padding:8px 0;border-radius:0}
+.cd-settings-page .chat-alert-controls button+button{border-top:1px solid var(--line)}
+.cd-settings-page .chat-alert-controls button::after{content:'';flex:none;width:51px;height:30px;border-radius:18px;background:radial-gradient(circle at 15px 15px,#fff 0 11px,transparent 12px),var(--line)}
+.cd-settings-page .chat-alert-controls button[aria-pressed=true]::after{background:radial-gradient(circle at 36px 15px,#fff 0 11px,transparent 12px),#238443}
+.cd-settings-page .chat-alert-controls button:disabled{opacity:.5}
+.cd-settings-page .chat-alert-controls button[hidden]{display:none}

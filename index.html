@@ -18,9 +18,10 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=2.5.0" />
-    <link rel="stylesheet" href="./chat.css?v=2.5.0" />
-    <link rel="stylesheet" href="./driver-management.css?v=2.5.0" />
+    <link rel="stylesheet" href="./styles.css?v=2.6.0" />
+    <link rel="stylesheet" href="./chat.css?v=2.6.0" />
+    <link rel="stylesheet" href="./app-settings.css?v=2.6.0" />
+    <link rel="stylesheet" href="./driver-management.css?v=2.6.0" />
   </head>
   <body>
     <main>
@@ -33,39 +34,8 @@
             ><span>s</span>
           </h1>
         </div>
-        <button class="reset" id="reset" hidden type="button">Reset</button
-        ><button
-          class="theme"
-          id="theme"
-          type="button"
-          aria-label="Toggle theme"
-          aria-pressed="true"
-          title="Toggle dark mode"
-        >
-          <svg
-            class="moon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z" /></svg
-          ><svg
-            class="sun"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
-          </svg>
-        </button>
+        <button class="reset" id="reset" hidden type="button">Reset</button>
+        <button type="button" id="openSettings" class="cd-settings-open" aria-label="Settings"></button>
       </header>
       <section class="hero" aria-label="Call Drivers: Anytime, anywhere">
         <div class="hero-copy">
@@ -280,7 +250,7 @@
           <dialog id="consent" aria-labelledby="consentTitle">
             <form method="dialog">
               <h2 id="consentTitle">Share your location?</h2>
-              <p>Only Call Drivers administrators can see your location while you're on duty. Select Allow to get the phone's location prompt. Going off duty stops sharing.</p>
+              <p>Only Call Drivers admins can see your location while you're on duty. If your browser needs permission, it will ask after you choose Allow. Going off duty stops sharing.</p>
               <button value="skip">Not now</button>
               <button value="allow">Allow</button>
             </form>
@@ -306,10 +276,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v2.5.0</footer>
+      <footer class="version-footer">v2.6.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=2.5.0').catch(
+      import('./accounts.js?v=2.6.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

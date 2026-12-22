@@ -16,9 +16,10 @@ class Element extends EventTarget {
 }
 const document = { createElement: () => new Element(document) };
 
-function fixture(role) {
-  const box = document.createElement();
+function fixture(role, dom = document, init = () => {}, onBack = () => {}) {
+  const box = dom.createElement();
   const network = new EventTarget();
+  init(box,network);
   network.navigator = { onLine: true };
   const auth = { currentUser: { uid: role === 'driver' ? 'driver-a' : 'admin-a' } };
   const writes = [], subscriptions = [];
@@ -46,7 +47,7 @@ function fixture(role) {
       return () => { s.stopped = true; };
     },
   };
-  const chat = mountChat(box, { db, auth, sdk, role, network });
+  const chat = mountChat(box, { db, auth, sdk, role, network, onBack });
   const [, transcript, status, form] = box.children;
   const [[input], send] = [form.children[0].children, form.children[1]];
   const snapshot = (s, messages = [], fromCache = false) => s.receive({
@@ -144,4 +145,59 @@ test('offline, too-long, and denied messages are not reported as delivered', asy
   s.deny();
   assert.equal(f.send.disabled, true);
   assert.equal(f.input.value, '');
+});
+
+
+test('fullscreen moves chat to the viewport, follows keyboard size, and restores the tab on Back', () => {
+  const props = new Map(), bodyClasses = new Set();
+  const dom = {
+    createElement: () => {
+      const el = new Element(dom);
+      el.focus = () => { dom.activeElement = el; };
+      el.getClientRects = () => [1];
+      return el;
+    },
+    createComment: () => ({
+      replaceWith(el) {
+        el.parentNode = this.parentNode;
+        this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1, el);
+      },
+    }),
+  };
+  dom.body = dom.createElement();
+  dom.body.append = (el) => {
+    el.parentNode.children.splice(el.parentNode.children.indexOf(el), 1);
+    el.parentNode = dom.body;
+    dom.body.children.push(el);
+  };
+  dom.body.classList = { add: (v) => bodyClasses.add(v), remove: (v) => bodyClasses.delete(v) };
+  const tab = dom.createElement(), originalTab = dom.createElement();
+  originalTab.isConnected = true;
+  dom.activeElement = originalTab;
+  tab.insertBefore = (el, marker) => {
+    el.parentNode = tab;
+    tab.children.splice(tab.children.indexOf(marker),0,el);
+  };
+  const viewport = Object.assign(new EventTarget(),{width:375,height:780,offsetTop:0,offsetLeft:0});
+  let backs = 0;
+  const f = fixture('driver',dom,(box,network)=>{
+    box.style = { setProperty:(k,v)=>props.set(k,v),removeProperty:(k)=>props.delete(k) };
+    tab.append(box);
+    box.parentNode = tab;
+    network.visualViewport = viewport;
+  },()=>backs++);
+  f.chat.open('driver-a');
+  assert.equal(f.box.parentNode,dom.body);
+  assert.equal(bodyClasses.has('cd-chat-open'),true);
+  assert.equal(props.get('--chat-height'),'780px');
+  viewport.height = 420;
+  viewport.dispatchEvent(new Event('resize'));
+  assert.equal(props.get('--chat-height'),'420px');
+  f.box.children[0].children[0].dispatchEvent(new Event('click'));
+  assert.equal(backs,1);
+  assert.equal(f.box.parentNode,tab);
+  assert.equal(f.box.hidden,true);
+  assert.equal(bodyClasses.size,0);
+  assert.equal(props.size,0);
+  assert.equal(dom.activeElement,originalTab);
 });

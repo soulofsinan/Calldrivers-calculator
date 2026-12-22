@@ -20,17 +20,23 @@ function node(container, tag, text, className) {
 }
 
 /** Reusable single-thread view, one document subtree per driver. */
-export function mountChat(container, { db, auth, sdk, role, network = window }) {
+export function mountChat(container, { db, auth, sdk, role, network = window, onBack = () => {} }) {
   const { collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp } = sdk;
   if (!['driver', 'admin'].includes(role)) throw new TypeError('Invalid chat role');
   const title = node(container, 'h2', '', 'chat-title');
+  const back = node(container,'button','‹','chat-back');
+  back.type = 'button';
+  back.setAttribute('aria-label','Back from chat');
+  container.setAttribute('role','dialog');
+  container.setAttribute('aria-label','Private chat');
+  container.setAttribute('aria-modal','true');
   const header = node(container,'header',null,'chat-header');
   const badge = node(container,'span','CD','chat-avatar');
   badge.setAttribute('aria-hidden','true');
   const headingText = node(container,'div',null,'chat-heading-text');
   const subtitle = node(container,'p','Private conversation','chat-subtitle');
   headingText.append(title,subtitle);
-  header.append(badge,headingText);
+  header.append(back,badge,headingText);
   const transcript = node(container, 'ol', '', 'chat-transcript');
   transcript.setAttribute('aria-label', 'Latest 50 messages');
   const status = node(container, 'p', '', 'chat-status');
@@ -44,12 +50,74 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
   input.rows = 2;
   const send = node(container, 'button', 'Send', 'chat-send');
   send.type = 'submit';
+  input.setAttribute('aria-label','Message');
+  label.textContent = '';
   label.append(input);
   form.append(label, send);
   container.classList.add('driver-chat');
   container.replaceChildren(header, transcript, status, form);
   let opened = null, stop = null, about = '';
   let disposed = false;
+  const document = container.ownerDocument;
+  let anchor = null, opener = null;
+  const viewport = network.visualViewport;
+  function fit() {
+    if (!anchor || !viewport || !container.style) return;
+    container.style.setProperty('--chat-top', viewport.offsetTop + 'px');
+    container.style.setProperty('--chat-left', viewport.offsetLeft + 'px');
+    container.style.setProperty('--chat-height', viewport.height + 'px');
+    container.style.setProperty('--chat-width', viewport.width + 'px');
+  }
+  function enterViewport() {
+    if (!document.body || !container.parentNode || !document.createComment) return;
+    anchor = document.createComment('chat viewport anchor');
+    opener = document.activeElement;
+    container.parentNode.insertBefore(anchor,container);
+    document.body.append(container);
+    document.body.classList.add('cd-chat-open');
+    viewport?.addEventListener('resize',fit);
+    viewport?.addEventListener('scroll',fit);
+    fit();
+    back.focus({preventScroll:true});
+  }
+  function leaveViewport() {
+    if (!anchor) return;
+    viewport?.removeEventListener('resize',fit);
+    viewport?.removeEventListener('scroll',fit);
+    for (const key of ['--chat-top','--chat-left','--chat-height','--chat-width'])
+      container.style?.removeProperty(key);
+    document.body.classList.remove('cd-chat-open');
+    if (anchor.parentNode) anchor.replaceWith(container);
+    else container.remove();
+    anchor = null;
+    const prior = opener;
+    opener = null;
+    if (prior?.isConnected && prior.getClientRects().length) prior.focus({preventScroll:true});
+  }
+  function dismiss() {
+    if (!opened) return;
+    reset();
+    onBack();
+  }
+  back.addEventListener('click',dismiss);
+  function keydown(event) {
+    if (!opened || event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dismiss();
+    } else if (event.key === 'Tab' && anchor) {
+      const liveToast = document.querySelector('.chat-toast:not([hidden])');
+      const buttons = [back,input,send,...(liveToast?.querySelectorAll('button') || [])].filter(
+        (e)=>!e.disabled && e.getClientRects().length);
+      if (!buttons.length) return;
+      const i = buttons.indexOf(document.activeElement);
+      event.preventDefault();
+      const next = i < 0 ? (event.shiftKey ? buttons.length - 1 : 0)
+        : (i + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+      buttons[next].focus({preventScroll:true});
+    }
+  }
+  network.addEventListener('keydown',keydown);
 
   function online() {
     return network.navigator?.onLine !== false;
@@ -78,6 +146,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
     badge.textContent = 'CD';
     about = '';
     container.hidden = true;
+    leaveViewport();
     sync();
   }
   function open(uid, { name = '', ready = false } = {}) {
@@ -99,6 +168,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
     if (role === 'admin' && name.trim()) badge.textContent = Array.from(name.trim())[0].toUpperCase();
     about = copy.loading;
     container.hidden = false;
+    enterViewport();
     sync();
     stop = onSnapshot(
       query(messages, orderBy('createdAt', 'desc'), limit(PAGE_SIZE)),
@@ -107,6 +177,9 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
         if (opened !== thread || auth.currentUser?.uid !== self || snapshot.metadata.fromCache) return;
         thread.verified = true;
         const messages = snapshot.docs.filter((d) => !d.metadata.hasPendingWrites);
+        const nearBottom = transcript.childElementCount === 0 ||
+          transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 64;
+        const oldOffset = transcript.scrollTop;
         transcript.replaceChildren(...messages.slice().reverse().map((entry) => {
           const m = entry.data();
           const item = node(container, 'li', null, 'chat-message');
@@ -125,7 +198,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
           item.append(header, node(container, 'p', m.text, 'chat-text'));
           return item;
         }));
-        transcript.scrollTop = transcript.scrollHeight;
+        transcript.scrollTop = nearBottom ? transcript.scrollHeight : oldOffset;
         about = messages.length ? '' : 'No messages yet.';
         sync();
       },
@@ -195,6 +268,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
       reset();
       network.removeEventListener('online', sync);
       network.removeEventListener('offline', sync);
+      network.removeEventListener('keydown',keydown);
     },
   };
 }
