@@ -1,4 +1,4 @@
-Call Drivers v3.3.2
+Call Drivers v3.3.3
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -342,3 +342,7 @@ v3.3.1 Admin map and transaction history
 
 v3.3.2 Removed additional licence sheet from Driver and Admin. Existing stored
 legacy sheets are retained; optional licence front/back and Aadhaar remain.
+
+
+v3.3.3 Corrected trip offer banner touch targeting above the calculator.
+Centered with inline margins instead of a transform; no trip or GPS logic changed.

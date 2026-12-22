@@ -22,6 +22,9 @@ const server = http.createServer((req, res) => {
       $('driverChat').textContent = 'Chat with Admin';
       window.changes = [];
       const nav = driverNavigation($('driverWorkspace'), (page, prior) => changes.push([page, prior]));
+      const banner=$('tripOfferBanner');
+      document.body.append(banner);
+      banner.onclick=()=>{banner.hidden=true;nav.select('ride');};
       window.requests = [];
       window.settings = mountAppSettings({
         app:'driver',hasLocation:true,onOpenRide:()=>nav.select('ride'),
@@ -56,6 +59,12 @@ const server = http.createServer((req, res) => {
       await page.waitForSelector('#driverTabs');
       assert.deepEqual(await page.getByRole('tab').allTextContents().then((x) => x.map((v) => v.trim())), ['Profile', 'Calculator', 'Chat', 'Ride']);
       assert.equal(await page.isVisible('#panel-finance'), true);
+      // Fixed banner must be clickable over the calculator even at small viewport sizes.
+      await page.evaluate(()=>document.getElementById('tripOfferBanner').hidden=false);
+      await page.locator('#tripOfferBanner').click({timeout:4000});
+      assert.equal(await page.isVisible('#panel-ride'),true);
+      assert.equal(await page.isVisible('#tripOfferBanner'),false);
+      await page.click('#tab-finance');
       for (const name of ['profile', 'chat', 'ride', 'finance']) {
         await page.click('#tab-' + name);
         assert.equal(await page.getByRole('tabpanel').count(), 1);
