@@ -1,4 +1,4 @@
-Call Drivers v3.2.2
+Call Drivers v3.2.3
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -284,3 +284,11 @@ v3.2.2 — Simpler driver approval and admin-only calculator
   and unchanged rather than silently erased. No new secondary address is collected.
 - Admin has six tabs, including Calculator, using the same shared 13% formula after
   deducting ₹50 from each amount. The local calculator does not save/send any data.
+
+
+v3.2.3 — Shared WhatsApp-style chat composer
+- One rounded capsule: emoji, message, paperclip and camera. Separate round mic
+  becomes Send for typed text or staged media. Recorded audio and photos are sent
+  only after explicit Send; discard and replace remain available.
+- No database rules changed. The composer uses the shared app theme and keeps
+  the bottom navigation and existing private-chat permissions intact.

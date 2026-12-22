@@ -49,7 +49,9 @@ function fixture(role, dom = document, init = () => {}, onBack = () => {}) {
   };
   const chat = mountChat(box, { db, auth, sdk, role, network, onBack });
   const [, transcript, status, form] = box.children;
-  const [[input], send] = [form.children[0].children, form.children[1]];
+  const composer=form.children[2], capsule=composer.children[0];
+  const [input]=capsule.children[1].children;
+  const send=composer.children[1];
   const snapshot = (s, messages = [], fromCache = false) => s.receive({
     metadata: { fromCache },
     docs: messages.map((m) => ({ metadata: { hasPendingWrites: false }, data: () => m })),

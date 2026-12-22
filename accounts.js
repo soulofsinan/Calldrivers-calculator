@@ -1,11 +1,11 @@
-import {mountPushSettings} from './push-settings.js?v=3.2.2';
-import {mountTrips} from './trip.js?v=3.2.2';
-import { driverNavigation } from './navigation.js?v=3.2.2';
-import { mountAppSettings } from './app-settings.js?v=3.2.2';
-import { mountChatNotifications } from './chat-notifications.js?v=3.2.2';
-import { mountChat } from './chat.js?v=3.2.2';
-import { saveNumbered } from './numbered.js?v=3.2.2';
-import './calculator.js?v=3.2.2';
+import {mountPushSettings} from './push-settings.js?v=3.2.3';
+import {mountTrips} from './trip.js?v=3.2.3';
+import { driverNavigation } from './navigation.js?v=3.2.3';
+import { mountAppSettings } from './app-settings.js?v=3.2.3';
+import { mountChatNotifications } from './chat-notifications.js?v=3.2.3';
+import { mountChat } from './chat.js?v=3.2.3';
+import { saveNumbered } from './numbered.js?v=3.2.3';
+import './calculator.js?v=3.2.3';
 import {
   connect,
   supportsProfiles,
@@ -21,11 +21,11 @@ import {
   where,
   onSnapshot, getDocsFromServer, startAfter,
   serverTimestamp, setDoc, deleteDoc, Bytes,
-} from './firebase.js?v=3.2.2';
-import { $, show, setup, message, attempt, card } from './session.js?v=3.2.2';
-import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.2.2';
-import { locationSharing } from './location.js?v=3.2.2';
-import { onboarding, resolveEmail } from './profile.js?v=3.2.2';
+} from './firebase.js?v=3.2.3';
+import { $, show, setup, message, attempt, card } from './session.js?v=3.2.3';
+import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.2.3';
+import { locationSharing } from './location.js?v=3.2.3';
+import { onboarding, resolveEmail } from './profile.js?v=3.2.3';
 
 const { app, auth, db } = connect('CD Drivers');
 const settings = mountAppSettings({app:'driver', hasLocation:false,

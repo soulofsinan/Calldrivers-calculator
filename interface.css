@@ -149,7 +149,10 @@ main.driver-dock-open:has(#panel-ride:not([hidden])) {padding:0 0 calc(68px + en
 .cd-app .chat-transcript {
   background:#0a1418 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='206' height='160' fill='none' stroke='%23213339' stroke-width='1.45' stroke-linejoin='round'%3E%3Cpath d='M12 49h72l-12 9H25zM20 49q9-36 48-14l6 14M30 49V34h30v15m-20 0V34m10 0v15M9 65q10-5 20 0t20 0t20 0t20 0M133 118q1-26 15-42q-22 2-26 15q3-20 26-15q-7-17-21-16q13-8 21 16q8-26 24-22q-16 4-24 22q28-10 30 13q-8-16-30-13q-12 23-8 42M109 121q26-8 56 0M90 21q7-1 11 6q4-8 12-6M24 99q8-1 12 6q4-8 12-6M78 145q-35-38 0-43q35 5 0 43Z'/%3E%3Ccircle cx='78' cy='117' r='6'/%3E%3Ccircle cx='166' cy='21' r='10'/%3E%3C/svg%3E");
 }
-.cd-app .chat-input {border-radius:24px;background:#21272e;border:1px solid #353d43;color:white}
+.cd-app .chat-compose-capsule {background:#252c36;border-radius:24px}
+.cd-app .chat-compose-capsule .chat-input {border-radius:0;background:transparent;border:0;color:white;box-shadow:none}
+.cd-app .chat-compose-capsule .chat-compose-icon{background:none;color:#c5cfd2}
+.cd-app .chat-compose-action{background:#38eb9c;color:#09180f;border:0;border-radius:50%}
 .cd-app .chat-toast {border-color:#38eb9c}
 .cd-app .chat-toast button:first-of-type {background:#38eb9c}
 .cd-app .chat-toast button+button {color:#38eb9c}

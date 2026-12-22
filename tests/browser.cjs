@@ -238,7 +238,7 @@ async function main() {
     await a.locator('#driverChat').getByText('Synthetic driver reply').waitFor();
     await p.locator('#driverChat input[type=file]').setInputFiles('icon-512.png');
     await p.locator('#driverChat').getByRole('button',{name:'Send photo'}).click();
-    await a.locator('#driverChat').getByRole('button',{name:'View photo'}).click();
+    await a.locator('#driverChat').getByRole('button',{name:'Enlarge chat photo'}).click();
     await a.locator('#driverChat .chat-media-view-content img').waitFor();
     await a.locator('#driverChat').getByRole('button',{name:'Close attachment'}).click();
     await p.locator('#driverChat').getByRole('button',{name:'Record voice'}).click();

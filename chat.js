@@ -1,4 +1,4 @@
-import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.2.2';
+import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.2.3';
 // The caller supplies the Firebase SDK methods from its existing Firebase module.
 // Access is enforced by Firestore Rules; these state checks only guide the UI.
 const MESSAGE_LIMIT = 1000;
@@ -50,32 +50,94 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   const label = node(container, 'label', 'Message', 'chat-label');
   const input = node(container, 'textarea', null, 'chat-input');
   input.required = true;
-  input.placeholder = 'Type a message';
+  input.placeholder = 'Message';
   input.maxLength = MESSAGE_LIMIT;
-  input.rows = 2;
-  const send = node(container, 'button', 'Send', 'chat-send');
-  send.type = 'submit';
+  input.rows = 1;
   input.setAttribute('aria-label','Message');
   label.textContent = '';
   label.append(input);
-  form.append(label, send);
   const button = (label,cls) => {
     const el=node(container,'button',label,cls);
     el.type='button';
     return el;
   };
+  const iconPaths={
+    smile:['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z','M8 14a4 4 0 0 0 8 0','M9 9h.01M15 9h.01'],
+    attach:['M8 13.5 15 6.5a2.5 2.5 0 0 1 3.5 3.5l-8.4 8.4a4 4 0 0 1-5.7-5.7l9-9'],
+    camera:['M4 7h4l1.4-2h5.2L16 7h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z','M12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z'],
+    mic:['M9 5a3 3 0 1 1 6 0v7a3 3 0 0 1-6 0V5Z','M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6'],
+    stop:['M7 7h10v10H7z'],
+    send:['M22 2 9 15m13-13-8 20-4-9-8-4 20-7Z'],
+  };
+  function composerIcon(el, name, text){
+    el.setAttribute('aria-label',text);
+    el.title=text;
+    if(el.dataset?.glyph===name)return;
+    if(el.dataset)el.dataset.glyph=name;
+    const ns='http://www.w3.org/2000/svg', doc=container.ownerDocument;
+    if(!doc.createElementNS)return;
+    const icon=doc.createElementNS(ns,'svg');
+    icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('focusable','false');
+    icon.setAttribute('aria-hidden','true');icon.setAttribute('fill','none');
+    icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');
+    icon.setAttribute('stroke-linecap','round');icon.setAttribute('stroke-linejoin','round');
+    for(const d of iconPaths[name]){
+      const path=doc.createElementNS(ns,'path');path.setAttribute('d',d);icon.append(path);
+    }
+    el.textContent='';
+    el.append(icon);
+  }
+  const composer=node(container,'div',null,'chat-compose-row');
+  const capsule=node(container,'div',null,'chat-compose-capsule');
   const controls=node(container,'div',null,'chat-media-controls');
   controls.hidden=!supportsMedia;
-  const photo=button('Add photo','chat-attachment-button chat-photo-pick');
-  const photoMark=node(container,'span','＋','chat-photo-pick-icon');
-  photoMark.setAttribute('aria-hidden','true');
-  photo.prepend?.(photoMark);
-  const record=button('Record voice','chat-attachment-button');
-  record.hidden=!network.MediaRecorder || !network.navigator?.mediaDevices?.getUserMedia;
+  const emoji=button('Choose emoji','chat-compose-icon');
+  const photo=button('Add photo','chat-compose-icon');
+  const camera=button('Take photo','chat-compose-icon');
+  const record=button('Record voice','chat-compose-action');
+  const send=button('Send','chat-send chat-compose-action');
+  send.type='submit';
+  const canRecord=supportsMedia && !!network.MediaRecorder && !!network.navigator?.mediaDevices?.getUserMedia;
+  composerIcon(emoji,'smile','Choose emoji');
+  composerIcon(photo,'attach','Add photo');
+  composerIcon(camera,'camera','Take photo');
+  composerIcon(record,'mic','Record voice');
+  composerIcon(send,'send','Send');
   const picker=node(container,'input');
   picker.type='file';
   picker.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';
   picker.hidden=true;
+  controls.append(photo,camera,picker);
+  capsule.append(emoji,label,controls);
+  const palette=node(container,'div',null,'chat-emoji-panel');
+  palette.hidden=true;
+  const paletteId='chat-emoji-panel-'+role;
+  palette.id=paletteId;
+  palette.setAttribute('role','group');
+  palette.setAttribute('aria-label','Emoji choices');
+  emoji.setAttribute('aria-controls',paletteId);
+  emoji.setAttribute('aria-expanded','false');
+  const emojiChoices=['😀','😂','❤️','👍','🙏','👌','🔥','✅','🚗','👋','😊','🙌'].map(symbol=>{
+    const key=button(symbol,'chat-compose-icon');
+    key.addEventListener('click',()=>{
+      const proposed=input.value.slice(0,input.selectionStart)+symbol+input.value.slice(input.selectionEnd);
+      if(proposed.length<=MESSAGE_LIMIT)input.setRangeText(symbol,input.selectionStart,input.selectionEnd,'end');
+      showEmoji(false);
+      sync();
+      input.focus();
+    });
+    palette.append(key);
+    return key;
+  });
+  function showEmoji(yes){
+    palette.hidden=!yes;
+    emoji.setAttribute('aria-expanded',String(yes));
+  }
+  emoji.addEventListener('click',()=>{
+    if(emoji.disabled)return;
+    showEmoji(palette.hidden);
+    if(!palette.hidden)emojiChoices[0].focus?.();
+  });
   const stage=node(container,'div',null,'chat-media-stage');
   stage.hidden=true;
   const preview=node(container,'div',null,'chat-media-preview');
@@ -84,14 +146,15 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   const mediaHint=node(container,'p','Only sent when you tap Send.','chat-media-stage-hint');
   mediaCopy.append(mediaTitle,mediaHint);
   const mediaActions=node(container,'div',null,'chat-media-stage-actions');
-  const sendMediaButton=button('Send attachment','chat-send');
+  const sendMediaButton=button('Send attachment','chat-compose-action');
+  composerIcon(sendMediaButton,'send','Send attachment');
   const replaceMediaButton=button('Replace photo','chat-attachment-button');
   const cancelMediaButton=button('Discard','chat-attachment-button');
-  mediaActions.append(sendMediaButton,replaceMediaButton,cancelMediaButton);
+  mediaActions.append(replaceMediaButton,cancelMediaButton);
   mediaCopy.append(mediaActions);
   stage.append(preview,mediaCopy);
-  controls.append(photo,record,picker,stage);
-  form.append(controls);
+  composer.append(capsule,send,sendMediaButton,record);
+  form.append(stage,palette,composer);
   const viewer=node(container,'div',null,'chat-media-viewer');
   viewer.hidden=true;
   viewer.setAttribute('aria-label','Attachment');
@@ -327,12 +390,14 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     if (event.key === 'Escape') {
       event.preventDefault();
       if(!viewer.hidden)closeViewer();
+      else if(!palette.hidden){showEmoji(false);emoji.focus?.();}
       else dismiss();
     } else if (event.key === 'Tab' && anchor) {
       const liveToast = document.querySelector('.chat-toast:not([hidden])');
       const buttons = (viewer.hidden
-        ? [back,...(call?[call]:[]),...(transcript.querySelectorAll?.('button')||[]),input,send,
-            photo,record,...(stage.querySelectorAll?.('button,audio[controls]')||[]),
+        ? [back,...(call?[call]:[]),...(transcript.querySelectorAll?.('button')||[]),
+            ...(stage.querySelectorAll?.('button,audio[controls]')||[]),...emojiChoices,
+            emoji,input,photo,camera,send,sendMediaButton,record,
             ...(dock?.querySelectorAll('a[href],button')||[]),...(liveToast?.querySelectorAll('button')||[])]
         : [viewerClose,...(viewerContent.querySelectorAll?.('audio[controls]')||[])]).filter(
         (e)=>!e.disabled && e.tabIndex !== -1 && e.getClientRects().length);
@@ -362,14 +427,21 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
       ? (opened.ready ? 'Ready for a trip · Private chat' : 'Off duty · Private chat')
       : 'Private conversation';
     input.disabled = !allowed || !!opened?.sending;
-    send.disabled = input.disabled;
-    photo.disabled = input.disabled || !!recorder || starting || processing || !!draft;
-    record.disabled = recorder ? false : photo.disabled;
-    record.textContent = recorder ? 'Stop recording' : starting ? 'Waiting for microphone…' : 'Record voice';
-    sendMediaButton.disabled = input.disabled || !draft || processing;
+    const hasText=!!input.value.trim();
+    send.hidden=!!draft || !!recorder || starting || (!hasText && canRecord);
+    send.disabled=input.disabled || !hasText;
+    photo.disabled=input.disabled || !!recorder || starting || processing || !!draft;
+    camera.disabled=photo.disabled;
+    emoji.disabled=input.disabled;
+    if(emoji.disabled)showEmoji(false);
+    record.hidden=!canRecord || !!draft || (hasText && !recorder && !starting);
+    record.disabled=recorder?false:photo.disabled;
+    composerIcon(record,recorder?'stop':'mic',recorder?'Stop recording':starting?'Waiting for microphone…':'Record voice');
+    sendMediaButton.hidden=!draft;
+    sendMediaButton.disabled=input.disabled || !draft || processing;
     replaceMediaButton.hidden=draft?.kind!=='photo';
     replaceMediaButton.disabled=input.disabled || processing;
-    sendMediaButton.textContent = draft?.kind==='voice'?'Send voice note':'Send photo';
+    composerIcon(sendMediaButton,'send',draft?.kind==='voice'?'Send voice note':'Send photo');
     cancelMediaButton.disabled = !!opened?.sending;
     status.textContent = !valid ? '' :
       opened.feedback || (!opened.verified ? about :
@@ -384,6 +456,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     unsubscribe?.();
     clearRows();
     input.value = '';
+    showEmoji(false);
     title.textContent = '';
     badge.textContent = 'CD';
     about = '';
@@ -547,8 +620,14 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     event.preventDefault();
     void deliver(opened,input.value.trim(),null);
   });
-  photo.addEventListener('click',()=>{if(!photo.disabled)picker.click();});
-  replaceMediaButton.addEventListener('click',()=>{if(!replaceMediaButton.disabled)picker.click();});
+  function pickPhoto(fromCamera){
+    if(fromCamera)picker.setAttribute('capture','environment');
+    else picker.removeAttribute?.('capture');
+    picker.click();
+  }
+  photo.addEventListener('click',()=>{if(!photo.disabled)pickPhoto(false);});
+  camera.addEventListener('click',()=>{if(!camera.disabled)pickPhoto(true);});
+  replaceMediaButton.addEventListener('click',()=>{if(!replaceMediaButton.disabled)pickPhoto(false);});
   picker.addEventListener('change',async ()=>{
     const thread=opened,file=picker.files?.[0];
     if(!thread || !file || (photo.disabled && !(draft?.kind==='photo' && !replaceMediaButton.disabled)))return;
@@ -604,8 +683,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     if(draft && !sendMediaButton.disabled)void deliver(opened,ATTACHMENT[draft.kind].name,draft);
   });
   input.addEventListener('input', () => {
-    if (!opened?.feedback) return;
-    opened.feedback = '';
+    if (opened?.feedback && !recorder && !starting && !processing)opened.feedback = '';
     sync();
   });
   network.addEventListener('online', sync);
