@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.3.0" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.3.0" />
+    <link rel="stylesheet" href="../styles.css?v=3.3.1" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.3.1" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,16 +32,16 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.3.0" />
-    <link rel="stylesheet" href="./calculator.css?v=3.3.0" />
-    <link rel="stylesheet" href="../chat.css?v=3.3.0" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.3.0" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.3.0" />
-  <link rel="stylesheet" href="../trip.css?v=3.3.0">
+    <link rel="stylesheet" href="./admin.css?v=3.3.1" />
+    <link rel="stylesheet" href="./calculator.css?v=3.3.1" />
+    <link rel="stylesheet" href="../chat.css?v=3.3.1" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.3.1" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.3.1" />
+  <link rel="stylesheet" href="../trip.css?v=3.3.1">
 <link rel="stylesheet" href="../interface.css?v=2">
-    <link rel="stylesheet" href="../read-more.css?v=3.3.0">
-    <script defer src="../read-more.js?v=3.3.0"></script>
-  <link rel="stylesheet" href="../boot-screen.css?v=3.3.0" />
+    <link rel="stylesheet" href="../read-more.css?v=3.3.1">
+    <script defer src="../read-more.js?v=3.3.1"></script>
+  <link rel="stylesheet" href="../boot-screen.css?v=3.3.1" />
 </head>
   <body class="cd-app">
     <main>
@@ -202,7 +202,7 @@
               </div>
               <div class="pills" id="mapModes"><button data-mode="all">All drivers</button><button data-mode="ready">Ready for trip</button></div>
               <div id="map" aria-label="Recent driver locations"></div>
-              <div id="mapSelection" hidden></div>
+              <section id="mapSelection" aria-label="Selected driver" hidden></section>
               <p id="mapStatus" class="small" role="status"></p>
             </section>
             <section class="panel" id="fleet">
@@ -245,22 +245,22 @@
         </section>
         <section class="panel" id="report" hidden>
           <a class="back" id="backHistory" href="#home">‹ Home</a>
-          <div class="section-title">
-            <h2>Finance</h2>
-
+          <div class="section-title"><h2>Transaction history</h2></div>
+          <label class="finance-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 5 5"/></svg><input id="financeSearch" type="search" aria-label="Search transactions" placeholder="Search by driver or reference"></label>
+          <div class="finance-filter-bar">
+            <div class="pills" id="periodModes"><button data-mode="day">Today</button><button data-mode="month">Monthly</button><button data-mode="custom">Custom</button></div>
+            <label class="finance-status-filter">Status <select id="financeFilterStatus"><option value="">All</option><option value="paid">Paid</option><option value="pending">Pending</option></select></label>
           </div>
-          <div class="pills" id="periodModes"><button data-mode="day">Today</button><button data-mode="month">Monthly</button><button data-mode="custom">Custom</button></div>
           <p class="small" id="range"></p>
+          <div class="pills" id="basisModes"><button data-mode="createdAt">Calculations</button><button data-mode="paidAt">Marked paid</button></div>
+          <p id="financeStatus" class="small" role="status"></p>
+          <div id="records"></div>
           <div id="totals" class="stats"></div>
           <p class="small" data-read-more>
             Dates use India time. “Marked paid” uses the time an administrator recorded payment. Older
             payments without a recorded time appear under Calculations.
           </p>
           <p class="small">Confirm receipt before marking paid.</p>
-          <h3>Transaction history</h3>
-          <div class="pills" id="basisModes"><button data-mode="createdAt">Calculations</button><button data-mode="paidAt">Marked paid</button></div>
-          <p id="financeStatus" class="small" role="status"></p>
-          <div id="records"></div>
           <div class="finance-controls"><h3>Filters and export</h3>
           <div class="filters">
             <label
@@ -286,14 +286,15 @@
           </div>
 
             <button id="export" disabled>Excel (.xlsx)</button>
+            <p class="small finance-export-scope">Exports transactions matching the current filters.</p>
           </div>
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.3.0</footer>
+      <footer class="version-footer">v3.3.1</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.3.0').catch(
+      import('./dashboard.js?v=3.3.1').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

@@ -1,4 +1,4 @@
-Call Drivers v3.3.0
+Call Drivers v3.3.1
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -332,3 +332,9 @@ Managed driver sign-in: select a currently managed driver from the Admin Setting
 
 
 v3.3.0: redesigned all Driver Profile interiors, application fields, photo and document rows, contact/account forms and verification controls. Saved photos/documents open in a separate read-only local preview; unsaved choices never update the hero or server. Existing rules, approvals, auth and GPS unchanged.
+
+
+v3.3.1 Admin map and transaction history
+- Night map with circular driver photos and selected-driver details; existing GPS status and OpenStreetMap attribution retained.
+- Searchable month-grouped transaction history uses recorded paid/pending status and dates; Excel export respects visible report filters.
+- No Firebase rules or billing changes.

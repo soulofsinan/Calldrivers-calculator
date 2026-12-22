@@ -316,16 +316,16 @@ async function main() {
     console.log('Isolated sessions, admin denial, scopes OK');
 
     assert.ok(!(await a.isVisible('#report')));
-    assert.equal(await a.locator('#records .record').count(), 0);
+    assert.equal(await a.locator('#records .finance-entry').count(), 0);
     await a.click('#showHistory');
-    await a.waitForSelector('#records .record');
+    await a.waitForSelector('#records .finance-entry');
     assert.equal(await a.inputValue('#period'), 'day');
     assert.equal(await a.inputValue('#driver'), '');
     assert.ok(!(await a.isVisible('#overview')));
     await a.click('#backHistory');
     await a.waitForSelector('#fleet');
     await a.waitForSelector('#overview');
-    assert.equal(await a.locator('#records .record').count(), 0);
+    assert.equal(await a.locator('#records .finance-entry').count(), 0);
     await a.fill('#search', username);
     await a.locator('#drivers .badge').filter({hasText:'Ready for trip'}).waitFor();
     await a.locator('#adminDock a[href="#find"]').click();
@@ -345,7 +345,8 @@ async function main() {
     await a.locator('#contact').getByText('History').click();
     await a.locator('#records').getByText('₹120.90', { exact: true }).waitFor();
     assert.equal(await a.inputValue('#driver'), id);
-    assert.equal(await a.locator('#records .record').count(), 1);
+    assert.equal(await a.locator('#records .finance-entry').count(), 1);
+    await a.locator('#records .finance-entry summary').click();
     await a.locator('#records').getByText('Mark paid').click();
     await p.getByText('Paid', { exact: true }).waitFor();
     await a.locator('#records').getByRole('button',{name:'Payment audit / receipt'}).click();
@@ -356,7 +357,14 @@ async function main() {
     assert.match((await receiptDownload).suggestedFilename(),/^CD[0-9]{8}-receipt.txt$/);
     await a.selectOption('#period', 'day');
     await a.selectOption('#basis', 'paidAt');
-    await a.locator('#records').getByText('Mark pending').waitFor();
+    await a.locator('#records .finance-entry summary').waitFor();
+    await a.locator('#records').getByText('+₹120.90', {exact:true}).waitFor();
+    await a.selectOption('#financeFilterStatus','pending');
+    assert.equal(await a.locator('#records .finance-entry').count(),0);
+    assert.equal(await a.locator('#export').isDisabled(),true);
+    await a.selectOption('#financeFilterStatus','paid');
+    await a.fill('#financeSearch',code);
+    await a.locator('#records').getByText('+₹120.90', {exact:true}).waitFor();
     if (process.env.CD_TEST_CACHE)
       await a.screenshot({ path: process.env.CD_TEST_CACHE + '/history.png', fullPage: true });
     const download = a.waitForEvent('download');
@@ -368,12 +376,15 @@ async function main() {
     assert.ok(data.includes('Dia Thomas'));
     assert.ok(data.includes(code));
     if (process.env.CD_TEST_CACHE) fs.writeFileSync(process.env.CD_TEST_CACHE + '/report.xlsx', data);
+    await a.fill('#financeSearch','');
+    await a.selectOption('#financeFilterStatus','');
     await a.selectOption('#basis', 'createdAt');
     await a.selectOption('#financeSort','largest');
     assert.equal(await a.locator('#report').evaluate(e=>Array.from(e.children).findIndex(x=>x.id==='records')<Array.from(e.children).findIndex(x=>x.classList.contains('finance-controls'))),true);
     await a.selectOption('#period','custom');
     await a.fill('#date',new Date(Date.now()+19800000).toISOString().slice(0,10));
     await a.fill('#endDate',new Date(Date.now()+19800000).toISOString().slice(0,10));
+    await a.locator('#records .finance-entry summary').click();
     await a.locator('#records').getByText('Mark pending').click();
     await p.getByText('Pending', { exact: true }).waitFor();
     await a.click('#backHistory');

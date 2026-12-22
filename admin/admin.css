@@ -412,3 +412,125 @@ select {
 
 .cd-managed-credentials > label {display:block;margin-block:.7rem .25rem;font-weight:650}
 .cd-managed-credentials > select {display:block;width:100%;min-width:0;margin-block:0 .4rem}
+
+/* Find Drivers always shows a night map. Only the map tiles are filtered. */
+#dashboard #findPanel #map {
+  background:#101615;color:#f1f6f1;
+}
+#dashboard #findPanel #map .leaflet-tile-pane {
+  filter:invert(1) hue-rotate(180deg) saturate(.64) brightness(.82);
+}
+#dashboard #findPanel #map .leaflet-control-zoom a {
+  background:#222b29;color:#f3f8f3;border-bottom-color:#3d4a47;
+}
+#dashboard #findPanel #map .leaflet-control-attribution {
+  background:#161e1dea;color:#d9e4de;
+  border-start-start-radius:6px;
+}
+#dashboard #findPanel #map .leaflet-control-attribution a {color:#a2ebbc;}
+#dashboard #findPanel #map .driver-pin {
+  width:42px;height:42px;padding:0;border:0;border-radius:50%;outline-offset:3px;background:transparent;
+  color:#ecfff1;
+}
+#dashboard #findPanel #map .driver-pin:focus-visible {outline:2px solid #e8fff0;}
+#dashboard #findPanel #map .driver-map-face {
+  display:grid;place-items:center;width:100%;height:100%;border:2px solid #b2eaca;
+  background:#25372e;border-radius:50%;overflow:hidden;box-shadow:0 1px 8px #000a;
+}
+#dashboard #findPanel #map .driver-map-face .driver-avatar {
+  width:100%;height:100%;margin:0;border:0;border-radius:50%;
+  object-fit:cover;background:#2b4337;color:#e4faec;font-size:.8rem;
+}
+#dashboard #findPanel #map .driver-pin-stale .driver-map-face {
+  border-color:#b8c2bc;
+}
+#dashboard #findPanel #map .driver-pin-stale .driver-map-face .driver-avatar {
+  filter:grayscale(1);
+}
+#dashboard #findPanel #map .driver-pin-selected .driver-map-face {
+  border-color:#8df9b3;box-shadow:0 0 0 3px #66ef96,0 1px 12px #000b;
+}
+#dashboard #findPanel #mapSelection {
+  border-radius:15px;background:var(--surface);border:1px solid var(--line);
+  margin:9px 0 0;padding:11px;min-width:0;
+}
+#dashboard #findPanel #mapSelection[hidden] {display:none;}
+.driver-map-selection-head {
+  display:grid;grid-template-columns:42px minmax(0,1fr) auto;
+  align-items:center;gap:8px;min-width:0;
+}
+#mapSelection .driver-map-selection-head .driver-avatar {
+  width:42px;height:42px;margin:0;object-fit:cover;border-radius:50%;
+}
+.driver-map-identity h3 {
+  margin:0;font-size:1rem;line-height:1.2;overflow-wrap:anywhere;
+}
+.driver-map-handle {margin:2px 0 0;font-size:.78rem;color:var(--muted);overflow-wrap:anywhere;}
+.driver-map-meta {
+  margin:9px 0 0;display:flex;min-width:0;gap:5px 8px;flex-wrap:wrap;align-items:center;
+  color:var(--muted);font-size:.76rem;
+}
+.driver-map-meta :is(.map-gps-live,.map-gps-stale) {
+  padding:3px 6px;border-radius:5px;background:var(--bg);color:var(--ink);font-weight:650;
+}
+.driver-map-meta .map-gps-live {color:#237745;}
+:root[data-theme=dark] .driver-map-meta .map-gps-live {color:#8ce7ad;}
+.driver-map-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.driver-map-actions:empty {display:none;}
+#dashboard #mapSelection :is(.driver-map-close,.driver-map-actions button) {
+  min-height:44px;width:auto;margin:0;padding:6px 10px;border:1px solid var(--line);
+  border-radius:9px;color:var(--ink);background:var(--surface);font:inherit;font-size:.83rem;font-weight:680;
+}
+#dashboard #mapSelection .driver-map-actions button.driver-map-primary {
+  background:var(--accent,#a3e9b5);color:var(--on-accent,#16261d);border-color:transparent;
+}
+#dashboard #mapSelection .driver-map-close {
+  min-width:44px;background:transparent;color:var(--muted);
+}
+
+/* Transaction history: a compact, bank-style statement. */
+#report{--history-bg:#f6f7fb;--history-card:#fff;--history-edge:#e0e3ec;--history-ink:#222735;--history-muted:#525d70;--history-paid:#16603e;width:min(100%,820px);margin-inline:auto;box-sizing:border-box;background:var(--history-bg);color:var(--history-ink);border-radius:20px;padding:clamp(.8rem,3vw,1.6rem)}
+:root[data-theme=dark] #report{--history-bg:#13151c;--history-card:#1d202b;--history-edge:#333847;--history-ink:#f2f4f8;--history-muted:#aab4c7;--history-paid:#8ce5b7}
+#report .section-title{margin:.55rem 0 .8rem}
+#report .section-title h2{font-size:clamp(1.25rem,5vw,1.85rem)}
+#report .finance-search{display:flex;align-items:center;gap:.55rem;border-radius:25px;padding:0 .8rem;min-height:48px;background:var(--history-card);border:1px solid var(--history-edge);margin-bottom:.65rem}
+#report .finance-search:focus-within{outline:2px solid var(--history-paid);outline-offset:2px}
+#report .finance-search svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--history-muted);stroke-width:1.8;stroke-linecap:round}
+#dashboard #report .finance-search input[type=search]{min-width:0;flex:1;border:0;background:none;box-shadow:none;padding:.5rem 0;outline:none;color:var(--history-ink);font-size:16px;margin:0;border-radius:0}
+#report .finance-search input::placeholder{color:var(--history-muted)}
+#report .finance-filter-bar{display:flex;flex-wrap:wrap;gap:.4rem .7rem;align-items:center}
+#report .finance-status-filter{display:inline-flex;align-items:center;gap:.35rem;margin:0;color:var(--history-muted)}
+#report .finance-status-filter select{width:auto;border:1px solid var(--history-edge);border-radius:22px;background:var(--history-card);color:var(--history-ink);min-height:42px;font-size:16px}
+#report :is(#periodModes,#basisModes){margin:.15rem 0;gap:.35rem;display:flex;flex-wrap:wrap}
+#report :is(#periodModes,#basisModes) button{min-height:42px;border-radius:22px;font-size:.8rem;padding:.35rem .6rem}
+#report #totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:.65rem 0}
+#report #totals .record{border-radius:13px;background:var(--history-card);border:1px solid var(--history-edge);box-shadow:none;padding:.7rem}
+#report #totals .record strong{overflow-wrap:anywhere}
+#report .finance-paid{color:var(--history-paid)}
+#report #records{display:grid;gap:.85rem}
+#report .finance-month{min-width:0;border:1px solid var(--history-edge);border-radius:16px;background:var(--history-card)}
+#report .finance-month-header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.25rem .6rem;margin:0;padding:.7rem .8rem;border-bottom:1px solid var(--history-edge)}
+#report .finance-month-header h4{margin:0;font-size:.91rem}
+#report .finance-month-totals{display:flex;flex-wrap:wrap;gap:.25rem .65rem;margin:0;font-size:.75rem;color:var(--history-muted);font-variant-numeric:tabular-nums}
+#report .finance-entry+.finance-entry{border-top:1px solid var(--history-edge)}
+#report .finance-entry summary{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(68px,auto);gap:.55rem;align-items:center;list-style:none;cursor:pointer;padding:.65rem .7rem;min-height:62px}
+#report .finance-entry summary::-webkit-details-marker{display:none}
+#report .finance-entry summary::after{content:none}
+#report :is(#financeStatus,#range,#totals):empty{display:none}
+#report .finance-entry summary:focus-visible{outline:2px solid var(--history-paid);outline-offset:-3px}
+#report .finance-entry summary .driver-avatar{margin:0;width:36px;height:36px}
+#report .finance-entry-who,#report .finance-entry-value{display:grid;gap:.15rem;min-width:0}
+#report .finance-entry-who strong{overflow-wrap:anywhere}
+#report .finance-entry-date,#report .finance-entry-status{font-size:.72rem;color:var(--history-muted);line-height:1.25}
+#report .finance-entry-value{text-align:right;font-variant-numeric:tabular-nums}
+#report .finance-entry-value strong{font-size:.89rem;overflow-wrap:anywhere;max-width:10em}
+#report .finance-entry-status::after{content:"";display:inline-block;width:5px;height:5px;margin:.08em .12em .15em .35em;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg)}
+#report .finance-entry[open] .finance-entry-status::after{transform:rotate(225deg)}
+#report .finance-entry-details{border-top:1px solid var(--history-edge);padding:.65rem .8rem}
+#report .finance-entry-details dl{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:.32rem .5rem;font-size:.83rem;margin:0}
+#report .finance-entry-details dt{color:var(--history-muted)}
+#report .finance-entry-details dd{margin:0;overflow-wrap:anywhere}
+#report .finance-entry-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+#report .finance-entry-actions button{margin:0;min-height:44px}
+#report .finance-empty{color:var(--history-muted);padding:.8rem;border:1px dashed var(--history-edge);border-radius:14px;margin:0}
+#report .finance-export-scope{color:var(--history-muted)}
