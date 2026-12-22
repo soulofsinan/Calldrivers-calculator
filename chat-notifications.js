@@ -19,7 +19,7 @@ export function inboxTracker(role) {
 }
 
 export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
-  canNotify = () => true, network = window }) {
+  canNotify = () => true, onDenied = () => {}, network = window }) {
   const { collection, doc, onSnapshot } = sdk;
   const make = (tag, text, name) => {
     const el = parent.ownerDocument.createElement(tag);
@@ -122,8 +122,11 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
         .filter((s)=>!s.metadata.hasPendingWrites)
         .map((s)=>({uid:s.id,data:s.data()}));
       announce(ingest(entries,canNotify),t);
-    },()=>{
-      if (active(t)) status.textContent = 'Chat alerts unavailable. Sign in again to retry.';
+    },error=>{
+      if (active(t)) {
+        status.textContent = 'Chat alerts unavailable. Sign in again to retry.';
+        if(error?.code==='permission-denied') onDenied();
+      }
     });
   }
   dismiss.addEventListener('click',hide);

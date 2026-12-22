@@ -296,7 +296,9 @@ async function main() {
     console.log('Separate dashboard and driver history, payment dates and Excel OK');
     await a.getByRole('button',{name:'Lock profile edits'}).click();
     await p.click('#tab-profile');
+    await p.locator('.profile-v25-edit > summary').click();
     await p.getByText(/locked/i).first().waitFor();
+    assert.equal(await p.locator('#profileUsername').isDisabled(),true);
     await a.getByRole('button',{name:'Unlock profile edits'}).click();
     await a.locator('#contact').getByText('Block', { exact: true }).click();
     await p.getByText(/Account blocked/).waitFor();
@@ -315,7 +317,7 @@ async function main() {
     );
     await p.fill('#email', email);
     await p.click('#forgot');
-    await p.getByText(/reset link/).waitFor();
+    await p.getByText('If the email is registered, check its inbox for a reset link.').waitFor();
     assert.ok(
       (await (await fetch(codes)).json()).oobCodes.some(
         (c) => c.email === email && c.requestType === 'PASSWORD_RESET',
@@ -324,7 +326,9 @@ async function main() {
     await signIn(p, username.toUpperCase());
     await p.waitForSelector('#calculator');
     await a.getByRole('button',{name:'Delete driver',exact:true}).click();
-    await p.getByText(/Driver profile removed/).waitFor();
+    await p.bringToFront();
+    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await p.getByText(/Driver profile removed/).waitFor({timeout:45000});
     assert.ok(!(await p.isVisible('#calculator')));
     assert.ok(!(await p.isVisible('#driverChat')));
     console.log('Username login, profile approval, private chat, and profile removal OK');
@@ -338,6 +342,38 @@ async function main() {
       }
     }
     console.log('Theme and viewport tests OK');
+    await a.locator('#adminDock a[href="#profile"]').click();
+    await a.waitForSelector('#adminInviteForm');
+    const invitedEmail='invited'+run+'@example.org',invitedUsername='ops'+run;
+    await a.fill('#inviteEmail',invitedEmail);
+    await a.fill('#inviteUsername',invitedUsername);
+    await a.getByRole('button',{name:'Save invitation'}).click();
+    await a.getByText('Invitation for @'+invitedUsername).waitFor();
+    const inviteContext=await b.newContext();
+    try{
+      const invitePage=await inviteContext.newPage();
+      await inviteContext.route('https://**/*',async route=>{
+        const url=route.request().url();
+        if(url.startsWith('https://www.gstatic.com/firebasejs/')||url.startsWith('https://unpkg.com/leaflet@')){
+          if(!process.env.CD_TEST_CACHE)return route.continue();
+          return route.fulfill({path:process.env.CD_TEST_CACHE+'/'+url.slice(8).replaceAll('/','_'),headers:{'access-control-allow-origin':'*'},contentType:url.endsWith('css')?'text/css':'application/javascript'});
+        }return route.abort();
+      });
+      invitePage.setDefaultTimeout(18000);
+      await invitePage.goto(src+'admin/');
+      await invitePage.getByRole('button',{name:'Accept admin invitation'}).click();
+      await signIn(invitePage,invitedEmail);
+      await invitePage.waitForSelector('#verifyAgain');
+      await verify(invitedEmail);
+      await invitePage.click('#refreshAccount');
+      await invitePage.waitForSelector('#dashboard');
+      await a.getByText('@'+invitedUsername,{exact:true}).waitFor();
+      assert.equal(await invitePage.getByText(ops,{exact:true}).count(),0);
+      await a.getByRole('button',{name:'Remove admin',exact:true}).click();
+      await invitePage.getByText('Administrator access required.').waitFor();
+      console.log('Verified admin invitation and revocation OK');
+    }finally{await inviteContext.close();}
+
   } catch (e) {
     for (const page of [p, a]) console.log((await page.locator('body').innerText()).slice(0, 600));
     throw e;

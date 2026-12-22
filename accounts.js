@@ -38,8 +38,9 @@ const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
 const alerts = mountChatNotifications($('chatAlerts'), {
   db, auth, role: 'driver', sdk: { collection, doc, onSnapshot },
   onOpen: () => navigation.select('chat'),
+  onDenied: () => refreshAccess(true),
 });
-let signature,
+let signature, currentModern=false, refreshSeq=0,
   versionCheck = 0,
   unsubscribe,
   historyStop,
@@ -121,6 +122,8 @@ function access(allowed, pending = false) {
 }
 function close() {
   versionCheck++;
+  currentModern=false;
+  ++refreshSeq;
   unsubscribe?.();
   profile.close();
   access(false);
@@ -154,6 +157,7 @@ async function open(user) {
   }
   if (check !== versionCheck || user !== auth.currentUser) return;
 
+  currentModern=modern;
   let lastProfile;
   unsubscribe = onSnapshot(
     doc(db, 'drivers', user.uid),
@@ -163,10 +167,7 @@ async function open(user) {
       const version = JSON.stringify(snap.data() ?? null);
       if (version === lastProfile) return;
       lastProfile = version;
-      message('');
-      signature = snap.data()?.username ? '@' + snap.data().username : snap.data()?.name;
-      const data = snap.data();
-      access(profile.render(data, user, modern), modern && !!data && (data.status === 'guest' || enabled(data.status)));
+      applyDriverState(snap.data(),user,modern);
     },
     (e) => {
       profile.close();
@@ -174,7 +175,28 @@ async function open(user) {
       message('Could not load profile. ' + e.code);
     },
   );
+
 }
+function applyDriverState(data,user,modern){
+  message('');
+  signature=data?.username?'@'+data.username:data?.name;
+  access(profile.render(data,user,modern),modern&&!!data&&(data.status==='guest'||enabled(data.status)));
+}
+async function refreshAccess(denied=false){
+  if(!auth.currentUser?.emailVerified||!currentModern)return;
+  const user=auth.currentUser,check=versionCheck,seq=++refreshSeq;
+  if(denied){access(false);message('Checking updated account access…');}
+  try{
+    const snap=await getDocFromServer(doc(db,'drivers',user.uid));
+    if(check===versionCheck&&seq===refreshSeq&&auth.currentUser===user)applyDriverState(snap.data(),user,currentModern);
+  }catch(e){
+    if(denied&&check===versionCheck&&seq===refreshSeq&&auth.currentUser===user)message('Account permissions changed. Refresh to reconnect.');
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAccess()});
+// Recheck the authoritative profile while open: a delayed Firestore watch or
+// individual subscription failure must not leave stale unlocked screens.
+setInterval(()=>{if(!document.hidden&&navigator.onLine&&auth.currentUser?.emailVerified&&currentModern) void refreshAccess()},30000);
 setup(auth, {
   open,
   close,
