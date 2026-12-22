@@ -187,10 +187,10 @@ async function refreshAccess(denied=false){
   const user=auth.currentUser,check=versionCheck,seq=++refreshSeq;
   if(denied){access(false);message('Checking updated account access…');}
   try{
-    const snap=await getDocFromServer(doc(db,'drivers',user.uid));
+    const snap=await runTransaction(db,async tx=>tx.get(doc(db,'drivers',user.uid)),{maxAttempts:1});
     if(check===versionCheck&&seq===refreshSeq&&auth.currentUser===user)applyDriverState(snap.data(),user,currentModern);
   }catch(e){
-    if(denied&&check===versionCheck&&seq===refreshSeq&&auth.currentUser===user)message('Account permissions changed. Refresh to reconnect.');
+    if(check===versionCheck&&seq===refreshSeq&&auth.currentUser===user){access(false);message('Cannot confirm your account access. Reconnect and refresh.');}
   }
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAccess()});

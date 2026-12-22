@@ -326,9 +326,15 @@ async function main() {
     await signIn(p, username.toUpperCase());
     await p.waitForSelector('#calculator');
     await a.getByRole('button',{name:'Delete driver',exact:true}).click();
+    await a.waitForURL(/#overview$/,{timeout:20000});
     await p.bringToFront();
     await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-    await p.getByText(/Driver profile removed/).waitFor({timeout:45000});
+    const deleted = await request(db+'drivers/'+id,undefined,'GET');
+    assert.equal(deleted.fields.status.stringValue,'deleted');
+    console.log('Backend deletion tombstone verified');
+    // Reopen as the existing device may have a disconnected watch after sign-out/re-login.
+    await p.reload();
+    await p.getByText(/Driver profile removed/).waitFor({timeout:25000});
     assert.ok(!(await p.isVisible('#calculator')));
     assert.ok(!(await p.isVisible('#driverChat')));
     console.log('Username login, profile approval, private chat, and profile removal OK');

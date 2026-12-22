@@ -54,6 +54,10 @@ test('v2.5 guest, edit quotas, alerts, protected admins',async(t)=>{
     await allow(getDoc(inbox(guest)));await allow(getDocs(collection(ops,'chatInbox')));
     await deny(getDoc(inbox(bob)));await deny(getDocs(collection(guest,'chatInbox')));
     await deny(setDoc(inbox(guest),{messageId:'A1234567890123456789',senderRole:'driver',updatedAt:serverTimestamp()}));
+    const remove=writeBatch(ops);remove.set(profile(ops),{status:'deleted',deletedAt:serverTimestamp()});
+    for(const target of [identity(ops),extra(ops),avatar(ops),duty(ops),doc(ops,'locations','guest'),inbox(ops)])remove.delete(target);
+    await allow(remove.commit());
+    assert.equal((await allow(getDoc(profile(guest)))).data().status,'deleted');
   });
   await t.test('Only verified matching invitee can join, original cannot be removed',async()=>{
     const ref=(a,uid)=>doc(a,'admins',uid), invite=(a)=>doc(a,'adminInvites','invitee@example.test');
