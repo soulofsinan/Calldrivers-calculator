@@ -29,8 +29,8 @@ const injected={
  export const doc=(_, ...parts)=>parts.join('/');
  export const serverTimestamp=()=>({toMillis:()=>Date.now()});
  export const deleteField=()=>null;
- export async function getDocFromServer(path){return{data:()=>data.get(path)|| (path.startsWith('driverAvatars/')?{photo:image}:undefined)};}
- export async function runTransaction(_,fn){return fn({get:async path=>({data:()=>data.get(path)||({status:'approved'})}),update:(path,p)=>data.set(path,{...data.get(path),...p}),set:(path,p)=>data.set(path,p),delete:path=>data.delete(path)});}
+ export async function getDocFromServer(path){return{data:()=>data.get(path)|| (path.startsWith('driverAvatars/')?{photo:image}:path.endsWith('/identity')?{address:'Synthetic Test Address',front:image,portrait:image}:undefined),exists:()=>data.has(path)};}
+ export async function runTransaction(_,fn){return fn({get:async path=>({data:()=>data.get(path)||({status:'approved'})}),update:(path,p)=>data.set(path,{status:'approved',...data.get(path),...p}),set:(path,p)=>data.set(path,p),delete:path=>data.delete(path)});}
  export const sendPasswordResetEmail=async()=>{};export const EmailAuthProvider={credential(){return {}}};export const reauthenticateWithCredential=async()=>{};export const verifyBeforeUpdateEmail=async()=>{};export const reload=async()=>{};
  `
 };
@@ -67,6 +67,24 @@ const server=http.createServer((req,res)=>{
    await panel.getByRole('button',{name:'Edit driver profile'}).click();
    assert.equal(await panel.locator('#profileUsername').isEnabled(),true);
    assert.equal(await panel.getByRole('button',{name:'Email me a password reset link'}).isVisible(),true);
+   await panel.locator('#manage summary').click();
+   assert.equal(await panel.locator('#manageName').inputValue(),'Synthetic Driver');
+   assert.equal(await panel.locator('#managePhone').inputValue(),'9999999999');
+   assert.equal(await panel.locator('#manageName').evaluate(el=>getComputedStyle(el).fontSize),'16px');
+   await panel.getByText('Address and optional documents',{exact:true}).click();
+   await panel.getByText('Contact address',{exact:true}).waitFor();
+   const edit=panel.locator('.driver-profile-edit-content');
+   assert.equal(await edit.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+   await panel.getByRole('button',{name:'View saved licence front'}).click();
+   const photoDialog=panel.getByRole('dialog',{name:'Saved licence front'});
+   assert.equal(await photoDialog.isVisible(),true);
+   await photoDialog.getByRole('button',{name:'Done'}).click();
+   assert.equal(await photoDialog.isVisible(),false);
+   if(process.env.CD_PROFILE_SCREENSHOTS)await p.screenshot({path:process.env.CD_PROFILE_SCREENSHOTS+'/driver-interior-dark-'+width+'.png',fullPage:true});
+   await p.evaluate(()=>document.documentElement.dataset.theme='light');
+   assert.equal(await edit.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+   if(process.env.CD_PROFILE_SCREENSHOTS)await p.screenshot({path:process.env.CD_PROFILE_SCREENSHOTS+'/driver-interior-light-'+width+'.png',fullPage:true});
+   await p.evaluate(()=>document.documentElement.dataset.theme='dark');
    if(width===390){
      const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');for(let y=0;y<160;y++)for(let x=0;x<160;x++){g.fillStyle='rgb('+((x*41+y*23)%256)+','+((x*13+y*67)%256)+','+((x*31+y*79)%256)+')';g.fillRect(x,y,1,1)}return c.toDataURL('image/png').split(',')[1]});
      const file={name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')};
@@ -74,20 +92,38 @@ const server=http.createServer((req,res)=>{
      await upload.setInputFiles(file);
      await panel.getByRole('button',{name:'Save profile photo'}).waitFor();
      assert.equal(await hero.getAttribute('src'),old,'draft must not modify hero');
+     await panel.getByRole('button',{name:'Remove selected profile photo'}).click();
+     assert.equal(await hero.getAttribute('src'),old,'discarding a draft retains saved hero');
+     assert.equal(await panel.getByRole('button',{name:'Save profile photo'}).isVisible(),false);
+     await upload.setInputFiles(file);
      await panel.getByRole('button',{name:'Save profile photo'}).click();
      await panel.getByText('Profile photo updated.').waitFor();
      assert.notEqual(await hero.getAttribute('src'),old,'confirmed save changes hero');
+     p.once('dialog',d=>d.accept());
+     await panel.getByRole('button',{name:'Remove saved photo'}).click();
+     await panel.getByText('Profile photo removed.').waitFor();
+     assert.equal(await hero.isVisible(),false);
    }
    await p.evaluate(()=>paint('managed'));
    await panel.getByRole('button',{name:'Edit driver profile'}).click();
    assert.equal(await panel.locator('#profileUsername').isDisabled(),true);
    assert.equal(await panel.getByRole('button',{name:'Email me a password reset link'}).isVisible(),false);
-   assert.equal(await panel.getByText('Add and verify my own email').isVisible(),true);
+   const emailEdit=panel.getByText('Add and verify my own email',{exact:true});
+   assert.equal(await emailEdit.isVisible(),true);
+   await emailEdit.click();
+   assert.equal(await panel.getByLabel('Your email',{exact:true}).getAttribute('autocomplete'),'email');
+   assert.equal(await panel.getByLabel('Current driver password',{exact:true}).getAttribute('type'),'password');
+   if(process.env.CD_PROFILE_SCREENSHOTS)await p.screenshot({path:process.env.CD_PROFILE_SCREENSHOTS+'/driver-interior-managed-'+width+'.png',fullPage:true});
    await p.evaluate(()=>paint('guest'));
    await panel.getByText('Guest',{exact:true}).waitFor();
    assert.equal(await panel.getByRole('button',{name:'Ready for trip'}).isVisible(),false);
    await panel.getByRole('button',{name:'Apply to be a driver'}).click();
    assert.equal(await panel.locator('#complete').isVisible(),true);
+   assert.equal(await panel.locator('#applicationUsername').getAttribute('required'),'');
+   assert.equal(await panel.locator('#profilePhone').getAttribute('required'),'');
+   await panel.getByText('Optional licence & photos',{exact:true}).click();
+   assert.equal(await panel.locator('#complete').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+   if(process.env.CD_PROFILE_SCREENSHOTS)await p.screenshot({path:process.env.CD_PROFILE_SCREENSHOTS+'/driver-interior-guest-'+width+'.png',fullPage:true});
    await panel.getByRole('button',{name:'Cancel application'}).click();
    await p.evaluate(()=>paint('pending'));await panel.getByText('Pending review',{exact:true}).waitFor();
    assert.equal(await panel.getByRole('button',{name:'Chat with admin'}).isVisible(),false);

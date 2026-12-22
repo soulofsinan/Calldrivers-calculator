@@ -1,5 +1,5 @@
-import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.2.9';
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.9';
+import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.0';
+import {mountPhotoUpload} from './photo-upload.js?v=3.3.0';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -129,8 +129,14 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   const badge = elem('span', '', 'profile-v25-badge');
   const editArea = elem('details', null, 'profile-v25-edit');
   const editSummary = labelRow(elem('summary'), 'Edit profile','edit');
-  const quota = elem('p', '', 'profile-v25-quota');
-  const docCards={};
+  const quota = elem('p', '', 'profile-v25-quota driver-detail-state');
+  function detailSection(title, help, className='') {
+    const section = elem('section',null,'driver-detail-section '+className);
+    section.append(elem('h3',title,'driver-detail-title'));
+    if(help) section.append(elem('p',help,'driver-detail-hint'));
+    return section;
+  }
+  const docCards={},docViewButtons={};
   const avatarRow = elem('div', null, 'profile-avatar-row');
   const avatarCircle = elem('div', null, 'profile-avatar-circle');
   const avatarImg = elem('img');
@@ -147,7 +153,9 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   saveAvatar.type = 'button';
   saveAvatar.hidden = true;
   const avatarActions=elem('div',null,'cd-photo-actions');
-  avatarActions.append(saveAvatar,removeAvatar);
+  const viewAvatar=elem('button','View saved photo','driver-detail-link');viewAvatar.type='button';viewAvatar.hidden=true;
+  viewAvatar.onclick=()=>{if(photoUrl && user && active(generation,user)) openPreview('Saved profile photo',photoUrl);};
+  avatarActions.append(saveAvatar,viewAvatar,removeAvatar);
   avatarRow.append(avatarInput,avatarActions);
   const avatarCard=mountPhotoUpload(avatarInput,{
     title:'Profile photo',hint:'A clear, centered photo works best.',shape:'avatar',
@@ -161,8 +169,8 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     editSummary.scrollIntoView({block:'nearest'});
   };
   const avatarStatus = elem('p', '', 'profile-v24-status');
-  const usernameForm = elem('form');
-  const usernameLabel = elem('label','Username');
+  const usernameForm = elem('form',null,'driver-detail-form');
+  const usernameLabel = elem('label','Username','driver-detail-field');
   const username = elem('input');
   username.id = 'profileUsername';
   username.type = 'text'; username.autocapitalize = 'none'; username.autocomplete = 'off';
@@ -171,7 +179,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   const prefix=elem('span','@'); prefix.setAttribute('aria-hidden','true');
   usernameField.append(prefix,username);
   usernameLabel.append(usernameField);
-  const usernameButton = elem('button','Save username');
+  const usernameButton = elem('button','Save username','driver-detail-save');
   const usernameStatus = elem('p', '', 'profile-v24-status');
   usernameForm.append(usernameLabel, usernameButton, usernameStatus);
   const password = elem('button','Email me a password reset link');
@@ -183,42 +191,80 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   emailLink.hidden=true;
   const emailHead=labelRow(elem('summary'),'Add and verify my own email','email');
   const emailInfo=elem('p','After you verify your email, sign in with that email and the same password. Your profile, trips and history stay on this account.');
-  const emailForm=elem('form');
-  const emailLabel=elem('label','Your email');
+  const emailForm=elem('form',null,'driver-detail-form driver-detail-email');
+  const emailLabel=elem('label','Your email','driver-detail-field');
   const ownEmail=elem('input');
   ownEmail.type='email';ownEmail.required=true;ownEmail.maxLength=254;ownEmail.autocomplete='email';
   emailLabel.append(ownEmail);
-  const passLabel=elem('label','Current driver password');
+  const passLabel=elem('label','Current driver password','driver-detail-field');
   const ownPass=elem('input');
   ownPass.type='password';ownPass.required=true;ownPass.autocomplete='current-password';
   passLabel.append(ownPass);
-  const requestLink=elem('button','Send verification link');
+  const requestLink=elem('button','Send verification link','driver-detail-save');
   requestLink.type='submit';
   const checkLink=elem('button','I verified my email');
   checkLink.type='button';
   checkLink.hidden=true;
   const emailStatus=elem('p','','profile-v24-status');
   emailStatus.setAttribute('role','status');
-  emailForm.append(emailLabel,passLabel,requestLink,checkLink,emailStatus);
-  emailLink.append(emailHead,emailInfo,emailForm);
+  const emailActions=elem('div',null,'driver-detail-actions');
+  emailActions.append(requestLink,checkLink);
+  emailForm.append(emailLabel,passLabel,emailActions,emailStatus);
+  const emailBody=detailSection('Verify your email',null,'driver-detail-email-body');
+  emailInfo.className='driver-detail-hint';
+  emailBody.append(emailInfo,emailForm);
+  emailLink.append(emailHead,emailBody);
   let linking=false;
 
 
   const details = elem('details', null, 'profile-v24-review');
-  const summary = elem('summary','Address and optional documents');
+  const summary = labelRow(elem('summary'),'Address and optional documents','docs');
   const help = elem('p','Submitting changes sends your profile back to admin for review. Calculator, chat and duty access pause until you’re approved again.');
   const privacy = elem('p','Optional masked Aadhaar image only. Hide the first eight digits and any QR code before upload. Do not enter an Aadhaar number. Only you and authorized Call Drivers admins can view it. You can remove it here.');
-  const form = elem('form');
+  const form = elem('form',null,'driver-detail-form driver-detail-docs');
   const home = elem('textarea');
-  const homeLabel = elem('label','Address');
+  const homeLabel = elem('label','Address','driver-detail-field');
+  const addressSection=detailSection('Contact address',null,'driver-detail-address');
+  const documentsSection=detailSection('Optional documents','Choose any image to preview a replacement. Edits are not shared until you submit them.','driver-detail-documents');
+  home.autocomplete='street-address';
+  form.append(addressSection,documentsSection);
   for (const [label, field] of [[homeLabel,home]]) {
     field.required = true; field.minLength = 5; field.maxLength = 400; field.rows = 2;
     label.append(field);
-    form.append(label);
+    addressSection.append(label);
   }
-  const photoInputs = {}, removeFlags = {};
+  const photoInputs = {}, removeFlags = {}, removeLabels = {};
+  const preview=elem('dialog',null,'driver-detail-preview');
+  const previewHeader=elem('header',null,'driver-detail-preview-header');
+  const previewTitle=elem('h3','Saved photo');
+  previewTitle.id='driver-detail-preview-title';
+  preview.setAttribute('aria-labelledby',previewTitle.id);
+  const previewClose=elem('button','Done');previewClose.type='button';previewClose.onclick=()=>preview.close();
+  const previewImage=elem('img');previewImage.alt='';
+  previewHeader.append(previewTitle,previewClose);
+  preview.append(previewHeader,previewImage);
+  let previewUrl='';
+  function clearPreview() {
+    if(previewUrl)URL.revokeObjectURL(previewUrl);
+    previewUrl='';
+    previewImage.removeAttribute('src');
+  }
+  function closePreview() {
+    if(preview.open)preview.close();
+    clearPreview();
+  }
+  preview.addEventListener('close',()=>{if(!preview.open)clearPreview()});
+  function openPreview(title,source,isBlob=false) {
+    if(preview.open) return;
+    clearPreview();
+    if(isBlob)previewUrl=URL.createObjectURL(source);
+    previewTitle.textContent=title;
+    previewImage.alt=title;
+    previewImage.src=isBlob?previewUrl:source;
+    preview.showModal();
+  }
   const docsGrid=elem('div',null,'cd-photo-grid');
-  form.append(docsGrid);
+  documentsSection.append(docsGrid);
   for (const [id, labelText] of Object.entries(names)) {
     const cell=elem('div',null,'cd-photo-grid-item');
     photoInputs[id] = elem('input');
@@ -237,29 +283,48 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       },
     });
     {
-      const rm = elem('label','Remove saved ' + labelText.replace(' (optional)','').toLowerCase());
+      const rm = removeLabels[id] = elem('label','Remove saved ' + labelText.replace(' (optional)','').toLowerCase());
+      rm.hidden=true;
       rm.className = 'profile-remove';
       removeFlags[id] = elem('input');
       removeFlags[id].type = 'checkbox';
       rm.prepend(removeFlags[id]);
-      cell.append(rm);
+      const docActions=elem('div',null,'driver-detail-doc-actions');
+      const view=docViewButtons[id]=elem('button','View saved','driver-detail-link');
+      view.type='button';view.hidden=true;
+      view.setAttribute('aria-label','View saved '+labelText.replace(' (optional)','').toLowerCase());
+      view.onclick=()=>{
+        if(!user || !active(generation,user) || !details.open)return;
+        const bytes=baseline?.identity?.[id] || baseline?.supplemental?.[id];
+        if(bytes)openPreview('Saved '+labelText.replace(' (optional)','').toLowerCase(),new Blob([bytes.toUint8Array()],{type:'image/jpeg'}),true);
+      };
+      docActions.append(view,rm);
+      cell.append(docActions);
     }
   }
   const maskedLabel = elem('label','I confirm the first eight digits and QR code are hidden and agree to share this image with authorized Call Drivers admins.');
   maskedLabel.className = 'profile-remove';
   const masked = elem('input'); masked.type = 'checkbox';
   maskedLabel.prepend(masked); maskedLabel.hidden = true;
-  const submit = elem('button','Submit for review');
+  const submit = elem('button','Submit for review','driver-detail-save');
   const status = elem('p','', 'profile-v24-status');
-  form.append(privacy, maskedLabel, submit);
-  details.append(summary, help, status, form);
+  privacy.className='driver-detail-hint driver-detail-privacy';
+  documentsSection.insertBefore(privacy,docsGrid);
+  documentsSection.append(maskedLabel);
+  form.append(submit);
+  const docsBody=elem('div',null,'driver-detail-body');
+  help.className='driver-detail-hint driver-detail-note';
+  docsBody.append(help,status,form);
+  details.append(summary,docsBody);
   panel.classList.add('profile-v24');
   labelRow(contact.querySelector('summary'),'Manage profile','contact');
   const editContent=elem('div',null,'driver-profile-edit-content');
   const signupOptions=elem('div',null,'driver-profile-edit-grid');
-  const photoSettings=elem('section',null,'driver-profile-photo-edit');
+  const photoSettings=detailSection('Photo','The saved photo is used on your profile and in the admin app.','driver-profile-photo-edit');
   photoSettings.append(avatarRow,avatarStatus);
-  signupOptions.append(photoSettings,usernameForm);
+  const usernameSettings=detailSection('Profile handle',null,'driver-detail-username');
+  usernameSettings.append(usernameForm);
+  signupOptions.append(photoSettings,usernameSettings);
   editContent.append(quota,signupOptions,contact,details);
   editArea.append(editSummary,editContent);
   const work = elem('div',null,'driver-profile-group driver-profile-work');
@@ -290,8 +355,10 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   }
   const accountOptions=elem('div',null,'driver-profile-group driver-profile-account');
   accountOptions.append(editArea,emailLink,managedSignIn);
-  editContent.append(password,passwordStatus);
-  panel.replaceChildren(identityHeader,work,accountOptions,links);
+  const passwordSettings=detailSection('Password','We’ll email a private reset link to your verified account.','driver-detail-password');
+  passwordSettings.append(password,passwordStatus);
+  editContent.append(passwordSettings);
+  panel.replaceChildren(identityHeader,work,accountOptions,links,preview);
   for (const p of [status, avatarStatus, usernameStatus, passwordStatus, quota]) p.setAttribute('role','status');
 
   const ref = (id, ...extra) => doc(db, 'drivers', id, ...extra);
@@ -330,10 +397,13 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   const sayFailure = (target, e, generic = 'Could not save. Reconnect and try again.') =>
     (target.textContent = e?.code ? generic : e?.message || generic);
   function clearReview() {
+    closePreview();
     baseline = null;
     form.reset();
     home.value = '';
     for(const card of Object.values(docCards))card.clear();
+    for(const button of Object.values(docViewButtons))button.hidden=true;
+    for(const label of Object.values(removeLabels))label.hidden=true;
     masked.required = false; maskedLabel.hidden = true;
     form.hidden = true;
   }
@@ -351,6 +421,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     avatarImg.hidden = !photoUrl;
     avatarInitial.hidden = !!photoUrl;
     removeAvatar.hidden = !photoUrl || !!avatarCard.file;
+    viewAvatar.hidden = !photoUrl;
   }
   async function loadAvatar(account, ticket) {
     const revision = ++avatarRevision;
@@ -384,7 +455,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     if (newly) close();
     const before = driver;
     user = account; driver = data;
-    password.hidden=isProvisionedAlias(account.email);
+    passwordSettings.hidden=password.hidden=isProvisionedAlias(account.email);
     managedSignIn.hidden=!data.adminProvisioned;
     emailLink.hidden=!data.adminProvisioned || !isProvisionedAlias(account.email);
     panel.hidden = contact.hidden = false;
@@ -424,6 +495,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       for (const id of Object.keys(names)) {
         const bytes = baseline.identity?.[id] || baseline.supplemental?.[id];
         docCards[id].showSaved(bytes?new Blob([bytes.toUint8Array()],{type:'image/jpeg'}):null);
+        docViewButtons[id].hidden=removeLabels[id].hidden=!bytes;
       }
       form.hidden = false;
       status.textContent = '';

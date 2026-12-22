@@ -1,4 +1,4 @@
-Call Drivers v3.2.9
+Call Drivers v3.3.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -329,3 +329,6 @@ v3.2.8: revised Admin Profile to match the supplied cover/avatar/rounded rows re
 v3.2.9: Admin Settings now includes managed driver username rename and password rotation. The rename atomically changes only the username and live login mapping, preserving the Firebase UID and all history. Managed login never falls back to a cached synthetic alias. Only pre-conversion managed accounts are eligible. Password rotation requires the current password; the client-only Spark app cannot enforce Auth-level admin-only password changes or reset unknown passwords.
 
 Managed driver sign-in: select a currently managed driver from the Admin Settings list before editing. The selection follows the account UID through a username rename; converted/deleted accounts disappear. Both Driver and Admin use the reference-style profile hero and compact editors, and a centered animated connecting screen that stops as soon as authentication responds.
+
+
+v3.3.0: redesigned all Driver Profile interiors, application fields, photo and document rows, contact/account forms and verification controls. Saved photos/documents open in a separate read-only local preview; unsaved choices never update the hero or server. Existing rules, approvals, auth and GPS unchanged.

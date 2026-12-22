@@ -18,17 +18,17 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=3.2.9" />
-    <link rel="stylesheet" href="./photo-upload.css?v=3.2.9" />
-    <link rel="stylesheet" href="./chat.css?v=3.2.9" />
-    <link rel="stylesheet" href="./app-settings.css?v=3.2.9" />
-    <link rel="stylesheet" href="./app-visual.css?v=3.2.9" />
-  <link rel="stylesheet" href="trip.css?v=3.2.9">
+    <link rel="stylesheet" href="./styles.css?v=3.3.0" />
+    <link rel="stylesheet" href="./photo-upload.css?v=3.3.0" />
+    <link rel="stylesheet" href="./chat.css?v=3.3.0" />
+    <link rel="stylesheet" href="./app-settings.css?v=3.3.0" />
+    <link rel="stylesheet" href="./app-visual.css?v=3.3.0" />
+  <link rel="stylesheet" href="trip.css?v=3.3.0">
 <link rel="stylesheet" href="interface.css?v=2">
-    <link rel="stylesheet" href="./read-more.css?v=3.2.9">
-    <link rel="stylesheet" href="./driver-management.css?v=3.2.9" />
-    <script defer src="./read-more.js?v=3.2.9"></script>
-  <link rel="stylesheet" href="./boot-screen.css?v=3.2.9" />
+    <link rel="stylesheet" href="./read-more.css?v=3.3.0">
+    <link rel="stylesheet" href="./driver-management.css?v=3.3.0" />
+    <script defer src="./read-more.js?v=3.3.0"></script>
+  <link rel="stylesheet" href="./boot-screen.css?v=3.3.0" />
 </head>
   <body class="cd-app">
     <main>
@@ -121,21 +121,37 @@
           <section id="managedProfileV24" hidden></section>
           <p id="applicationHint" class="small" role="status" hidden></p>
           <button id="applyDriver" type="button" class="primary" hidden>Apply to be a driver</button>
-          <form id="complete" hidden>
-            <p class="eyebrow">Driver registration</p>
-            <h2>Apply to be a driver</h2>
-            <p class="small" id="contactEmail"></p>
-            <label for="applicationUsername">Choose username</label><input id="applicationUsername" required minlength="3" maxlength="24" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none" autocomplete="off" />
-            <label for="profileName">Full name</label>
-            <input id="profileName" required maxlength="80" autocomplete="name" />
-            <label for="profilePhone">Mobile number</label>
-            <input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" />
-            <div id="verification">
-              <label for="address">Address</label>
-              <input id="address" autocomplete="street-address" minlength="5" maxlength="400" required />
-              <details id="optionalDocs" class="details">
+          <form id="complete" class="driver-detail-form driver-application" hidden>
+            <header class="driver-application-header">
+              <p class="eyebrow">Driver registration</p>
+              <h2>Apply to be a driver</h2>
+              <p class="small" id="contactEmail"></p>
+            </header>
+            <section class="driver-detail-section driver-application-contact" aria-labelledby="application-details-title">
+              <h3 id="application-details-title" class="driver-detail-title">Your details</h3>
+              <div class="driver-application-grid">
+                <div class="driver-detail-field">
+                  <label for="applicationUsername">Choose username</label>
+                  <input id="applicationUsername" required minlength="3" maxlength="24" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none" autocomplete="off" />
+                </div>
+                <div class="driver-detail-field">
+                  <label for="profileName">Full name</label>
+                  <input id="profileName" required maxlength="80" autocomplete="name" />
+                </div>
+                <div class="driver-detail-field">
+                  <label for="profilePhone">Mobile number</label>
+                  <input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" />
+                </div>
+              </div>
+            </section>
+            <div id="verification" class="driver-detail-section">
+              <div class="driver-detail-field">
+                <label for="address">Address</label>
+                <input id="address" autocomplete="street-address" minlength="5" maxlength="400" required />
+              </div>
+              <details id="optionalDocs" class="details driver-application-docs">
                 <summary>Optional licence &amp; photos</summary>
-                <p class="small">You can apply without these uploads. If supplied, they are visible only to you and authorized administrators.</p>
+                <p class="driver-detail-hint">You can apply without these uploads. If supplied, they are visible only to you and authorized administrators.</p>
                 <div class="cd-photo-grid">
                   <input id="portrait" type="file" />
                   <input id="front" type="file" />
@@ -143,20 +159,26 @@
                 </div>
               </details>
             </div>
-            <button class="primary">Submit for approval</button>
-            <button id="cancelApplication" class="flat" type="button">Cancel application</button>
+            <p class="driver-detail-hint driver-detail-note">Calculator, private chat and trips unlock after admin approval.</p>
+            <div class="driver-detail-actions">
+              <button class="primary driver-detail-save">Submit for approval</button>
+              <button id="cancelApplication" class="flat" type="button">Cancel application</button>
+            </div>
             <p id="uploadStatus" class="small" role="status"></p>
-            <p class="small">Calculator, private chat and trips unlock after admin approval.</p>
           </form>
 
           <details id="manage" class="details" hidden>
             <summary>Manage profile</summary>
-            <form id="manageProfile">
-              <label for="manageName">Name</label>
-              <input id="manageName" required maxlength="80" autocomplete="name" />
-              <label for="managePhone">Mobile number</label>
-              <input id="managePhone" type="tel" required maxlength="20" autocomplete="tel" />
-              <button type="submit">Save profile</button>
+            <form id="manageProfile" class="driver-detail-form">
+              <div class="driver-detail-field">
+                <label for="manageName">Name</label>
+                <input id="manageName" required maxlength="80" autocomplete="name" />
+              </div>
+              <div class="driver-detail-field">
+                <label for="managePhone">Mobile number</label>
+                <input id="managePhone" type="tel" required maxlength="20" autocomplete="tel" />
+              </div>
+              <button type="submit" class="driver-detail-save">Save profile</button>
               <p class="small" id="manageStatus" role="status"></p>
             </form>
           </details>
@@ -285,10 +307,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v3.2.9</footer>
+      <footer class="version-footer">v3.3.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=3.2.9').catch(
+      import('./accounts.js?v=3.3.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),
