@@ -42,7 +42,7 @@ test('private driver chat security and duty gates', async (t) => {
   });
   const txSend = (store, to, senderUid, role, rest) => {
     const ref = doc(collection(store, 'driverChats', to, 'messages'));
-    return runTransaction(store, (tx) => tx.set(ref, {
+    return runTransaction(store, async (tx) => tx.set(ref, {
       senderUid, role, text: 'Hi', createdAt: serverTimestamp(), ...rest,
     })).then(() => ref.id);
   };

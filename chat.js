@@ -145,7 +145,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
     try {
       // Transactions fail offline rather than queuing a private send silently.
       // Each retry retains the exact same document ID and recipient.
-      await runTransaction(db, (tx) => {
+      await runTransaction(db, async (tx) => {
         if (opened !== thread || auth.currentUser?.uid !== thread.self ||
             (role === 'admin' && !thread.ready)) throw Error('Thread changed');
         tx.set(ref, { senderUid: thread.self, role, text, createdAt: serverTimestamp() });
