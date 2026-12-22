@@ -327,3 +327,40 @@ select {
 #adminManagedDrivers .managed-driver-check input { width:20px; min-width:20px; height:20px; flex:0 0 20px; padding:0; margin:.25rem 0 0; accent-color:var(--yellow); }
 #adminManagedDrivers textarea { width:100%; box-sizing:border-box; font:inherit; border-radius:.65rem; padding:.65rem; background:var(--surface); color:inherit; border:1px solid var(--line); }
 #adminManagedDrivers button[type="submit"] { min-height:44px; }
+
+/* Photo-forward profile presentation aligned with the Driver app. */
+.admin-profile-layout{position:relative;width:min(100%,760px);margin-inline:auto;min-width:0;--admin-profile-avatar:74px}
+.admin-profile-layout .admin-profile-hero{position:relative;box-sizing:border-box;display:grid;grid-template-columns:var(--admin-profile-avatar) minmax(0,1fr);gap:.55rem 1rem;align-items:center;border-radius:18px;border:1px solid var(--line);padding:1rem;background:var(--surface)}
+.admin-profile-layout .admin-profile-hero[hidden],.admin-profile-layout [hidden]{display:none!important}
+.admin-profile-hero .admin-profile-initials{width:var(--admin-profile-avatar);height:var(--admin-profile-avatar);border:3px solid var(--card-line,var(--line));border-radius:50%;box-sizing:border-box;display:grid;place-items:center;font-size:1.3rem;font-weight:800;color:var(--card-text,var(--ink));background:var(--card,var(--bg))}
+.admin-profile-hero .admin-profile-heading,.admin-profile-edit section{min-width:0}
+.admin-profile-kicker{color:var(--muted);font-size:.66rem;letter-spacing:.12em;font-weight:800;margin:0 0 .25rem}
+.admin-profile-hero h2{font-size:clamp(1.38rem,5vw,2rem);line-height:1.15;margin:0 .1rem .35rem 0}
+.admin-profile-badge{display:inline-flex;border:1px solid var(--card-line,var(--line));border-radius:99px;background:var(--card,var(--bg));color:var(--card-text,var(--ink));padding:.3rem .55rem;font-size:.77rem;font-weight:750}
+.admin-profile-hero #sessionUI{grid-column:1/-1;margin:0;border-top:1px solid var(--line);padding-top:.55rem}
+.admin-profile-hero .session{display:flex;justify-content:space-between;gap:.5rem;align-items:center;min-width:0}
+.admin-profile-hero #sessionName{font-size:.86rem;overflow-wrap:anywhere}
+.admin-profile-hero #logout{min-height:40px}
+.admin-profile-layout .admin-profile-card{border-radius:15px;margin-block:.65rem;border:1px solid var(--line);box-sizing:border-box;min-width:0;padding:.85rem 1rem;background:var(--surface)}
+.admin-profile-card>summary{font-weight:760;cursor:pointer}
+.admin-profile-edit{display:grid;gap:.7rem;margin-top:.75rem}
+.admin-profile-edit section{padding:.65rem;border:1px solid var(--line);border-radius:12px}
+.admin-profile-edit section p.small{margin:.4rem 0}
+.admin-profile-edit section p.small:empty{display:none}
+#adminAccountSettings #adminUsernameForm{display:grid;gap:.4rem;margin:0}
+.admin-profile-handle{display:flex;min-width:0;align-items:center;gap:.4rem}
+.admin-profile-handle span{font-weight:750;color:var(--muted)}
+.admin-profile-handle input{min-width:0;flex:1;font-size:16px}
+.admin-profile-card input,.admin-profile-card textarea{box-sizing:border-box;max-width:100%;min-width:0}
+.admin-profile-card button{min-height:44px}
+.admin-profile-card .cd-photo-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.admin-profile-card .cd-photo-card{min-width:0;margin:0}
+.admin-profile-card .cd-photo-copy{min-width:0;overflow-wrap:anywhere}
+@media(min-width:680px){.admin-profile-edit{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.admin-profile-layout{--admin-profile-avatar:82px}}
+.admin-profile-card button:not(.flat){border:1px solid var(--line);border-radius:10px;padding:.48rem .8rem;background:var(--bg);color:var(--ink);font:inherit;font-size:.86rem;font-weight:700}
+.admin-profile-card button[type=submit]{background:var(--card,var(--bg));color:var(--card-text,var(--ink));border-color:var(--card-line,var(--line))}
+.admin-profile-card button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.admin-profile-card #adminPasswordReset{width:100%}
+.admin-profile-avatar{width:var(--admin-profile-avatar);height:var(--admin-profile-avatar)}
+.admin-profile-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;border:3px solid var(--card-line,var(--line));box-sizing:border-box;background:var(--surface)}
+.admin-profile-hero h2{overflow-wrap:anywhere}

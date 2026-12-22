@@ -1,5 +1,5 @@
-import {createProvisioningAuth,doc,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.2.6';
-import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.2.6';
+import {createProvisioningAuth,doc,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.2.7';
+import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.2.7';
 
 export function normalizeProvisioning(form){
   const username=loginName(form.username);

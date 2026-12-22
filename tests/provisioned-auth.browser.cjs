@@ -63,11 +63,22 @@ async function skipSetup(page){
   try{
     b=await chromium.launch({executablePath:process.env.CHROME_PATH});
     const {page:ops}=await setupPage(b);
+    const opsUsername='ops'+seed;
     await ops.goto(origin+prefix+'admin/#profile');
     await ops.locator('#authForm').waitFor();
     await signIn(ops,adminMail,adminPass);
     await ops.locator('#dashboard').waitFor();
     await skipSetup(ops);
+    await ops.locator('#adminAccountSettings > summary').click();
+    await ops.locator('#adminUsername').fill(opsUsername);
+    await ops.getByRole('button',{name:'Save username',exact:true}).click();
+    await ops.getByText('Username saved. Use your email on a new device.',{exact:true}).waitFor();
+    await ops.locator('#logout').click();
+    await ops.locator('#authForm').waitFor();
+    await signIn(ops,'@'+opsUsername,adminPass);
+    await ops.locator('#dashboard').waitFor();
+    await skipSetup(ops);
+    await ops.locator('#adminDock a[href="#profile"]').click();
     await ops.locator('#adminManagedDrivers > summary').click();
     const form=ops.locator('#adminProvisionDriver');
     for(const [name,value] of Object.entries({username,password:'593218',name:'Demo Driver',phone:'9876543291',home:'15 Demo Home Road'}))
@@ -143,7 +154,7 @@ async function skipSetup(page){
     await signIn(ordinary.page,ordinaryEmail,'ordinary-123');
     await ordinary.page.getByText('Guest account',{exact:true}).first().waitFor();
     assert.equal(await ordinary.page.locator('#calculator').isVisible(),false);
-    console.log('Auth + Firestore emulators: Admin provisioned with six digits without disturbing own session; clean-device username sign-in; Admin rotated password, verified-email conversion preserved UID; blocked driver revoked; regular unverified login only Guest.');
+    console.log('Auth + Firestore emulators: Admin email and saved username sign-in; Admin provisioned with six digits without disturbing own session; clean-device username sign-in; Admin rotated password, verified-email conversion preserved UID; blocked driver revoked; regular unverified login only Guest.');
   }finally{
     await b?.close();
     await new Promise(resolve=>server.close(resolve));

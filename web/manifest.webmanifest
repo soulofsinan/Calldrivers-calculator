@@ -5,8 +5,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#111315",
-  "theme_color": "#111315",
+  "background_color": "#160e15",
+  "theme_color": "#160e15",
   "icons": [
     {
       "src": "calculator-brand.svg",

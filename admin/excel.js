@@ -1,4 +1,4 @@
-import { total, reference } from '../model.js?v=3.2.6';
+import { total, reference } from '../model.js?v=3.2.7';
 
 // A local, uncompressed ZIP container for the fixed Office Open XML parts.
 // No external spreadsheet scripts receive driver names or payment data.

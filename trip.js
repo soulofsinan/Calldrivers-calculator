@@ -105,8 +105,7 @@ export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState
    if(trip.customerPhone){const valid=/^\+?[0-9]{10,15}$/.test(trip.customerPhone);const contact=node(valid?'a':'span',trip.customerPhone,'trip-call');if(valid)contact.href='tel:'+trip.customerPhone;const p=node('p','Customer: ');p.append(contact);li.append(p);}
    li.append(node('p','Pickup: '+trip.pickup,'pickup'),node('p','Drop-off: '+trip.dropoff,'dropoff'));
    if(Number.isInteger(trip.amountPaise))header.append(node('strong','₹'+(trip.amountPaise/100).toFixed(2),'fare'));
-   if(trip.amountNotes)li.append(node('p','Amount notes: '+trip.amountNotes));
-   if(trip.notes)li.append(node('p','Notes: '+trip.notes));
+   for(const [field,label] of [['amountNotes','Amount notes: '],['notes','Notes: ']])if(trip[field]){const description=node('p',label+trip[field]);description.dataset.readMore='';description.dataset.readMoreKey='trip:'+id+':'+field;li.append(description);}
    const times=node('details','','trip-times');times.open=role==='admin';times.append(node('summary','Activity history'));
    for(const [key,actor,name] of [['createdAt','createdBy','Offered'],['acceptedAt','acceptedBy','Accepted'],['startedAt','startedBy','Started'],['endedAt','endedBy',trip.status==='rejected'?'Rejected':trip.status==='cancelled'?'Cancelled':'Ended']]){
     if(trip[key]){const by=trip[actor]?(trip[actor]===trip.driverUid?'Driver':'Admin'):'';const line=node('p',name+': '+stamp(trip[key])+' IST','small');if(by)line.append(node('span',' · '+by));times.append(line);}

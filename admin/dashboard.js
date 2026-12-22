@@ -1,19 +1,19 @@
-import {mountProvisionDriver} from './provision-driver.js?v=3.2.6';
-import {mountAdminCalculator} from './calculator.js?v=3.2.6';
-import {mountManualBackup} from './manual-backup.js?v=3.2.6';
-import {mountPushSettings} from '../push-settings.js?v=3.2.6';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.6';
-import {mountTrips} from '../trip.js?v=3.2.6';
-import {mountDataReset} from './reset.js?v=3.2.6';
-import {downloadCustomerCsv} from './customer-export.js?v=3.2.6';
-import {mountAdminChatPage} from './chat-page.js?v=3.2.6';
-import {mountAppSettings} from '../app-settings.js?v=3.2.6';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.2.6';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.2.6';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.6';
-import { mountChat } from '../chat.js?v=3.2.6';
-import { workbook } from './excel.js?v=3.2.6';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.6';
+import {mountProvisionDriver} from './provision-driver.js?v=3.2.7';
+import {mountAdminCalculator} from './calculator.js?v=3.2.7';
+import {mountManualBackup} from './manual-backup.js?v=3.2.7';
+import {mountPushSettings} from '../push-settings.js?v=3.2.7';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.7';
+import {mountTrips} from '../trip.js?v=3.2.7';
+import {mountDataReset} from './reset.js?v=3.2.7';
+import {downloadCustomerCsv} from './customer-export.js?v=3.2.7';
+import {mountAdminChatPage} from './chat-page.js?v=3.2.7';
+import {mountAppSettings} from '../app-settings.js?v=3.2.7';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.2.7';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.2.7';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.7';
+import { mountChat } from '../chat.js?v=3.2.7';
+import { workbook } from './excel.js?v=3.2.7';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.7';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -30,8 +30,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.2.6';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.6';
+} from '../firebase.js?v=3.2.7';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.7';
 import {
   money,
   total,
@@ -42,11 +42,11 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.2.6';
+} from '../model.js?v=3.2.7';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
-const settings=mountAppSettings({app:'admin',requestNotifications:()=>permissionAlerts?.requestPermission(),enableSound:()=>permissionAlerts?.enableSound()});
+const settings=mountAppSettings({app:'admin',onOpenProfile:()=>{location.hash='#profile';},getProfile:()=>({name:$('adminHeroName')?.textContent,avatar:$('adminHeroAvatar')&&!$('adminHeroAvatar').hidden?$('adminHeroAvatar').src:''}),requestNotifications:()=>permissionAlerts?.requestPermission(),enableSound:()=>permissionAlerts?.enableSound()});
 settings.setAccess(false);
 const push=mountPushSettings($('appSettings'),{app,db,role:'admin',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>dispose?auth.currentUser?.uid:null});
 const manualBackup=mountManualBackup($('appSettings'),{app,auth,db,sdk:{EmailAuthProvider,reauthenticateWithCredential,doc,collection,query,orderBy,limit,startAfter,documentId,runTransaction,getDocFromServer,getDocsFromServer,serverTimestamp,Timestamp,GeoPoint}});

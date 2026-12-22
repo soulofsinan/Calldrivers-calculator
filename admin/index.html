@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.2.6" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.2.6" />
+    <link rel="stylesheet" href="../styles.css?v=3.2.7" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.2.7" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,13 +32,15 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.2.6" />
-    <link rel="stylesheet" href="./calculator.css?v=3.2.6" />
-    <link rel="stylesheet" href="../chat.css?v=3.2.6" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.2.6" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.2.6" />
-  <link rel="stylesheet" href="../trip.css?v=3.2.6">
+    <link rel="stylesheet" href="./admin.css?v=3.2.7" />
+    <link rel="stylesheet" href="./calculator.css?v=3.2.7" />
+    <link rel="stylesheet" href="../chat.css?v=3.2.7" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.2.7" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.2.7" />
+  <link rel="stylesheet" href="../trip.css?v=3.2.7">
 <link rel="stylesheet" href="../interface.css?v=2">
+    <link rel="stylesheet" href="../read-more.css?v=3.2.7">
+    <script defer src="../read-more.js?v=3.2.7"></script>
 </head>
   <body class="cd-app">
     <main>
@@ -77,12 +79,27 @@
         </div>
         <p id="accountError" role="status" class="small"></p>
       </section>
-      <section id="adminProfileSession" class="account" hidden><h2>Administrator profile</h2></section>
-<details id="adminAccountSettings" class="account" hidden><summary>Manage admin account</summary><img id="adminPhotoPreview" alt="" hidden><input id="adminPhotoFile" type="file"><div class="cd-photo-actions"><button type="button" id="adminPhotoSave" hidden>Save profile photo</button><button type="button" id="adminPhotoRemove" hidden>Remove saved photo</button></div><p class="small" id="adminPhotoStatus" role="status"></p>
-<form id="adminUsernameForm"><label for="adminUsername">Username</label><input id="adminUsername" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"/><button type="submit">Save username</button></form>
-<p class="small">Use your email and strong password on a new device. This browser remembers your username.</p>
-<button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p></details>
-<details id="adminManagedDrivers" class="account" hidden>
+      <div class="admin-profile-layout">
+        <section id="adminProfileSession" class="account admin-profile-hero" hidden>
+          <div class="admin-profile-avatar"><img id="adminHeroAvatar" alt="" hidden><span id="adminHeroInitials" class="admin-profile-initials" aria-hidden="true">CD</span></div>
+          <div class="admin-profile-heading"><p class="admin-profile-kicker">CALL DRIVERS</p><h2 id="adminHeroName">Profile</h2><span class="admin-profile-badge">CD Admin</span></div>
+        </section>
+        <details id="adminAccountSettings" class="account admin-profile-card" hidden>
+          <summary>Manage profile</summary>
+          <div class="admin-profile-edit">
+            <section aria-label="Profile photo">
+              <img id="adminPhotoPreview" alt="" hidden><input id="adminPhotoFile" type="file">
+              <div class="cd-photo-actions"><button type="button" id="adminPhotoSave" hidden>Save profile photo</button><button type="button" id="adminPhotoRemove" hidden>Remove saved photo</button></div>
+              <p class="small" id="adminPhotoStatus" role="status"></p>
+            </section>
+            <section aria-label="Username and password">
+              <form id="adminUsernameForm"><label for="adminUsername">Username</label><div class="admin-profile-handle"><span aria-hidden="true">@</span><input id="adminUsername" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"/></div><button type="submit">Save username</button></form>
+              <p class="small">Use your email and password on a new device. This browser remembers your username.</p>
+              <button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p>
+            </section>
+          </div>
+        </details>
+<details id="adminManagedDrivers" class="account admin-profile-card" hidden>
   <summary>Managed driver accounts</summary>
   <p class="small">Create a driver login without email. Review the driver's identity first. They can sign in with their username on any device.</p>
   <form id="adminProvisionDriver">
@@ -107,7 +124,8 @@
   </form></details>
 </details>
 <section class="cd-settings-group" id="contactExports" hidden><h3>Export driver contacts</h3><p class="small">Downloads supplied driver names and numbers only. Save the file somewhere private.</p><button id="contactsVcf" class="cd-settings-action" type="button">Download vCard</button> <button id="contactsCsv" class="cd-settings-action" type="button">Download CSV</button><p id="contactsStatus" role="status"></p></section>
-<section id="adminTeam" class="account" hidden><h2>Admin team</h2><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></section>
+<section id="adminTeam" class="account admin-profile-card" hidden><h2>Admin team</h2><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></section>
+      </div>
 <div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Home</span></a>
 <a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Find Drivers</span></a>
 <a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8m-8 5h8m-8 5h4"/></svg><span>Finance</span></a>
@@ -200,11 +218,11 @@
           <div class="pills" id="periodModes"><button data-mode="day">Today</button><button data-mode="month">Monthly</button><button data-mode="custom">Custom</button></div>
           <p class="small" id="range"></p>
           <div id="totals" class="stats"></div>
-          <p class="small">
+          <p class="small" data-read-more>
             Dates use India time. “Marked paid” uses the time an administrator recorded payment. Older
-            payments without a recorded time appear under Calculations. Confirm receipt before marking
-            paid.
+            payments without a recorded time appear under Calculations.
           </p>
+          <p class="small">Confirm receipt before marking paid.</p>
           <h3>Transaction history</h3>
           <div class="pills" id="basisModes"><button data-mode="createdAt">Calculations</button><button data-mode="paidAt">Marked paid</button></div>
           <p id="financeStatus" class="small" role="status"></p>
@@ -238,10 +256,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.2.6</footer>
+      <footer class="version-footer">v3.2.7</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.2.6').catch(
+      import('./dashboard.js?v=3.2.7').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

@@ -24,6 +24,7 @@ function fixture() {
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; }
     setAttribute(name, val) { this.attrs[name] = val; }
+    removeAttribute(name) { delete this.attrs[name]; delete this[name]; }
     showModal() { this.open = true; }
     close() { this.open = false; }
     addEventListener(key, fn) { this.events[key] = fn; }
@@ -93,4 +94,23 @@ test('notification settings guide selects a platform but never requests permissi
   assert.equal(notificationPlatform('Mozilla Macintosh',5), 'apple');
   assert.equal(notificationPlatform('Mozilla Android',5), 'android');
   assert.equal(notificationPlatform('Mozilla Macintosh',0), 'desktop');
+});
+
+test('optional Profile row uses a real callback and follows account access', () => {
+  const { gear, body, d } = fixture();
+  let profiles = 0;
+  const settings = mountAppSettings({ app:'driver',document:d,onOpenProfile:()=>profiles++,getProfile:()=>({name:'Demo',subtitle:'@demo',avatar:'blob:demo'}) });
+  const [dialog] = body.children;
+  const account = dialog.children[1];
+  assert.equal(account.hidden,true);
+  settings.setAccess(true);
+  assert.equal(account.hidden,false);
+  gear.onclick();
+  assert.equal(account.children[0].attrs['aria-label'],'Profile Demo');
+  account.children[0].onclick();
+  assert.equal(dialog.open,false);
+  assert.equal(profiles,1);
+  settings.setAccess(false);
+  assert.equal(account.hidden,true);
+  assert.equal(account.children[0].attrs['aria-label'],'Profile');
 });

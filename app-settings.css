@@ -72,3 +72,167 @@ button.theme.cd-settings-switch {
 }
 .cd-notification-steps { margin:8px 0; padding-inline-start:22px; font-size:14px; line-height:1.4; }
 .cd-notification-steps li+li { margin-top:7px; }
+
+/* Settings uses its own system-style palette; Night mode changes it live. */
+dialog.cd-settings-page {
+  --cs-bg:#f2f2f7;
+  --cs-card:#fff;
+  --cs-fg:#17171b;
+  --cs-secondary:#5b5b66;
+  --cs-divider:#e3e3e8;
+  --cs-action:#1263cf;
+  --cs-knob-off:#7f818e;
+  --cs-knob-on:#238543;
+  background:var(--cs-bg);
+  color:var(--cs-fg);
+  border-color:var(--cs-divider);
+  padding:20px clamp(13px,4vw,24px);
+  width:min(94vw,550px);
+  overscroll-behavior:contain;
+}
+:root[data-theme=dark] dialog.cd-settings-page {
+  --cs-bg:#000;
+  --cs-card:#1c1c1e;
+  --cs-fg:#f5f5f7;
+  --cs-secondary:#aeaeb6;
+  --cs-divider:#38383b;
+  --cs-action:#70b3ff;
+  --cs-knob-off:#55555c;
+  --cs-knob-on:#258743;
+}
+.cd-settings-page .cd-settings-header {
+  display:grid;
+  gap:4px;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  margin:2px 0 17px;
+}
+.cd-settings-page .cd-settings-header h2 {
+  grid-row:2;
+  grid-column:1/-1;
+  font-size:clamp(34px,9vw,43px);
+  line-height:1.03;
+  font-weight:780;
+  letter-spacing:-.043em;
+}
+.cd-settings-page .cd-settings-done {
+  grid-row:1;
+  grid-column:2;
+  border:0;
+  background:transparent;
+  color:var(--cs-action);
+  font-size:1rem;
+  font-weight:700;
+  min-width:48px;
+  padding:4px 8px;
+}
+.cd-settings-page .cd-settings-group {
+  background:var(--cs-card);
+  color:var(--cs-fg);
+  border:0;
+  border-radius:16px;
+  margin:0 0 12px;
+  padding:11px 13px;
+}
+.cd-settings-page .cd-settings-group h3 {
+  color:var(--cs-secondary);
+  font-size:.7rem;
+  font-weight:660;
+  letter-spacing:.05em;
+  margin:0 0 3px;
+}
+.cd-settings-page .cd-settings-notification-title {
+  display:flex; align-items:center; gap:9px; min-height:39px;
+}
+.cd-settings-page .cd-settings-row {
+  display:flex;
+  min-height:48px;
+  min-width:0;
+  align-items:center;
+  gap:10px;
+  justify-content:space-between;
+}
+.cd-setting-label {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:9px;
+  color:var(--cs-fg);
+  font-size:.94rem;
+  font-weight:540;
+  overflow-wrap:anywhere;
+}
+.cd-setting-icon {
+  width:30px; height:30px; flex:0 0 30px;
+  display:inline-grid; place-items:center;
+  border-radius:8px;
+  background:#55586a;
+  color:#fff;
+}
+.cd-setting-icon svg { width:21px; height:21px; }
+.cd-setting-icon--moon { background:#5351aa; }
+.cd-setting-icon--bell { background:#bb3445; }
+.cd-setting-icon--help { background:#255dba; }
+.cd-setting-icon--pin { background:#277244; }
+.cd-setting-icon--account { background:#59657c; }
+.cd-settings-page .cd-settings-link {
+  width:100%; text-align:start; padding:0;
+  cursor:pointer; border:0; background:transparent; color:var(--cs-fg);
+}
+.cd-settings-page summary.cd-settings-link { list-style:none; }
+.cd-settings-page summary.cd-settings-link::-webkit-details-marker { display:none; }
+.cd-settings-page .cd-settings-link::after {
+  content:""; width:8px; height:8px; flex:0 0 8px;
+  margin-inline-end:3px; transform:rotate(-45deg);
+  border-right:2px solid var(--cs-secondary);
+  border-bottom:2px solid var(--cs-secondary);
+}
+.cd-settings-page details[open] > summary.cd-settings-link::after { transform:rotate(45deg); }
+.cd-settings-account { min-height:62px; }
+.cd-settings-account-subtitle {
+  display:block; font-size:.77rem; line-height:1.35; color:var(--cs-secondary); font-weight:400;
+}
+.cd-settings-page .cd-settings-note,
+.cd-settings-page .cd-settings-group .small,
+.cd-settings-page .chat-alert-status { color:var(--cs-secondary); font-size:.79rem; }
+.cd-settings-page .cd-notification-guide { border-color:var(--cs-divider); }
+.cd-settings-page .cd-notification-platform {
+  background:var(--cs-bg); color:var(--cs-fg); border-color:var(--cs-divider);
+}
+.cd-settings-page .cd-settings-switch::before { background:var(--cs-knob-off); }
+.cd-settings-page .cd-settings-switch[aria-checked='true']::before { background:var(--cs-knob-on); }
+.cd-settings-page .chat-alert-controls button {
+  min-height:48px; color:var(--cs-fg); font-weight:540; border-color:var(--cs-divider);
+}
+.cd-settings-page .chat-alert-controls button::after {
+  background:radial-gradient(circle at 15px 15px,#fff 0 11px,transparent 12px),var(--cs-knob-off);
+}
+.cd-settings-page .chat-alert-controls button[aria-pressed=true]::after {
+  background:radial-gradient(circle at 36px 15px,#fff 0 11px,transparent 12px),var(--cs-knob-on);
+}
+.cd-settings-page .chat-alert-controls button:last-child::after {
+  width:8px;height:8px;margin-inline-end:3px;transform:rotate(-45deg);background:none;
+  border-radius:0;border-right:2px solid var(--cs-secondary);border-bottom:2px solid var(--cs-secondary);
+}
+.cd-settings-page .cd-settings-action {
+  background:var(--cs-bg);color:var(--cs-action);border-color:var(--cs-divider);
+  max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+.cd-settings-page .cd-reset-zone { border:1px solid #a94c54; }
+@media(max-width:560px) {
+  dialog.cd-settings-page {
+    width:100%;padding:
+      max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
+      max(14px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+  }
+}
+
+/* Account row adopts the saved profile portrait; no pending upload preview. */
+.cd-settings-account .cd-settings-row{min-height:72px}
+.cd-settings-account-portrait{inline-size:58px;block-size:58px;flex:0 0 58px;position:relative;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:#606d7f}
+.cd-settings-account-portrait .cd-setting-icon{inline-size:100%;block-size:100%;border-radius:50%;display:grid;place-items:center;background:transparent}
+.cd-settings-account-portrait svg{inline-size:29px;block-size:29px}
+.cd-settings-account-portrait img{inline-size:100%;block-size:100%;object-fit:cover}
+.cd-settings-account-portrait [hidden]{display:none!important}
+.cd-settings-account-identity{min-width:0;overflow-wrap:anywhere}
+.cd-settings-account-name{font-size:1.1rem;line-height:1.25;font-weight:750}

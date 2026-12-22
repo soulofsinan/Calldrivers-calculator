@@ -1,0 +1,37 @@
+.cd-description-collapsed,
+.cd-description-preview[hidden] {
+  display: none !important;
+}
+
+.cd-description-preview {
+  overflow-wrap: anywhere;
+}
+
+button.cd-description-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-block-size: 44px;
+  inline-size: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: .15rem .25rem;
+  margin: 0 0 .2rem;
+  border: 0;
+  border-radius: .25rem;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+
+button.cd-description-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

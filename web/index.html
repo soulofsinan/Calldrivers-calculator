@@ -3,33 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111315">
-<meta name="apple-mobile-calculator-brand-capable" content="yes">
-<meta name="apple-mobile-calculator-brand-title" content="CD Calculator">
+<meta name="theme-color" content="#160e15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CD Calculator">
 <title>CD Calculator</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="512x512" href="./calculator-brand-512.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./calculator-brand.svg">
-<link rel="stylesheet" href="./style.css?v=3.2.6">
+<link rel="stylesheet" href="./style.css?v=3.2.7">
+    <link rel="stylesheet" href="../read-more.css?v=3.2.7">
+    <script defer src="../read-more.js?v=3.2.7"></script>
 </head>
 <body>
 <main id="calculator">
-<header><img src="./calculator-brand-512.png" width="54" height="54" alt=""><div><h1>CD Calculator</h1><p>13% calculator · Offline</p></div></header>
-<section class="card">
-<p class="formula">Subtract ₹50 from each amount, then calculate 13%.</p>
-<form>
-<label for="adminCalcAmounts">Amounts (₹)</label>
-<textarea id="adminCalcAmounts" inputmode="decimal" autocomplete="off" aria-describedby="hint adminCalcError" placeholder="730 + 300"></textarea>
-<p id="hint">Separate amounts with +, commas or new lines.</p>
-<p id="adminCalcError" role="alert"></p>
-<div class="actions"><button type="submit">Calculate</button><button id="adminCalcClear" type="button">Clear</button></div>
-</form>
-<div class="result"><span>Total</span><output for="adminCalcAmounts" aria-live="polite">—</output></div>
-<dl id="adminCalcDetails" hidden><div><dt>Gross amount</dt><dd data-calc="gross"></dd></div><div><dt>Deduction</dt><dd data-calc="deduction"></dd></div><div><dt>After deduction</dt><dd data-calc="net"></dd></div></dl>
-</section>
-<p class="note" id="offlineStatus">No login. Nothing saved or sent. Preparing offline access…</p>
-<footer>CALL DRIVERS · v3.2.6</footer>
+<header class="brand">
+  <img src="./calculator-brand-512.png" width="52" height="52" alt="">
+  <div><p class="eyebrow">CALL DRIVERS</p><h1>CD Calculator</h1></div>
+  <span class="badge">13% rate</span>
+</header>
+<div class="workspace">
+  <section class="entry-card" aria-labelledby="entryTitle">
+    <h2 id="entryTitle">Calculate your total</h2>
+    <p class="formula">Subtract ₹50 from each amount, then take 13% of the remainder.</p>
+    <form>
+      <label for="adminCalcAmounts">Amounts (₹)</label>
+      <textarea id="adminCalcAmounts" rows="3" inputmode="decimal" autocomplete="off" aria-describedby="hint adminCalcError" placeholder="730 + 300"></textarea>
+      <p id="hint">Use +, a comma, or a new line between amounts.</p>
+      <p id="adminCalcError" role="alert"></p>
+      <div class="actions">
+        <button type="submit">Calculate <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8M5 4h7v7"/></svg></button>
+        <button id="adminCalcClear" type="button">Clear</button>
+      </div>
+    </form>
+  </section>
+  <section class="summary-card" aria-labelledby="summaryTitle">
+    <div class="result">
+      <h2 id="summaryTitle">Final total</h2>
+      <output for="adminCalcAmounts" aria-live="polite">—</output>
+      <p>Updates as you type</p>
+    </div>
+    <dl id="adminCalcDetails" aria-label="Calculation breakdown" hidden>
+      <div><dt>Gross amount</dt><dd data-calc="gross"></dd></div>
+      <div><dt>Deduction</dt><dd data-calc="deduction"></dd></div>
+      <div><dt>After deduction</dt><dd data-calc="net"></dd></div>
+    </dl>
+  </section>
+</div>
+<p class="note" data-read-more>Calculation guide: Use this calculator for one amount or enter several together. The deduction applies to each entry before the percentage, and the breakdown shows how the final total was calculated.</p>
+<p class="note" id="offlineStatus" role="status">No login. Nothing saved or sent. Preparing offline access…</p>
+<footer>CALL DRIVERS · v3.2.7</footer>
 </main>
-<script type="module" src="./app.js?v=3.2.6"></script>
+<script type="module" src="./app.js?v=3.2.7"></script>
 </body>
 </html>

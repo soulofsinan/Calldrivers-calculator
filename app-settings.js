@@ -38,7 +38,15 @@ const notificationSteps = {
 
 const gear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M10 2.9h4l.6 2.2 1.8 1 2.2-.6 2 3.5-1.6 1.7v2l1.6 1.7-2 3.5-2.2-.6-1.8 1-.6 2.2h-4l-.6-2.2-1.8-1-2.2.6-2-3.5 1.6-1.7v-2L3.4 9l2-3.5 2.2.6 1.8-1z"/></svg>';
 
-export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => {},
+const settingsIcons = {
+  moon:'<path d="M20.6 14.1A8.7 8.7 0 0 1 9.9 3.4a8.9 8.9 0 1 0 10.7 10.7Z"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12c.5 1.2 3.5 1.2 4 0"/>',
+  help:'<circle cx="12" cy="12" r="8.8"/><path d="M9.1 9.1a3 3 0 0 1 5.8 1.1c0 2-3 2.1-3 4m.1 3h.01"/>',
+  pin:'<path d="M19 10a7 7 0 1 0-14 0c0 4 7 10 7 10s7-6 7-10Z"/><circle cx="12" cy="10" r="2.25"/>',
+  account:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/>',
+};
+
+export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => {}, onOpenProfile, getProfile,
   requestNotifications, requestLocation, enableSound, document: d = document }) {
   const opener = d.getElementById('openSettings');
   const node = (type, label, className) => {
@@ -48,6 +56,17 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
     if (type === 'button') el.type = 'button';
     return el;
   };
+  function icon(name) {
+    const el = node('span', null, 'cd-setting-icon cd-setting-icon--' + name);
+    el.setAttribute('aria-hidden','true');
+    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + settingsIcons[name] + '</svg>';
+    return el;
+  }
+  function rowLabel(text, key) {
+    const label = node('span', null, 'cd-setting-label');
+    label.append(icon(key), node('span', text));
+    return label;
+  }
   const dialog = node('dialog', null, 'cd-settings-page');
   dialog.id = 'appSettings';
   dialog.setAttribute('aria-labelledby','cd-settings-title');
@@ -56,7 +75,7 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   const title = node('h2', 'Settings');
   title.id = 'cd-settings-title';
   header.append(title,back);
-  const appearance = node('section', null, 'cd-settings-group');
+  const appearance = node('section', null, 'cd-settings-group cd-settings-appearance');
   const heading = node('h3','Appearance');
   const appearanceRow = node('div', null, 'cd-settings-row');
   const theme = node('button', null, 'theme cd-settings-switch');
@@ -64,14 +83,15 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   theme.setAttribute('role','switch');
   theme.setAttribute('aria-label','Night mode');
   theme.setAttribute('aria-checked', String(d.documentElement.dataset.theme === 'dark'));
-  appearanceRow.append(node('span','Night mode'),theme);
+  appearanceRow.append(rowLabel('Night mode','moon'),theme);
   appearance.append(heading, appearanceRow);
   const alerts = node('section', null, 'cd-settings-group cd-settings-permissions');
   const chatControls = node('div', null, 'cd-settings-chat-controls');
   const chatHelp = node('p', 'Sound and device alerts are optional and only work while the app is open. Your device or browser controls notification permission.', 'cd-settings-note');
   const unavailable = node('p', 'Chat preferences unlock when your account has access to private chat.', 'cd-settings-note');
   const guide = node('details',null,'cd-notification-guide');
-  const guideTitle = node('summary','Notification settings guide');
+  const guideTitle = node('summary',null,'cd-settings-row cd-settings-link');
+  guideTitle.append(rowLabel('Notification settings guide','help'));
   const guideBody = node('div',null,'cd-notification-guide-content');
   const instructions = node('ol',null,'cd-notification-steps');
   const platform = node('select',null,'cd-notification-platform');
@@ -93,16 +113,49 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   guideBody.append(node('p','This web app cannot open system settings. Follow these steps if notifications were denied or the browser did not ask.', 'cd-settings-note'),platformLabel,platform,instructions,
     node('p','Device alerts require Call Drivers to be running; in-app alerts still work without notification permission.', 'cd-settings-note'));
   guide.append(guideTitle,guideBody);
-  alerts.append(node('h3','Notifications'),chatControls,chatHelp,unavailable,guide);
+  const alertTitle = node('h3',null,'cd-settings-notification-title');
+  alertTitle.append(icon('bell'), node('span','Notifications'));
+  alerts.append(alertTitle,chatControls,chatHelp,unavailable,guide);
   const location = node('section', null, 'cd-settings-group');
   let locationHelp, locationButton;
   if (hasLocation) {
     locationHelp = node('p','Your location is optional. Sharing only works while you are on duty. If location access was denied, change it in your phone or browser settings.', 'cd-settings-note');
-    locationButton = node('button','Open Ride', 'cd-settings-action');
+    locationButton = node('button',null, 'cd-settings-row cd-settings-link');
+    locationButton.append(rowLabel('Open Ride','pin'));
     locationButton.hidden = true;
     location.append(node('h3','Location'),locationHelp,locationButton);
   }
-  dialog.append(header, appearance, alerts);
+  dialog.append(header);
+  let accountGroup, refreshProfile = () => {};
+  if (typeof onOpenProfile === 'function') {
+    accountGroup = node('section', null, 'cd-settings-group cd-settings-account');
+    const accountRow = node('button', null, 'cd-settings-row cd-settings-link');
+    const copy = node('span',null,'cd-setting-label');
+    const portrait = node('span',null,'cd-settings-account-portrait');
+    const fallback=icon('account'), avatar=node('img'); avatar.alt=''; avatar.hidden=true;
+    portrait.append(fallback,avatar);
+    const identity=node('span',null,'cd-settings-account-identity');
+    const name=node('strong','Profile','cd-settings-account-name');
+    const role=app === 'admin' ? 'Admin account' : 'Driver account';
+    const subtitle=node('small',role,'cd-settings-account-subtitle');
+    identity.append(name,subtitle);copy.append(portrait,identity);accountRow.append(copy);
+    accountRow.setAttribute('aria-label','Profile');
+    refreshProfile = (visible=true) => {
+      let info={};
+      if(visible && typeof getProfile==='function')try{info=getProfile()||{};}catch{}
+      name.textContent=info.name||'Profile';
+      subtitle.textContent=info.subtitle||role;
+      const src=typeof info.avatar==='string' && info.avatar.startsWith('blob:')?info.avatar:'';
+      avatar.hidden=!src;fallback.hidden=!!src;
+      if(src)avatar.src=src;else avatar.removeAttribute('src');
+      accountRow.setAttribute('aria-label','Profile'+(info.name?' '+info.name:''));
+    };
+    accountRow.onclick = () => { dialog.close(); onOpenProfile(); };
+    accountGroup.append(accountRow);
+    accountGroup.hidden = true;
+    dialog.append(accountGroup);
+  }
+  dialog.append(appearance, alerts);
   if (hasLocation) dialog.append(location);
 
   const start = node('dialog', null, 'cd-settings-intro');
@@ -154,6 +207,7 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
   opener.innerHTML = gear;
   opener.setAttribute('aria-haspopup','dialog');
   function open() {
+    refreshProfile(access);
     if (!dialog.open) dialog.showModal();
   }
   function finishIntro() {
@@ -174,6 +228,7 @@ export function mountAppSettings({ app, hasLocation = false, onOpenRide = () => 
       chatHelp.hidden = !allowed;
       unavailable.hidden = !!allowed;
       if (locationButton) locationButton.hidden = !allowed;
+      if (accountGroup) { accountGroup.hidden = !allowed; if(!allowed)refreshProfile(false); }
       if (!allowed && start.open) {
         introUid = null;
         start.close();
