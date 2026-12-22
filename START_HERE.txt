@@ -134,3 +134,6 @@ v2.5 Guest accounts, alerts and account management
   markers contain message ID, sender role and timestamp, not text or ID data.
   Do not upload unmasked Aadhaar. Real-phone/app-background notification
   behavior requires manual testing.
+
+- Admin and Driver sign-ins now persist on this device across closed windows;
+  use Sign out on shared devices. Revocation still removes admin permissions.

@@ -3,7 +3,6 @@ import {
   initializeAuth,
   browserLocalPersistence,
   indexedDBLocalPersistence,
-  browserSessionPersistence,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   getFirestore,
@@ -23,10 +22,7 @@ const config = {
 export function connect(name) {
   const app = initializeApp(config, name);
   const auth = initializeAuth(app, {
-    persistence:
-      name === 'CD Admin'
-        ? browserSessionPersistence
-        : [browserLocalPersistence, indexedDBLocalPersistence],
+    persistence: [browserLocalPersistence, indexedDBLocalPersistence],
   });
   return { auth, db: getFirestore(app) };
 }

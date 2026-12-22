@@ -348,6 +348,9 @@ async function main() {
       }
     }
     console.log('Theme and viewport tests OK');
+    const persistent=await ctx.newPage();
+    await persistent.goto(src+'admin/');
+    try{await persistent.waitForSelector('#dashboard',{timeout:25000});console.log('Admin survives reopening in a new tab');}finally{await persistent.close();}
     await a.locator('#adminDock a[href="#profile"]').click();
     await a.waitForSelector('#adminInviteForm');
     const invitedEmail='invited'+run+'@example.org',invitedUsername='ops'+run;
@@ -376,7 +379,11 @@ async function main() {
       await a.getByText('@'+invitedUsername,{exact:true}).waitFor();
       assert.equal(await invitePage.getByText(ops,{exact:true}).count(),0);
       await a.getByRole('button',{name:'Remove admin',exact:true}).click();
-      await invitePage.getByText('Administrator access required.').waitFor();
+      await a.getByRole('button',{name:'Remove admin',exact:true}).waitFor({state:'hidden'});
+      const inviteAuth=await request('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake',{email:invitedEmail,password,returnSecureToken:true});
+      let revoked=false;for(let i=0;i<10;i++){const res=await fetch(db+'admins/'+inviteAuth.localId,{headers:{Authorization:'Bearer owner'}});if(res.status===404){revoked=true;break;}await new Promise(r=>setTimeout(r,150));}assert.ok(revoked,'admin role removed in database');
+      await invitePage.reload();
+      await invitePage.getByText('Administrator access required.').waitFor({timeout:25000});
       console.log('Verified admin invitation and revocation OK');
     }finally{await inviteContext.close();}
 

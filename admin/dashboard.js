@@ -82,6 +82,19 @@ async function open(user) {
     },
   );
 }
+async function refreshAdminAccess(){
+  const user=auth.currentUser,token=generation;
+  if(!dispose||!user?.emailVerified)return;
+  try{
+    const role=await runTransaction(db,async tx=>tx.get(doc(db,'admins',user.uid)),{maxAttempts:1});
+    if(token!==generation||auth.currentUser!==user)return;
+    if(!role.exists()){close();$('accountState').textContent='Administrator access required.';show('refreshAccount',true);}
+  }catch(e){
+    if(token===generation&&auth.currentUser===user){close();message('Cannot confirm administrator access. Reconnect and refresh.');show('refreshAccount',true);}
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAdminAccess()});
+setInterval(()=>{if(!document.hidden&&navigator.onLine)void refreshAdminAccess()},30000);
 setup(auth, { open, close, resolveEmail:adminEmail, displaySessionName:()=> 'Administrator', register:async(email,password)=>{if(password.length<10)throw Error('Use at least 10 characters.');const {user}=await createUserWithEmailAndPassword(auth,email.trim().toLowerCase(),password);await sendEmailVerification(user);}, themeKey: 'cd-admin-theme' });
 
 $('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('forgot').hidden=register;};
