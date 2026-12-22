@@ -72,7 +72,14 @@ const server=http.createServer((req,res)=>{
    assert.equal(await panel.locator('#managePhone').inputValue(),'9999999999');
    assert.equal(await panel.locator('#manageName').evaluate(el=>getComputedStyle(el).fontSize),'16px');
    await panel.getByText('Address and optional documents',{exact:true}).click();
-   await panel.getByText('Contact address',{exact:true}).waitFor();
+   const address=panel.locator('#profileAddress');
+   await address.waitFor();
+   assert.equal(await address.inputValue(),'Synthetic Test Address');
+   assert.equal(await panel.getByText('Contact address',{exact:true}).count(),0);
+   assert.equal(await panel.locator('.driver-detail-address label').textContent(),'Address');
+   assert.equal(await address.evaluate(el=>getComputedStyle(el).fontSize),'16px');
+   assert.ok((await address.boundingBox()).height>=84);
+   assert.equal(await address.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
    assert.equal(await panel.getByText(/licence sheet/i).count(),0);
    assert.equal(await panel.locator('.driver-detail-documents input[type=file]').count(),4);
    const edit=panel.locator('.driver-profile-edit-content');
@@ -123,6 +130,10 @@ const server=http.createServer((req,res)=>{
    assert.equal(await panel.locator('#complete').isVisible(),true);
    assert.equal(await panel.locator('#applicationUsername').getAttribute('required'),'');
    assert.equal(await panel.locator('#profilePhone').getAttribute('required'),'');
+   const appAddress=panel.locator('#address');
+   assert.equal(await appAddress.evaluate(el=>el.tagName),'TEXTAREA');
+   assert.equal(await appAddress.getAttribute('maxlength'),'400');
+   assert.equal(await appAddress.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
    await panel.getByText('Optional licence & photos',{exact:true}).click();
    assert.equal(await panel.locator('#complete').getByText(/licence sheet/i).count(),0);
    assert.equal(await panel.locator('#complete').evaluate(el=>el.scrollWidth<=el.clientWidth),true);

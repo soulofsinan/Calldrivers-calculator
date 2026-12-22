@@ -1,4 +1,4 @@
-import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.3.4';
+import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.3.5';
 // The caller supplies the Firebase SDK methods from its existing Firebase module.
 // Access is enforced by Firestore Rules; these state checks only guide the UI.
 const MESSAGE_LIMIT = 1000;

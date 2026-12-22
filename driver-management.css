@@ -355,3 +355,16 @@ main:has(#dutyToggle[aria-pressed=true]) #panel-profile #managedProfileV24 .ride
 #panel-profile #managedProfileV24 .driver-profile-account button.driver-detail-link {
   background:none;border:0;color:var(--driver-profile-link);padding:0 .1rem;
 }
+
+/* One clearly labelled address field, consistent in edit and application. */
+#panel-profile .driver-address-field {
+  gap:8px;margin:0;min-width:0;font-size:15px;font-weight:700;line-height:1.4;
+}
+#panel-profile .driver-address-field textarea {
+  display:block;width:100%;min-width:0;min-height:84px;
+  margin:0;padding:13px 14px;border:1px solid var(--driver-profile-line);
+  border-radius:12px;background:var(--dp-field);color:var(--ink);
+  font:500 16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;resize:vertical;
+}
+#panel-profile .driver-address-field textarea::placeholder {color:var(--muted);font-weight:400}
+#panel-profile .driver-detail-address{padding:0;margin:0}

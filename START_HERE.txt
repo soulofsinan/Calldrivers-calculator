@@ -1,4 +1,4 @@
-Call Drivers v3.3.4
+Call Drivers v3.3.5
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -353,3 +353,8 @@ v3.3.4 App logos
   (yellow calculator) and Driver (yellow driver) icons, login, and loading.
 - Separate manifests retain their install identity. Re-add an existing home-screen
   shortcut if its operating system does not refresh the cached icon.
+
+
+v3.3.5 Admin driver details: address card now uses dedicated responsive padding,
+readable label and value, and wraps long text. Driver editing and application
+use a single labelled multiline address field. Stored addresses unchanged.

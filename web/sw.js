@@ -1,7 +1,7 @@
 // Only anonymous, static CD Calculator files are cached. No driver/admin data.
-const cacheName = 'cd-public-calculator-3.3.4';
+const cacheName = 'cd-public-calculator-3.3.5';
 const root = new URL(self.registration.scope);
-const paths = ['./','./index.html','./style.css?v=3.3.4','./app.js?v=3.3.4','../admin/calculator.js?v=3.3.4','../model.js?v=3.3.4','../read-more.js?v=3.3.4','../read-more.css?v=3.3.4','./manifest.webmanifest?v=3.3.4','./calculator-brand-192.png?v=3.3.4','./calculator-brand-512.png?v=3.3.4'];
+const paths = ['./','./index.html','./style.css?v=3.3.5','./app.js?v=3.3.5','../admin/calculator.js?v=3.3.5','../model.js?v=3.3.5','../read-more.js?v=3.3.5','../read-more.css?v=3.3.5','./manifest.webmanifest?v=3.3.5','./calculator-brand-192.png?v=3.3.5','./calculator-brand-512.png?v=3.3.5'];
 const urls = paths.map(path=>new URL(path,root).href);
 self.addEventListener('install', event => event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);

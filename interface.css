@@ -13,8 +13,8 @@ body.cd-app {
   --card-line:#205740; --card-text:#78f6bb; --amber:#ffd058;
 }
 /* The app identity is distinct from the shared UI theme. */
-body.cd-driver-app {--cd-brand-image:url('./driver-brand-512.png?v=3.3.4')}
-body.cd-admin-app {--cd-brand-image:url('./admin/admin-brand-512.png?v=3.3.4')}
+body.cd-driver-app {--cd-brand-image:url('./driver-brand-512.png?v=3.3.5')}
+body.cd-admin-app {--cd-brand-image:url('./admin/admin-brand-512.png?v=3.3.5')}
 .cd-app #authUI:after {display:none}
 .cd-app .brand-logo {display:block;width:38px;height:38px;object-fit:contain;border-radius:10px;filter:none}
 .cd-app #authUI:before {
@@ -269,7 +269,20 @@ main.driver-dock-open:has(#panel-ride:not([hidden])) {padding:0 0 calc(68px + en
 #dashboard #approvalAction button {width:100%;background:var(--accent);color:var(--on-accent);min-height:52px;font-size:18px;margin:15px 0}
 #dashboard #driverDetails h2 {font-size:26px;letter-spacing:-1px}
 #dashboard #contact .record>p:last-of-type {font-weight:bold;color:var(--accent)}
-#dashboard #identity .record {border:0;padding:8px 0}
+/* Private address has its own card instead of inheriting transaction-row spacing. */
+#dashboard #identity .driver-address-card {
+  display:grid;gap:6px;min-width:0;width:100%;margin:12px 0 16px;
+  padding:16px 18px;border:1px solid var(--line);border-radius:16px;
+  background:var(--surface);color:var(--ink);box-sizing:border-box;
+}
+#dashboard #identity .driver-address-card dt {
+  margin:0;color:var(--muted);font-size:13px;font-weight:650;line-height:1.4;
+}
+#dashboard #identity .driver-address-card dd {
+  margin:0;min-width:0;color:var(--ink);font-size:16px;font-weight:550;
+  line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;
+}
+@media(max-width:359px){#dashboard #identity .driver-address-card{padding:14px 16px}}
 #panel-profile .ride-link:after {content:"";background:radial-gradient(circle at 14px 50%,white 10px,transparent 11px),#62726b}
 main:has(#dutyToggle[aria-pressed=true]) #panel-profile .ride-link:after {background:radial-gradient(circle at 32px 50%,white 10px,transparent 11px),#008642}
 #panel-profile .ride-link:focus-visible {outline-offset:4px}

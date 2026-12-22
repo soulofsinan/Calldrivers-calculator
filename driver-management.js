@@ -1,5 +1,5 @@
-import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.4';
-import {mountPhotoUpload} from './photo-upload.js?v=3.3.4';
+import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.5';
+import {mountPhotoUpload} from './photo-upload.js?v=3.3.5';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -225,13 +225,16 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   const privacy = elem('p','Optional masked Aadhaar image only. Hide the first eight digits and any QR code before upload. Do not enter an Aadhaar number. Only you and authorized Call Drivers admins can view it. You can remove it here.');
   const form = elem('form',null,'driver-detail-form driver-detail-docs');
   const home = elem('textarea');
-  const homeLabel = elem('label','Address','driver-detail-field');
-  const addressSection=detailSection('Contact address',null,'driver-detail-address');
+  home.id='profileAddress';
+  home.placeholder='Enter your full address';
+  const homeLabel = elem('label','Address','driver-detail-field driver-address-field');
+  homeLabel.htmlFor=home.id;
+  const addressSection=elem('section',null,'driver-detail-section driver-detail-address');
   const documentsSection=detailSection('Optional documents','Choose any image to preview a replacement. Edits are not shared until you submit them.','driver-detail-documents');
   home.autocomplete='street-address';
   form.append(addressSection,documentsSection);
   for (const [label, field] of [[homeLabel,home]]) {
-    field.required = true; field.minLength = 5; field.maxLength = 400; field.rows = 2;
+    field.required = true; field.minLength = 5; field.maxLength = 400; field.rows = 3;
     label.append(field);
     addressSection.append(label);
   }

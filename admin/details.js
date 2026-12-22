@@ -1,6 +1,6 @@
-import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.3.4';
-import { $, element, action, card, show } from '../session.js?v=3.3.4';
-import { enabled, approved, stamp, recent } from '../model.js?v=3.3.4';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.3.5';
+import { $, element, action, card, show } from '../session.js?v=3.3.5';
+import { enabled, approved, stamp, recent } from '../model.js?v=3.3.5';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}
@@ -55,7 +55,9 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
         figure.append(element('figcaption', title), photo);
         grid.append(figure);
       }
-      container.replaceChildren(card('Address', data.address || supplemental?.currentAddress || 'Not supplied'));
+      const address=element('dl','','driver-address-card');
+      address.append(element('dt','Address'),element('dd',data.address || supplemental?.currentAddress || 'Not supplied'));
+      container.replaceChildren(address);
       if(grid.childElementCount)container.append(grid);else container.append(element('p','No optional documents uploaded.','small'));
       return true;
     } catch {
