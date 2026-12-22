@@ -24,7 +24,9 @@ const assert=require('node:assert/strict');
       const {mountChat}=await import('/chat.js');
       const auth={currentUser:{uid:'driver'}};
       let receive, n=0;
-      const state=window.state={writes:[],reads:0,permissions:0,stopped:0};
+      const state=window.state={writes:[],reads:0,permissions:0,stopped:0,revoked:[]};
+      const revoke=URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL=(url)=>{state.revoked.push(url);revoke(url);};
       const blobs=new Map(),messages=[];
       const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia=async (...args)=>{
@@ -39,7 +41,7 @@ const assert=require('node:assert/strict');
       const sdk={
         Bytes:{fromUint8Array(a){return {toUint8Array:()=>a};}},
         doc(first,...parts){return parts.length?{path:parts.join('/')}:{id:'m'+(++n),path:'messages/m'+n};},
-        collection:()=>{},query:()=>{},limit:()=>{},orderBy:()=>{},serverTimestamp:()=>null,
+        collection:()=>{},query:()=>{},limit:()=>{},orderBy:()=>{},serverTimestamp:()=>({toDate:()=>new Date('2026-12-22T10:00:00Z')}),
         onSnapshot(...args){receive=args[2];queueMicrotask(()=>refresh());return ()=>{};},
         async getDocFromServer(ref){state.reads++;return {data:()=>blobs.get(ref.path)};},
         async runTransaction(db, handler){
@@ -52,6 +54,16 @@ const assert=require('node:assert/strict');
         },
       };
       function refresh(){receive({metadata:{fromCache:false},docs:messages});}
+      window.repeatSnapshot=refresh;
+      window.seedOlder=()=>{
+        for(let i=0;i<18;i++){
+          const id='old'+i;
+          const createdAt={toDate:()=>new Date('2026-12-22T08:00:00Z')};
+          messages.push({id,metadata:{hasPendingWrites:false},
+            data:()=>({kind:'photo',senderUid:'driver',role:'driver',text:'Photo',createdAt})});
+        }
+        refresh();
+      };
       window.chat=mountChat(document.querySelector('#chat'),{db:{},auth,sdk,role:'driver'});
       window.chat.open('driver');
     });
@@ -60,10 +72,20 @@ const assert=require('node:assert/strict');
     await p.getByRole('button',{name:'Send photo'}).waitFor();
     assert.deepEqual(await p.evaluate(()=>window.state.writes),[]);
     await p.getByRole('button',{name:'Send photo'}).click();
-    await p.getByRole('button',{name:'View photo'}).waitFor();
-    assert.equal(await p.evaluate(()=>window.state.reads),0);
-    await p.getByRole('button',{name:'View photo'}).click();
-    await p.locator('.chat-media-viewer img').waitFor();
+    await p.getByRole('button',{name:'Enlarge chat photo'}).waitFor();
+    assert.equal(await p.evaluate(()=>window.state.reads),1);
+    const bubble=p.locator('.chat-photo-bubble img');
+    await bubble.waitFor();
+    await p.locator('.chat-photo-time').waitFor();
+    const inlineSrc=await bubble.getAttribute('src');
+    await p.evaluate(()=>window.repeatSnapshot());
+    assert.equal(await bubble.getAttribute('src'),inlineSrc);
+    assert.equal(await p.evaluate(()=>window.state.reads),1);
+    await p.getByRole('button',{name:'Enlarge chat photo'}).click();
+    const enlarged=p.locator('.chat-media-viewer img');
+    await enlarged.waitFor();
+    assert.equal(await enlarged.getAttribute('src'),inlineSrc);
+    assert.equal(await p.evaluate(()=>window.state.reads),1);
     await p.getByRole('button',{name:'Close attachment'}).click();
     await p.getByRole('button',{name:'Record voice'}).click();
     await p.getByRole('button',{name:'Stop recording'}).waitFor();
@@ -85,9 +107,18 @@ const assert=require('node:assert/strict');
     assert.ok(state.writes[1].size<250*1024);
     assert.equal(state.writes[3].text,'Voice note');
     assert.ok(state.writes[4].size>0 && state.writes[4].size<350*1024);
+    await p.getByRole('button',{name:'Close attachment'}).click();
+    await p.evaluate(()=>window.seedOlder());
+    assert.equal(await p.locator('.chat-photo-message').count(),19);
+    // Give IntersectionObserver a frame: never fetch the entire off-screen page.
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const fetched=await p.evaluate(()=>window.state.reads);
+    assert.ok(fetched<7,'off-screen photo rows must not eagerly fetch');
     await p.evaluate(()=>window.chat.close());
     assert.equal(await p.locator('.chat-media-viewer audio').count(),0);
+    assert.equal(await p.locator('.chat-photo-bubble img').count(),0);
+    assert.ok(await p.evaluate(url=>window.state.revoked.includes(url),inlineSrc));
     assert.deepEqual(errors,[]);
-    console.log('Chromium: staged JPEG + synthetic voice recording; atomic paths; click-only loads and close cleanup.');
+    console.log('Chromium: staged JPEG + synthetic voice, inline display and timestamp, no duplicate fetch on enlarge/snapshot, bounded viewport reads, and object URLs revoked on close.');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

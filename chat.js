@@ -1,4 +1,4 @@
-import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.0.0';
+import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.1.0';
 // The caller supplies the Firebase SDK methods from its existing Firebase module.
 // Access is enforced by Firestore Rules; these state checks only guide the UI.
 const MESSAGE_LIMIT = 1000;
@@ -93,13 +93,25 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   let opened = null, stop = null, about = '';
   let disposed = false;
   let draft = null, recorder = null, stageRevision = 0, processing = false, starting = false, stageUrl='';
-  let viewUrl='', viewRevision=0, viewOpener=null;
+  let viewUrl='', viewRevision=0, viewOpener=null, viewPhoto=null;
+  const rows=new Map(), photosByNode=new Map(), visiblePhotos=new Set();
+  let photoReads=0;
+  const observer=network.IntersectionObserver ? new network.IntersectionObserver(entries=>{
+    for(const item of entries){
+      const photo=photosByNode.get(item.target);
+      if (!photo || photo.state!=='idle') continue;
+      if(item.isIntersecting)visiblePhotos.add(photo);
+      else visiblePhotos.delete(photo);
+    }
+    pumpPhotos();
+  },{root:transcript,threshold:.1}) : null;
   const sameThread=(thread)=>opened===thread && auth.currentUser?.uid===thread.self;
   const revoke=(url)=>{if(url)network.URL.revokeObjectURL(url);};
   function closeViewer(restore=true){
     ++viewRevision;
     const opener=viewOpener;
     viewOpener=null;
+    viewPhoto=null;
     viewer.hidden=true;
     viewerContent.replaceChildren();
     revoke(viewUrl);viewUrl='';
@@ -132,26 +144,115 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     opened.feedback=kind==='photo'?'Photo ready to send.':'Voice note ready to send.';
     sync();
   }
-  async function openViewer(thread,entryId,message,trigger){
-    if(!sameThread(thread) || !thread.verified || !supportsMedia || !entryId)return;
+  async function getAttachment(thread,entryId,message){
+    const snap=await getDocFromServer(doc(db,'driverChats',thread.uid,'media',entryId));
+    const data=snap.data(), bytes=data?.bytes?.toUint8Array?.();
+    if(data?.kind!==message.kind || data?.senderUid!==message.senderUid ||
+       !validMedia(data.kind,data.mime,bytes?.byteLength)) throw Error('Missing attachment');
+    return new Blob([bytes],{type:data.mime});
+  }
+  function showViewer(trigger){
     closeViewer(false);
-    const revision=viewRevision;
-    const current=()=>sameThread(thread) && thread.verified && revision===viewRevision;
     viewOpener=trigger;
     viewer.hidden=false;
-    viewerContent.textContent='Loading attachment…';
     viewerClose.focus?.({preventScroll:true});
+    return viewRevision;
+  }
+  async function openViewer(thread,entryId,message,trigger){
+    if(!sameThread(thread) || !thread.verified || !supportsMedia || !entryId)return;
+    const revision=showViewer(trigger);
+    const current=()=>sameThread(thread) && thread.verified && revision===viewRevision;
+    viewerContent.textContent='Loading attachment…';
     try{
-      const snap=await getDocFromServer(doc(db,'driverChats',thread.uid,'media',entryId));
+      const data=await getAttachment(thread,entryId,message);
       if(!current())return;
-      const data=snap.data(), size=data?.bytes?.toUint8Array?.();
-      if(data?.kind!==message.kind || data?.senderUid!==message.senderUid ||
-         !validMedia(data.kind,data.mime,size?.byteLength))throw Error('Missing attachment');
-      viewUrl=network.URL.createObjectURL(new Blob([size],{type:data.mime}));
-      viewerContent.replaceChildren(attachmentElement(data.kind,viewUrl));
+      viewUrl=network.URL.createObjectURL(data);
+      viewerContent.replaceChildren(attachmentElement(message.kind,viewUrl));
     }catch{
       if(current())viewerContent.textContent='Attachment unavailable. Check your connection and try again.';
     }
+  }
+  function enlargePhoto(row) {
+    if(!sameThread(row.thread) || !row.thread.verified || row.state!=='loaded' || !row.url)return;
+    showViewer(row.trigger);
+    viewPhoto=row;
+    viewerContent.replaceChildren(attachmentElement('photo',row.url));
+  }
+  function photoLabel(row,text){
+    row.status.textContent=text;
+    row.status.hidden=!text;
+    row.trigger.setAttribute('aria-label',text || 'Enlarge chat photo');
+  }
+  function pumpPhotos(){
+    if(photoReads>=2)return;
+    for(const row of visiblePhotos){
+      visiblePhotos.delete(row);
+      if(photoReads>=2){visiblePhotos.add(row);break;}
+      if(row.state==='idle')void loadPhoto(row);
+    }
+  }
+  async function loadPhoto(row){
+    const current=()=>!row.removed && sameThread(row.thread) && row.thread.verified;
+    if(!current() || !['idle','failed'].includes(row.state))return;
+    if(photoReads>=2){
+      row.state='idle';
+      visiblePhotos.add(row);
+      photoLabel(row,'Photo queued');
+      return;
+    }
+    visiblePhotos.delete(row);
+    observer?.unobserve(row.element);
+    row.state='loading';
+    photoReads++;
+    photoLabel(row,'Loading photo…');
+    try{
+      const blob=await getAttachment(row.thread,row.id,row.message);
+      if(!current())return;
+      row.url=network.URL.createObjectURL(blob);
+      const image=attachmentElement('photo',row.url);
+      image.decoding='async';
+      image.addEventListener('load',()=>{
+        if(!current() || !image.naturalWidth || !image.naturalHeight)return;
+        const pin=transcript.scrollHeight-transcript.scrollTop-transcript.clientHeight<64;
+        const ratio=Math.max(.8,Math.min(1.8,image.naturalWidth/image.naturalHeight));
+        row.trigger.style.setProperty('--photo-ratio',String(ratio));
+        if(pin)transcript.scrollTop=transcript.scrollHeight;
+      },{once:true});
+      image.addEventListener('error',()=>{
+        if(!current() || row.state!=='loaded')return;
+        if(viewPhoto===row)closeViewer(false);
+        revoke(row.url);row.url='';
+        row.state='failed';
+        image.remove();
+        photoLabel(row,'Photo unavailable · Retry');
+      },{once:true});
+      row.trigger.prepend(image);
+      row.state='loaded';
+      photoLabel(row,'');
+    }catch{
+      if(current()){
+        row.state='failed';
+        photoLabel(row,'Photo unavailable · Retry');
+      }
+    }finally{
+      photoReads--;
+      pumpPhotos();
+    }
+  }
+  function untrack(row){
+    row.removed=true;
+    if(row.state){
+      observer?.unobserve(row.element);
+      photosByNode.delete(row.element);
+      visiblePhotos.delete(row);
+      if(viewPhoto===row)closeViewer(false);
+      revoke(row.url);
+    }
+  }
+  function clearRows(){
+    for(const row of rows.values())untrack(row);
+    rows.clear();
+    transcript.replaceChildren();
   }
   viewerClose.addEventListener('click',()=>closeViewer());
   const document = container.ownerDocument;
@@ -266,7 +367,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     const unsubscribe = stop;
     stop = null;
     unsubscribe?.();
-    transcript.replaceChildren();
+    clearRows();
     input.value = '';
     title.textContent = '';
     badge.textContent = 'CD';
@@ -306,7 +407,14 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
         const nearBottom = transcript.childElementCount === 0 ||
           transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 64;
         const oldOffset = transcript.scrollTop;
-        transcript.replaceChildren(...messages.slice().reverse().map((entry) => {
+        const nextIds=new Set(messages.map(entry=>entry.id).filter(Boolean));
+        for(const [id,row] of rows)if(!nextIds.has(id)){
+          untrack(row);
+          row.element.remove();
+          rows.delete(id);
+        }
+        const items=messages.slice().reverse().map((entry) => {
+          if(entry.id && rows.has(entry.id))return rows.get(entry.id).element;
           const m = entry.data();
           const item = node(container, 'li', null, 'chat-message');
           const own = m.senderUid === self;
@@ -314,21 +422,54 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
           const header = node(container, 'strong', own ? 'You' : m.role === 'admin' ? 'Admin' : 'Driver');
           header.className = 'chat-sender';
           const time = m.createdAt?.toDate();
+          const row={element:item};
+          if(entry.id)rows.set(entry.id,row);
+          const photoMessage=supportsMedia && m.kind==='photo' && entry.id;
+          let clock;
           if (time) {
-            const clock = node(container, 'time', new Intl.DateTimeFormat(undefined, {
-              month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+            clock = node(container, 'time', new Intl.DateTimeFormat(undefined, {
+              ...(!photoMessage?{month:'short',day:'numeric'}:{}),hour:'numeric',minute:'2-digit',
             }).format(time));
             clock.dateTime = time.toISOString();
-            header.append(clock);
+            clock.title=time.toLocaleString();
+            if(!photoMessage)header.append(clock);
           }
-          item.append(header, node(container, 'p', m.text, 'chat-text'));
-          if(supportsMedia && Object.hasOwn(ATTACHMENT,m.kind) && entry.id){
-            const display=button(m.kind==='photo'?'View photo':'Load voice note','chat-attachment-button');
-            display.addEventListener('click',()=>void openViewer(thread,entry.id,m,display));
-            item.append(display);
+          item.append(header);
+          if(photoMessage){
+            item.classList.add('chat-photo-message');
+            const trigger=button('','chat-photo-bubble');
+            const status=node(container,'span',null,'chat-photo-state');
+            status.setAttribute('aria-live','polite');
+            trigger.append(status);
+            if(clock){
+              clock.className='chat-photo-time';
+              trigger.append(clock);
+            }
+            item.append(trigger);
+            Object.assign(row,{trigger,status,thread,id:entry.id,message:m,state:'idle',url:''});
+            photoLabel(row,'Load photo');
+            trigger.addEventListener('click',()=>{
+              if(row.state==='loaded')enlargePhoto(row);
+              else void loadPhoto(row);
+            });
+            photosByNode.set(item,row);
+            observer?.observe(item);
+          }else{
+            item.append(node(container,'p',m.text,'chat-text'));
+            if(supportsMedia && m.kind==='voice' && entry.id){
+              const display=button('Load voice note','chat-attachment-button');
+              display.addEventListener('click',()=>void openViewer(thread,entry.id,m,display));
+              item.append(display);
+            }
           }
           return item;
-        }));
+        });
+        if(transcript.insertBefore && messages.every(entry=>entry.id)){
+          for(let index=0;index<items.length;index++){
+            const at=transcript.children[index]||null;
+            if(at!==items[index])transcript.insertBefore(items[index],at);
+          }
+        }else transcript.replaceChildren(...items);
         transcript.scrollTop = nearBottom ? transcript.scrollHeight : oldOffset;
         about = messages.length ? '' : 'No messages yet.';
         sync();
@@ -342,7 +483,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
         thread.feedback = '';
         clearDraft();
         closeViewer(false);
-        transcript.replaceChildren();
+        clearRows();
         input.value = '';
         about = copy.unavailable;
         sync();
@@ -461,6 +602,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     dispose() {
       disposed = true;
       reset();
+      observer?.disconnect();
       network.removeEventListener('online', sync);
       network.removeEventListener('offline', sync);
       network.removeEventListener('keydown',keydown);

@@ -426,26 +426,44 @@ service cloud.firestore {
     function validTripText(d) {
       return d.pickup is string && d.pickup.size() <= 300 && d.pickup.matches('(?s).*[^\\s].*') &&
         d.dropoff is string && d.dropoff.size() <= 300 && d.dropoff.matches('(?s).*[^\\s].*') &&
-        d.notes is string && d.notes.size() <= 1000;
+        d.notes is string && d.notes.size() <= 1000 &&
+        d.customerPhone is string && d.customerPhone.matches('^[+]?[0-9]{10,15}$') &&
+        (d.amountPaise == null || (d.amountPaise is int && d.amountPaise >= 0 && d.amountPaise <= 999999999)) &&
+        d.amountNotes is string && d.amountNotes.size() <= 300;
     }
     function driverTripAccess(uid) { return verified() && own(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data); }
+    function tripGPS(uid) {
+      let p = get(/databases/$(database)/documents/locations/$(uid)).data;
+      let duty = get(/databases/$(database)/documents/availability/$(uid)).data;
+      return p.updatedAt is timestamp && p.updatedAt <= request.time &&
+        p.updatedAt > request.time - duration.value(60,'s') &&
+        p.accuracy is number && p.accuracy >= 0 && p.accuracy <= 100 &&
+        duty.updatedAt is timestamp && duty.updatedAt <= request.time &&
+        duty.updatedAt > request.time - duration.value(60,'s');
+    }
     function validTripMove(d,after) {
       return (admin() && isLiveTrip(d.status) && after.status=='cancelled') ||
         (driverTripAccess(d.driverUid) && (
-         (d.status=='offered' && after.status in ['accepted','rejected']) ||
-         (d.status=='accepted' && after.status in ['started','cancelled']) ||
+         (d.status=='offered' && (after.status=='rejected' || (after.status=='accepted' && tripGPS(d.driverUid)))) ||
+         (d.status=='accepted' && (after.status=='cancelled' || (after.status=='started' && tripGPS(d.driverUid)))) ||
          (d.status=='started' && after.status in ['completed','cancelled'])));
+    }
+    function validTripTimes(before,after) {
+      let changed = after.diff(before).affectedKeys();
+      return after.updatedAt == request.time &&
+        ((after.status == 'accepted' && changed.hasOnly(['status','updatedAt','acceptedAt','acceptedBy']) && after.acceptedBy == request.auth.uid && after.acceptedAt == request.time) ||
+         (after.status == 'started' && changed.hasOnly(['status','updatedAt','startedAt','startedBy']) && after.startedBy == request.auth.uid && after.startedAt == request.time) ||
+         (isTerminalTrip(after.status) && changed.hasOnly(['status','updatedAt','endedAt','endedBy']) && after.endedBy == request.auth.uid && after.endedAt == request.time));
     }
     match /trips/{id} {
       allow read: if admin() || driverTripAccess(resource.data.driverUid);
-      allow create: if admin() && !resetting() && request.resource.data.keys().hasOnly(['driverUid','createdBy','pickup','dropoff','notes','status','createdAt','updatedAt']) &&
+      allow create: if admin() && !resetting() && request.resource.data.keys().hasOnly(['driverUid','createdBy','customerPhone','pickup','dropoff','amountPaise','amountNotes','notes','status','createdAt','updatedAt']) &&
         !own(request.resource.data.driverUid) && enabled(request.resource.data.driverUid) && request.resource.data.createdBy == request.auth.uid &&
         request.resource.data.status=='offered' && validTripText(request.resource.data) &&
         request.resource.data.createdAt==request.time && request.resource.data.updatedAt==request.time &&
         !exists(assignmentPath(request.resource.data.driverUid)) &&
         getAfter(assignmentPath(request.resource.data.driverUid)).data.tripId==id;
-      allow update: if !resetting() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) &&
-        request.resource.data.updatedAt==request.time && validTripMove(resource.data,request.resource.data) &&
+      allow update: if !resetting() && validTripTimes(resource.data,request.resource.data) && validTripMove(resource.data,request.resource.data) &&
         get(assignmentPath(resource.data.driverUid)).data.tripId==id &&
         (isLiveTrip(request.resource.data.status)?getAfter(assignmentPath(resource.data.driverUid)).data.tripId==id:!existsAfter(assignmentPath(resource.data.driverUid)));
       allow delete: if fullResetDeleting();

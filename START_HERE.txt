@@ -1,4 +1,4 @@
-Call Drivers v3.0.0
+Call Drivers v3.1.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -17,6 +17,30 @@ Release checklist
   Admin:  https://soulofsinan.github.io/Calldrivers-calculator/admin/
   Install both separately from the phone browser if desired.
 
+v3.1 Trip management
+- Admin Home > Trips opens the dedicated trip management page. Create a trip
+  with an approved driver, required customer number, pickup and drop-off,
+  optional rupee amount, fare notes and trip notes. Driver readiness is shown
+  next to the name. Offering a trip is not acceptance. The driver receives a
+  foreground banner and Ride badge; the enabled alert sound may also play.
+- Sorting and status filters are folded under Show sorting & filters. The
+  most recent 30 records plus all active trips load first; Load older trips
+  provides further history. Filters apply to loaded rows.
+- Accept and Start require a current GPS fix accurate to 100 m or better,
+  confirmed by Firestore within 60 seconds. Trip activity records server times
+  and authenticated actors for the offer, acceptance, start and end (including
+  rejection/cancellation), plus duration where known. Past legacy timestamps
+  are not invented. The admin can Track on map for accepted/started trips.
+- Active trip GPS refreshes about once per minute while the app is visible,
+  connected and granted precise location; after 2 minutes the focused trip map
+  labels position stale. GPS does not run reliably while the app is closed,
+  locked, backgrounded, or offline. End/cancel releases trip tracking. No GPS
+  trail is retained, only the last shared opted-in location. Keep actual trip
+  communication open and call for urgent jobs until the driver accepts.
+- Chat photos appear inline when visible, with tap-to-enlarge and a timestamp.
+  Voice note playback stays on tap. Photos are private to the assigned chat;
+  Spark limits still apply. No fake read receipts or push are displayed.
+
 Driver workflow and privacy
 - Verify email, claim a username, then submit name, phone, address, portrait,
   licence front and licence back. Photos are re-encoded locally and metadata is
@@ -24,16 +48,14 @@ Driver workflow and privacy
 - Admin selects the driver > Inspect licence and profile, verifies each document,
   then clicks Approve driver. Calculator, profile editing, duty, and private chat
   unlock. Drivers can update name and mobile number without editing the licence.
-- Location is at the bottom. Ready for trip marks the driver available. On the
-  prompt choose Allow to request phone/browser permission, or Not now to be
-  available without GPS. Enable location is available again if permission was
-  skipped or denied. If no phone prompt appears, enable Location Services and
-  check the website's permission. GPS updates are limited to foreground,
-  on-duty use, and stop when going off duty. A locked or closed phone can pause
-  updates. Admin treats availability or position older than 5 minutes as stale.
+- Ready for trip directly asks the device for permission. Drivers can remain
+  available when permission is denied but cannot accept or start a trip without
+  a fresh precise GPS fix. Use the browser or phone Location Services settings
+  to grant precise location. No separate permission button is required.
 - Admin selects one approved driver. Admin can send only while that driver is
   Ready for trip; a driver has only their own thread with Admin and can reply
-  while off duty. No broadcasts, WhatsApp chat integration, or push notifications.
+  while off duty. No broadcasts or WhatsApp chat integration. Foreground alerts
+  work; closed-app push is not enabled on Spark.
 - Block removes active duty/GPS and revokes access. Unblock restores a previous
   review only if one exists. Delete Driver removes the profile and the three
   photos, clears duty/GPS, and leaves a disabled UID tombstone. It does not
@@ -189,7 +211,7 @@ v2.7.1 reliability update
   trails, privacy/retention workflows, and real phone acceptance tests. Closed
   app notifications require push delivery, not just in-page listeners.
 
-v3.0.0 launch features
+v3.1.0 launch features
 - Admin Home > Trips offers a trip to an approved driver. The driver's Ride
   page shows offers, acceptance, rejection, start, completion and cancellation.
   Firestore atomically reserves one active assignment per driver; an admin can

@@ -1,16 +1,16 @@
-import {mountManualBackup} from './manual-backup.js?v=3.0.0';
-import {mountPushSettings} from '../push-settings.js?v=3.0.0';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.0.0';
-import {mountTrips} from '../trip.js?v=3.0.0';
-import {mountDataReset} from './reset.js?v=3.0.0';
-import {mountAdminChatPage} from './chat-page.js?v=3.0.0';
-import {mountAppSettings} from '../app-settings.js?v=3.0.0';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.0.0';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.0.0';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.0.0';
-import { mountChat } from '../chat.js?v=3.0.0';
-import { workbook } from './excel.js?v=3.0.0';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.0.0';
+import {mountManualBackup} from './manual-backup.js?v=3.1.0';
+import {mountPushSettings} from '../push-settings.js?v=3.1.0';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.1.0';
+import {mountTrips} from '../trip.js?v=3.1.0';
+import {mountDataReset} from './reset.js?v=3.1.0';
+import {mountAdminChatPage} from './chat-page.js?v=3.1.0';
+import {mountAppSettings} from '../app-settings.js?v=3.1.0';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.1.0';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.1.0';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.1.0';
+import { mountChat } from '../chat.js?v=3.1.0';
+import { workbook } from './excel.js?v=3.1.0';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.1.0';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -27,8 +27,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.0.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.0.0';
+} from '../firebase.js?v=3.1.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.1.0';
 import {
   money,
   total,
@@ -39,7 +39,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.0.0';
+} from '../model.js?v=3.1.0';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
@@ -119,7 +119,7 @@ setup(auth, { open, close, beforeLogout:()=>push.close(), resolveEmail:adminEmai
 
 $('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('authUI').dataset.authMode=register?'signup':'login';$('forgot').hidden=register;};
 function dashboard(modern) {
-  const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp}});
+  const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},onTrack:uid=>{location.hash='#find/'+encodeURIComponent(uid);}});
   if(modern)trips.open();
   const cleanupAccount=adminAccount(db,auth);
   const cleanupTeam=adminTeam(db,auth);
@@ -137,6 +137,8 @@ function dashboard(modern) {
   const chat = mountChat($('driverChat'), {db,auth,role:'admin',onBack:()=>{chatId='';location.hash='chat';},onRead:(uid,id)=>chatPage.markRead(uid,id),sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp,Bytes,getDocFromServer}});
   let chatId = '';
   const readyNow = (uid) => navigator.onLine && approved(profiles.get(uid)) && recent(availability.get(uid));
+  const isFind=()=>location.hash==='#find'||location.hash.startsWith('#find/');
+  const focusedDriver=()=>[...profiles.keys()].find(uid=>location.hash==='#find/'+encodeURIComponent(uid));
   const openChat = (uid) => {
     const d = profiles.get(uid);
     if (!approved(d) || auth.currentUser?.uid === uid) return;
@@ -164,7 +166,7 @@ function dashboard(modern) {
     if (!loaded) return;
     const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
     const historyOpen = location.hash === '#history' || !!historyUid;
-    const profileOpen=location.hash==='#profile', findOpen=location.hash==='#find';
+    const profileOpen=location.hash==='#profile', findOpen=isFind();
     const chatUid=[...profiles.keys()].find(uid=>approved(profiles.get(uid))&&location.hash==='#chat/'+encodeURIComponent(uid));
     const chatOpen=location.hash==='#chat'||location.hash.startsWith('#chat/');
     show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);
@@ -176,7 +178,7 @@ function dashboard(modern) {
     show('adminChatPage',chatOpen);
     chatPage.render(profiles);
     show('overviewNav', !selectedId);
-    $('overviewNav').querySelector('h2').textContent=findOpen?'Driver locations':'Manage drivers';
+    $('overviewNav').querySelector('h2').textContent=findOpen?'Driver locations':location.hash==='#trips'?'Trip management':'Manage drivers';
     show('report', historyOpen);
     reportStop?.();
     reportStop = null;
@@ -205,6 +207,7 @@ function dashboard(modern) {
     else if (location.hash !== '#home') window.scrollTo(0, 0);
   }
   const current = (uid) => readyNow(uid) && recent(positions.get(uid));
+  const tripCurrent=uid=>current(uid)&&Date.now()-positions.get(uid)?.updatedAt?.toMillis?.()<120000&&positions.get(uid)?.accuracy<=100;
   const fail = (e) => {
     close();
     message('Dashboard unavailable. ' + e.code);
@@ -259,13 +262,16 @@ function dashboard(modern) {
     location.hash = 'home';
   }
   function draw() {
+    trips.setDrivers([...profiles.entries()].filter(([uid,d])=>uid!==auth.currentUser?.uid&&approved(d)).map(([uid,d])=>({uid,name:displayName(d),ready:readyNow(uid)})));
+    trips.setTracking([...positions.entries()].map(([uid,p])=>[uid,{...p,live:tripCurrent(uid)}]));
     if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; location.hash='chat'; }
     if (chatId) chat.setReady(readyNow(chatId));
     chatPage.render(profiles);
     if (!$('report').hidden || location.hash==='#profile'||location.hash.startsWith('#chat')) return;
     page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId), readyNow(selectedId),avatars.get(selectedId));
-    const findOpen=location.hash==='#find';
-    show('findPanel',findOpen);show('fleet',!findOpen&&!selectedId);
+    const findOpen=isFind();
+    const tripOpen=location.hash==='#trips',focus=focusedDriver();
+    show('findPanel',findOpen);show('allDriverMap',!!focus);show('fleet',!findOpen&&!selectedId&&!tripOpen);show('tripPanel',tripOpen&&!selectedId);
     if(findOpen)map?.invalidateSize();
     const active = [...profiles.keys()].filter(current);
     $('stats').replaceChildren(
@@ -279,6 +285,7 @@ function dashboard(modern) {
     markers?.clearLayers();
     const bounds = [];
     for (const [uid, d] of profiles) {
+      if(findOpen&&focus&&uid!==focus)continue;
       const filter=$('driverReadiness').value;
       if(!findOpen && !selectedId && ((filter==='ready'&&!readyNow(uid))||(filter==='offline'&&(!approved(d)||readyNow(uid)))||(filter==='pending'&&d.status!=='pending')||(filter==='blocked'&&d.status!=='blocked')))continue;
       if (!findOpen && (
@@ -290,7 +297,7 @@ function dashboard(modern) {
       ))
         continue;
       const pos = positions.get(uid),
-        live = current(uid),
+        live = focus?tripCurrent(uid):current(uid),
         blocked = !enabled(d.status);
       const label = blocked ? 'Blocked' : !approved(d) ? 'Awaiting review' : readyNow(uid) ? 'Ready for trip' : 'Off duty or offline';
       const item = card(
@@ -341,14 +348,14 @@ function dashboard(modern) {
     if (!$('drivers').childElementCount) $('drivers').textContent = 'No matching drivers.';
     if (!bounds.length) firstFix = true;
     if (map && bounds.length && firstFix) {
-      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: focus?16:14 });
       firstFix = false;
     }
     $('mapStatus').textContent = !navigator.onLine
       ? 'Offline. Showing last received updates.'
       : bounds.length
-        ? bounds.length + ' shared positions · Grey markers are stale · IST'
-        : 'No shared positions to show.';
+        ? (focus?displayName(profiles.get(focus))+' · '+(tripCurrent(focus)?'Location live':'Last seen · GPS stale') : bounds.length + ' shared positions · Grey markers are stale')+' · IST'
+        : focus?'No GPS available for this driver. Contact driver.':'No shared positions to show.';
   }
   function drawReport() {
     const sums = { paid: 0, pending: 0 };
@@ -487,7 +494,6 @@ function dashboard(modern) {
           new Option([displayName(driver), driver.phone].filter(Boolean).join(' · '), d.id),
         );
       }
-      trips.setDrivers([...profiles.entries()].filter(([uid,d])=>uid!==auth.currentUser?.uid&&approved(d)).map(([uid,d])=>({uid,name:displayName(d)})));
       $('driver').value = selected;
       // A deleted driver must not silently switch this report to the entire fleet.
       if(selected&&!profiles.has(selected)&&loaded&&!$('report').hidden){
@@ -514,10 +520,10 @@ function dashboard(modern) {
     draw();
   },()=>{}) : null;
   const locationStop = onSnapshot(
-    collection(db, 'locations'),
+    collection(db, 'locations'), {includeMetadataChanges:true},
     (snap) => {
       positions.clear();
-      snap.forEach((d) => positions.set(d.id, d.data()));
+      if(!snap.metadata.fromCache)snap.forEach((d) => positions.set(d.id, d.data()));
       draw();
     },
     fail,

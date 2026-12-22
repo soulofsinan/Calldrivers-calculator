@@ -73,3 +73,21 @@ test('a reopened page clears old duty without resuming it',async()=>{
 test('a fix arriving after the app is hidden is not transmitted',async()=>{
  const {gps,data,controls,requests,document}=await build();gps.open();controls.dutyToggle.onclick();await flush();document.hidden=true;requests[0].success(point());await flush();assert.ok(!data.has('locations/driver'));
 });
+test('trip GPS requires precise confirmed location and terminal state clears it',async()=>{
+ const {gps,data,controls,requests,ticks,document}=await build();gps.open();
+ const gate=gps.ensureTripLocation();assert.equal(requests.length,1);assert.equal(data.size,0);
+ requests[0].success(point());assert.equal(await gate,true);assert.ok(data.has('locations/driver'));
+ gps.onTripState('accepted');assert.equal(controls.dutyToggle.disabled,true);document.hidden=true;await ticks.filter(Boolean).at(-1)();assert.equal(requests.length,1);
+ document.hidden=false;gps.onTripState('completed');await flush();assert.equal(data.size,0);assert.equal(controls.dutyToggle.disabled,false);
+});
+test('trip GPS rejects denied/stale/imprecise fixes before writing',async()=>{
+ const {gps,data,requests}=await build();gps.open();
+ let gate=gps.ensureTripLocation();requests[0].error({code:1});await assert.rejects(gate,/location/i);
+ gate=gps.ensureTripLocation();requests[1].success({...point(),timestamp:Date.now()-90000});await assert.rejects(gate,/location/i);
+ gate=gps.ensureTripLocation();const fix=point();fix.coords.accuracy=200;requests[2].success(fix);await assert.rejects(gate,/location/i);assert.equal(data.size,0);
+});
+test('failed acceptance clears provisional tracking, and signout ignores late GPS',async()=>{
+ const {gps,data,requests,controls}=await build();gps.open();let gate=gps.ensureTripLocation();requests[0].success(point());await gate;
+ gps.onTripMoveFailed();await flush();assert.equal(data.size,0);assert.equal(controls.dutyToggle.disabled,false);
+ gate=gps.ensureTripLocation();gps.end();requests[1].success(point());await assert.rejects(gate,/foreground/i);assert.equal(data.size,0);
+});

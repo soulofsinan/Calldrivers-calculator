@@ -89,7 +89,7 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
       if (!active(t) || !soundDesired || revision !== soundRevision) return false;
       soundOn = audio.state === 'running';
       if (explain) status.textContent = soundOn
-        ? 'Chat sound is on while this app is open.' : 'Chat sound will try to start on your next interaction.';
+        ? role==='driver'?'Chat and trip alert sound is on while this app is open.':'Chat sound is on while this app is open.' : 'Chat sound will try to start on your next interaction.';
       if (preview) ring();
       return soundOn;
     } catch {
@@ -312,7 +312,7 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     } else void requestPermission();
   });
   close();
-  return {open,close,requestPermission,enableSound,dispose(){
+  return {open,close,requestPermission,enableSound,playAlert(){if(active(token))ring();},dispose(){
     close();disposed=true;parent.replaceChildren();
     network.removeEventListener('click',resumeOnInteraction);
     network.removeEventListener('keydown',resumeOnInteraction);

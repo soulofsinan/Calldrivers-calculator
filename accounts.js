@@ -1,11 +1,11 @@
-import {mountPushSettings} from './push-settings.js?v=3.0.0';
-import {mountTrips} from './trip.js?v=3.0.0';
-import { driverNavigation } from './navigation.js?v=3.0.0';
-import { mountAppSettings } from './app-settings.js?v=3.0.0';
-import { mountChatNotifications } from './chat-notifications.js?v=3.0.0';
-import { mountChat } from './chat.js?v=3.0.0';
-import { saveNumbered } from './numbered.js?v=3.0.0';
-import './calculator.js?v=3.0.0';
+import {mountPushSettings} from './push-settings.js?v=3.1.0';
+import {mountTrips} from './trip.js?v=3.1.0';
+import { driverNavigation } from './navigation.js?v=3.1.0';
+import { mountAppSettings } from './app-settings.js?v=3.1.0';
+import { mountChatNotifications } from './chat-notifications.js?v=3.1.0';
+import { mountChat } from './chat.js?v=3.1.0';
+import { saveNumbered } from './numbered.js?v=3.1.0';
+import './calculator.js?v=3.1.0';
 import {
   connect,
   supportsProfiles,
@@ -19,13 +19,13 @@ import {
   limit,
   orderBy,
   where,
-  onSnapshot,
+  onSnapshot, getDocsFromServer, startAfter,
   serverTimestamp, setDoc, deleteDoc, Bytes,
-} from './firebase.js?v=3.0.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=3.0.0';
-import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.0.0';
-import { locationSharing } from './location.js?v=3.0.0';
-import { onboarding, resolveEmail } from './profile.js?v=3.0.0';
+} from './firebase.js?v=3.1.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=3.1.0';
+import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.1.0';
+import { locationSharing } from './location.js?v=3.1.0';
+import { onboarding, resolveEmail } from './profile.js?v=3.1.0';
 
 const { app, auth, db } = connect('CD Drivers');
 const settings = mountAppSettings({app:'driver', hasLocation:false,
@@ -37,9 +37,10 @@ settings.setAccess(false);
 const push=mountPushSettings($('appSettings'),{app,db,role:'driver',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>active?auth.currentUser?.uid:null});
 const chat = mountChat($('driverChat'), {db,auth,role:'driver', onBack:()=>navigation.select(previousChatPage), sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp,Bytes,getDocFromServer}});
 const gps = locationSharing(db, auth);
-const trips=mountTrips($('driverTrips'),{db,auth,role:'driver',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp}});
+const trips=mountTrips($('driverTrips'),{db,auth,role:'driver',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},ensureTripLocation:gps.ensureTripLocation,onTripState:gps.onTripState,onMoveFailed:gps.onTripMoveFailed,onOffer:id=>{const banner=$('tripOfferBanner');banner.hidden=!id||navigation.current==='ride';$('tab-ride').classList.toggle('trip-unread',!!id);if(id){try{const key='cd-last-trip-offer:'+auth.currentUser.uid;if(localStorage.getItem(key)!==id){localStorage.setItem(key,id);alerts.playAlert();}}catch{/* Visual alert remains available. */}}}});
 const profile = onboarding(db, auth);
 const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
+  $('tripOfferBanner').hidden=page==='ride'||!$('tab-ride').classList.contains('trip-unread');
   if (previous === 'chat') chat.close();
   if (previous === 'profile') profile.onLeave();
   if (page === 'chat' && active) {
@@ -49,6 +50,7 @@ const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
   show('reset', active && page === 'finance');
   history();
 });
+$('tripOfferBanner').onclick=()=>navigation.select('ride');
 const alerts = mountChatNotifications($('chatAlerts'), {
   db, auth, role: 'driver', controlsParent: settings.chatControls, sdk: { collection, doc, onSnapshot },
   onOpen: () => navigation.select('chat'),
