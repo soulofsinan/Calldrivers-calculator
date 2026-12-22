@@ -377,3 +377,38 @@ select {
 #adminProfileSignout #logout{background:none;border:0;text-align:left}
 .admin-profile-layout :is(button,summary):focus-visible{outline:2px solid var(--profile-link);outline-offset:-2px}
 @media(min-width:550px){.admin-profile-edit{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.cd-managed-credentials details + details {margin-block-start:.4rem}
+.cd-managed-credentials summary {padding-block:.7rem;cursor:pointer;font-weight:650}
+.cd-managed-credentials form {display:grid;gap:.65rem;padding:.2rem 0 .85rem}
+.cd-managed-credentials form label {display:grid;gap:.3rem}
+.cd-managed-credentials [role="status"]:empty {display:none}
+
+/* The authenticated session is mounted here; fallback login keeps its own sign out. */
+.admin-profile-layout:not(:has(#adminProfileSession:not([hidden]))) #adminProfileSignout{display:none}
+.admin-profile-edit{--editor-pad:.7rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.9rem;margin:.1rem .75rem 0;padding:.85rem 0 1rem;border-top:1px solid var(--profile-line)}
+.admin-editor-group{border-radius:12px;min-width:0;background:var(--profile-bg)}
+.admin-editor-group h3{font-size:.73rem;color:var(--muted);letter-spacing:.055em;text-transform:uppercase;margin:0;padding:.65rem var(--editor-pad) .35rem}
+.admin-editor-group .admin-editor-row,.admin-editor-group #adminPasswordReset{display:flex;align-items:center;gap:.6rem;min-height:49px;width:100%;box-sizing:border-box;text-align:left;padding:.55rem var(--editor-pad);border:0;border-radius:0;background:none;color:var(--ink);font:inherit;font-size:.9rem;font-weight:630}
+.admin-editor-group .admin-editor-danger{color:#ad2e29}
+:root[data-theme=dark] .admin-editor-group .admin-editor-danger{color:#ff9b97}
+.admin-editor-group .cd-photo-card{margin:0;padding:0;border:0;border-radius:0;background:none}
+.admin-editor-group .cd-photo-card .cd-photo-label{min-height:54px;padding:.45rem var(--editor-pad);grid-template-columns:34px minmax(0,1fr) auto;gap:.6rem;border-radius:7px}
+.admin-editor-group .cd-photo-label .cd-photo-copy{gap:.12rem}
+.admin-editor-group .cd-photo-title{font-size:.9rem}
+.admin-editor-group .cd-photo-summary{color:var(--muted);font-weight:500}
+.admin-editor-group .cd-photo-thumb{width:34px;height:34px;background:var(--profile-cover);color:var(--ink)}
+.admin-editor-group .cd-photo-cta{grid-column:3;border-radius:0;background:none;padding:0;color:var(--profile-link);white-space:nowrap}
+.admin-editor-group .cd-photo-discard{width:calc(100% - 2 * var(--editor-pad));margin:0 var(--editor-pad);padding:.25rem 0;border:0;background:none;text-align:left;color:var(--muted);text-decoration:none}
+.admin-editor-actions:has(> :not([hidden])),.admin-editor-username+button{border-top:1px solid var(--profile-line)!important}
+.admin-editor-username summary{list-style:none;cursor:pointer}
+.admin-editor-username summary::-webkit-details-marker{display:none}
+.admin-editor-username summary::after,#adminPasswordReset::after{content:'';flex:0 0 6px;height:6px;margin-inline-start:auto;border-right:1.5px solid var(--muted);border-top:1.5px solid var(--muted);transform:rotate(45deg)}
+.admin-editor-username[open] summary::after{transform:rotate(135deg)}
+#adminUsernameCurrent{margin-inline-start:auto;color:var(--muted);min-width:0;overflow-wrap:anywhere;text-align:right;font-size:.82rem}
+.admin-editor-username summary::after{margin-inline-start:.1rem}
+#adminAccountSettings #adminUsernameForm{padding:0 var(--editor-pad) .65rem}
+.admin-editor-status:not(:empty){margin:.25rem var(--editor-pad) .55rem!important}
+
+.cd-managed-credentials > label {display:block;margin-block:.7rem .25rem;font-weight:650}
+.cd-managed-credentials > select {display:block;width:100%;min-width:0;margin-block:0 .4rem}

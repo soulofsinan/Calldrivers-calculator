@@ -70,6 +70,7 @@ async function skipSetup(page){
     await ops.locator('#dashboard').waitFor();
     await skipSetup(ops);
     await ops.locator('#adminAccountSettings > summary').click();
+    await ops.locator('.admin-editor-username > summary').click();
     await ops.locator('#adminUsername').fill(opsUsername);
     await ops.getByRole('button',{name:'Save username',exact:true}).click();
     await ops.getByText('Username saved. Use your email on a new device.',{exact:true}).waitFor();
@@ -95,10 +96,72 @@ async function skipSetup(page){
     const uid=reservation.fields.uid.stringValue;
     assert.notEqual(uid,admin.localId);
     assert.equal(await ops.locator('#adminManagedDrivers').isVisible(),true);
+    const otherName='other'+seed;
+    for(const [name,value] of Object.entries({username:otherName,password:'805417',name:'Other Managed Driver',phone:'9876543292',home:'15 Other Home Road'}))
+      await form.locator('[name="'+name+'"]').fill(value);
+    await form.locator('[name="reviewed"]').check();
+    await form.getByRole('button',{name:'Create approved driver'}).click();
+    await form.getByRole('status').filter({hasText:'@'+otherName+' is ready'}).waitFor();
+    const otherUid=(await mockOwner(firestore+'usernames/'+otherName,undefined,'GET')).fields.uid.stringValue;
+    await mockOwner(firestore+'drivers/normal-roster-test',{fields:{
+      name:{stringValue:'Ordinary Driver'},username:{stringValue:'normalroster'},email:{stringValue:'ordinary@example.test'},
+      status:{stringValue:'pending'},
+    }},'PATCH');
+    const existing=await setupPage(b);
+    await existing.page.goto(origin+prefix);
+    await signIn(existing.page,username,'593218');
+    await existing.page.locator('#calculator').waitFor();
+    await skipSetup(existing.page);
+    await existing.page.locator('#tab-profile').click();
+    await existing.page.locator('#logout').click();
+    await existing.page.locator('#authForm').waitFor();
+    // Seed an alias left behind by an older client to verify live lookup cannot be bypassed.
+    await existing.page.evaluate(({username,alias})=>localStorage.setItem('cd-login:'+username,alias),{username,alias});
+    const loginUsername='renamed'+seed;
+    await ops.locator('#openSettings').click();
+    const settings=ops.getByRole('dialog',{name:'Settings'});
+    const managed=settings.locator('#adminManagedSelect');
+    const editor=settings.locator('#adminManagedEditor');
+    await managed.locator('option[value="'+uid+'"]').waitFor({state:'attached'});
+    await managed.locator('option[value="'+otherUid+'"]').waitFor({state:'attached'});
+    assert.match(await managed.locator('option[value="'+uid+'"]').innerText(),/Demo Driver .* Approved/);
+    assert.equal(await managed.locator('option').count(),3);
+    assert.equal(await managed.inputValue(),'');
+    assert.equal(await editor.isVisible(),false);
+    await managed.selectOption(uid);
+    const renameDisclosure=settings.getByText('Change a managed driver’s username',{exact:true});
+    const renameForm=settings.locator('#adminRenameDriver');
+    await renameDisclosure.click();
+    await renameForm.locator('[name="next"]').fill('unsaved'+seed);
+    await managed.selectOption(otherUid);
+    await renameDisclosure.click();
+    assert.equal(await renameForm.locator('[name="next"]').inputValue(),'');
+    await managed.selectOption(uid);
+    await renameDisclosure.click();
+    await renameForm.locator('[name="next"]').fill(loginUsername);
+    await renameForm.getByRole('button',{name:'Change driver username'}).click();
+    await renameForm.getByRole('status').filter({hasText:'Username changed to @'+loginUsername}).waitFor();
+    await managed.locator('option[value="'+uid+'"]').filter({hasText:'@'+loginUsername}).waitFor({state:'attached'});
+    assert.equal(await managed.inputValue(),uid);
+    assert.match(await managed.locator('option[value="'+otherUid+'"]').innerText(),new RegExp('@'+otherName));
+    const renamed=await mockOwner(firestore+'usernames/'+loginUsername,undefined,'GET');
+    assert.equal(renamed.fields.uid.stringValue,uid);
+    assert.equal((await mockOwner(firestore+'provisionedLogins/'+loginUsername,undefined,'GET')).fields.alias.stringValue,alias);
+    await signIn(existing.page,username,'593218');
+    await existing.page.locator('#accountError').filter({hasText:'Enter your current driver username'}).waitFor();
+    assert.equal(await existing.page.evaluate(username=>localStorage.getItem('cd-login:'+username),username),null);
+    await signIn(existing.page,alias,'593218');
+    await existing.page.locator('#accountError').filter({hasText:'Enter your current driver username'}).waitFor();
+    await signIn(existing.page,loginUsername,'593218');
+    await existing.page.locator('#calculator').waitFor();
+    await existing.ctx.close();
     const driver=await setupPage(b); // separate browser context, no saved alias
     await driver.page.goto(origin+prefix);
     assert.equal(await driver.page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('cd-login:')).length),0);
     await signIn(driver.page,username,'593218');
+    await driver.page.locator('#accountError').filter({hasText:'Use your registered email once on this device'}).waitFor();
+    assert.equal(await driver.page.locator('#calculator').isVisible(),false);
+    await signIn(driver.page,loginUsername,'593218');
     await driver.page.locator('#calculator').waitFor();
     await skipSetup(driver.page);
     assert.equal(await driver.page.locator('#verifyAgain').isVisible(),false);
@@ -106,16 +169,15 @@ async function skipSetup(page){
     assert.equal(await driver.page.getByRole('button',{name:'Email me a password reset link'}).isVisible(),false);
     assert.equal(await driver.page.getByText('Contact your administrator to change the password.',{exact:false}).isVisible(),true);
     await driver.ctx.close();
-    await ops.locator('#adminManagedDrivers details > summary').click();
-    const rotate=ops.locator('#adminRotateDriver');
-    await rotate.locator('[name="username"]').fill(username);
+    await settings.getByText("Change a managed driver's password",{exact:true}).click();
+    const rotate=settings.locator('#adminRotateDriver');
     await rotate.locator('[name="current"]').fill('593218');
     await rotate.locator('[name="password"]').fill('739581');
     await rotate.getByRole('button',{name:'Change driver password'}).click();
     await rotate.getByRole('status').filter({hasText:'Password changed.'}).waitFor();
     const second=await setupPage(b);
     await second.page.goto(origin+prefix);
-    await signIn(second.page,username,'739581');
+    await signIn(second.page,loginUsername,'739581');
     await second.page.locator('#calculator').waitFor();
     await skipSetup(second.page);
     await second.page.locator('#tab-profile').click();
@@ -138,8 +200,14 @@ async function skipSetup(page){
     const converted=await mockOwner(firestore+'drivers/'+uid,undefined,'GET');
     assert.equal(converted.fields.email.stringValue,ownEmail);
     assert.equal('adminProvisioned' in converted.fields,false);
-    const gone=await fetch(firestore+'provisionedLogins/'+username,{headers:{Authorization:'Bearer owner'}});
+    const gone=await fetch(firestore+'provisionedLogins/'+loginUsername,{headers:{Authorization:'Bearer owner'}});
     assert.equal(gone.status,404);
+    await managed.locator('option[value="'+uid+'"]').waitFor({state:'detached'});
+    assert.equal(await managed.locator('option').count(),2);
+    assert.equal(await managed.inputValue(),'');
+    assert.equal(await editor.isVisible(),false);
+    assert.match(await managed.locator('option[value="'+otherUid+'"]').innerText(),new RegExp('@'+otherName));
+    assert.equal(await rotate.locator('[name="password"]').inputValue(),'');
     await third.page.locator('#tab-profile').click();
     await third.page.getByText('Edit profile',{exact:true}).click();
     assert.equal(await third.page.getByRole('button',{name:'Email me a password reset link'}).isVisible(),true);
@@ -154,7 +222,7 @@ async function skipSetup(page){
     await signIn(ordinary.page,ordinaryEmail,'ordinary-123');
     await ordinary.page.getByText('Guest account',{exact:true}).first().waitFor();
     assert.equal(await ordinary.page.locator('#calculator').isVisible(),false);
-    console.log('Auth + Firestore emulators: Admin email and saved username sign-in; Admin provisioned with six digits without disturbing own session; clean-device username sign-in; Admin rotated password, verified-email conversion preserved UID; blocked driver revoked; regular unverified login only Guest.');
+    console.log('Auth + Firestore emulators: Admin email and saved username sign-in; Admin provisioned with six digits without disturbing own session; Settings listed only managed accounts, followed stable selection and removed converted accounts; Settings renamed managed login, rejected old username, clean-device new username sign-in; Admin rotated password, verified-email conversion preserved UID; blocked driver revoked; regular unverified login only Guest.');
   }finally{
     await b?.close();
     await new Promise(resolve=>server.close(resolve));

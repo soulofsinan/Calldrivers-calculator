@@ -1,0 +1,52 @@
+/* The actual authentication status controls this layer; never impose a timer. */
+.cd-boot{
+  --boot-bg:#faf8f1;--boot-card:#fff;--boot-line:#e3ded2;--boot-road:#ecedef;
+  --boot-dash:#989da6;--boot-ink:#191d26;--boot-muted:#505967;--boot-accent:#9a5b09;
+  position:fixed;inset:0;z-index:1000;display:grid;place-items:center;box-sizing:border-box;
+  padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at center,var(--boot-card),var(--boot-bg) 72%);
+  color:var(--boot-ink);overflow:auto;
+}
+:root[data-theme=dark] .cd-boot{
+  --boot-bg:#111316;--boot-card:#1a1d22;--boot-line:#303540;--boot-road:#16191f;
+  --boot-dash:#69717f;--boot-ink:#f5f5f7;--boot-muted:#b5bdcc;--boot-accent:#ffcf50
+}
+.cd-boot[hidden]{display:none!important}
+.cd-boot-card{
+  box-sizing:border-box;width:min(100%,380px);text-align:center;
+  border:1px solid var(--boot-line);border-radius:25px;padding:clamp(1.25rem,6vw,2rem);
+  background:var(--boot-card);box-shadow:0 20px 64px #0002
+}
+.cd-boot-kicker{display:inline-block;color:var(--boot-muted);font:800 .68rem/1.2 system-ui,sans-serif;letter-spacing:.18em}
+.cd-boot-card p{font-size:clamp(1rem,4.7vw,1.2rem);font-weight:750;line-height:1.35;margin:.9rem 0 .65rem}
+.cd-boot-scene{
+  position:relative;isolation:isolate;height:64px;margin:.9rem auto 0;overflow:hidden;
+  border:1px solid var(--boot-line);border-radius:16px;
+  background:linear-gradient(180deg,var(--boot-card) 0 35%,var(--boot-line) 35% 37%,var(--boot-road) 37%)
+}
+.cd-boot-scene::before{
+  content:"";position:absolute;inset:auto 0 9px;height:2px;
+  background:repeating-linear-gradient(90deg,var(--boot-dash) 0 13px,transparent 13px 25px);opacity:.65
+}
+.cd-boot-car{
+  /* The car's bounding box stays inside the track in both orientations. */
+  display:block;width:56px;height:34px;position:absolute;bottom:12px;left:calc(50% - 28px);
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 38'%3E%3Cellipse cx='32' cy='34' rx='27' ry='3' fill='%230b101c' opacity='.22'/%3E%3Cpath d='M6 27v-7a4 4 0 0 1 3-4l7-2 7-8a5 5 0 0 1 4-2h14a6 6 0 0 1 4 2l9 10 5 2a4 4 0 0 1 2 4v6H6z' fill='%23ffd35a' stroke='%23131924' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='m21 14 6-7h6v7zm15 0V7h5l7 7z' fill='%232d394e'/%3E%3Cpath d='M52 20h7M8 20h4' stroke='%23fff8e0' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='17' cy='28' r='6' fill='%23131924'/%3E%3Ccircle cx='49' cy='28' r='6' fill='%23131924'/%3E%3Cpath d='M17 28h.1m31.9 0h.1' stroke='%23939eac' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.cd-boot-pulse{display:flex;justify-content:center;gap:6px;height:8px;color:var(--boot-accent)}
+.cd-boot-pulse i{width:5px;height:5px;border-radius:50%;background:currentColor}
+@media(prefers-reduced-motion:no-preference){
+  .cd-boot-car{animation:cd-boot-drive 4.8s infinite}
+  .cd-boot-pulse i{animation:cd-boot-breathe 1.25s ease-in-out infinite alternate}
+  .cd-boot-pulse i:nth-child(2){animation-delay:.17s}
+  .cd-boot-pulse i:nth-child(3){animation-delay:.34s}
+}
+@keyframes cd-boot-drive{
+  0%{left:8px;transform:scaleX(1);animation-timing-function:ease-in-out}
+  46%{left:calc(100% - 64px);transform:scaleX(1);animation-timing-function:steps(1,end)}
+  50%{left:calc(100% - 64px);transform:scaleX(-1);animation-timing-function:ease-in-out}
+  96%{left:8px;transform:scaleX(-1);animation-timing-function:steps(1,end)}
+  100%{left:8px;transform:scaleX(1)}
+}
+@keyframes cd-boot-breathe{0%,24%{opacity:.38;transform:translateY(1px)}100%{opacity:1;transform:translateY(-2px)}}
+.cd-boot:not(:has(.cd-boot-card)){text-align:center;font-weight:700;line-height:1.45}

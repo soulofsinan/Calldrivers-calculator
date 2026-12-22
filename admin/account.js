@@ -1,6 +1,6 @@
-import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,deleteField,Bytes} from '../firebase.js?v=3.2.7';
-import {$,attempt,element} from '../session.js?v=3.2.7';
-import {mountPhotoUpload} from '../photo-upload.js?v=3.2.7';
+import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,deleteField,Bytes} from '../firebase.js?v=3.2.9';
+import {$,attempt,element} from '../session.js?v=3.2.9';
+import {mountPhotoUpload} from '../photo-upload.js?v=3.2.9';
 const key='cd-admin-username:';
 const usernamePattern=/^[a-z][a-z0-9_]{2,23}$/;
 export function adminEmail(value) {
@@ -33,7 +33,7 @@ export function adminAccount(db,auth){
   const remember=(before,after)=>{try{if(before&&before!==after)localStorage.removeItem(key+before);if(after)localStorage.setItem(key+after,user.email);}catch{}};
   const savePhoto=$('adminPhotoSave'),removePhoto=$('adminPhotoRemove'),photoStatus=$('adminPhotoStatus');
   const upload=mountPhotoUpload(photoFile,{
-    title:'Profile photo',hint:'Choose a clear, centered photo. Save to apply it.',
+    title:'Profile photo',hint:'',
     shape:'avatar',preview,limit:8000000,onSelect(){syncPhoto();},
   });
   function syncPhoto(){
@@ -51,6 +51,7 @@ export function adminAccount(db,auth){
   };
   const showHeroName=()=>{
     heroName.textContent=old?'@'+old:'Profile';
+    $('adminUsernameCurrent').textContent=old?'@'+old:'Not set';
     heroInitials.textContent=old?old.slice(0,2).toUpperCase():'CD';
   };
   const showPhoto=()=>{

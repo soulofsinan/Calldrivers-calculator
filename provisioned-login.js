@@ -10,7 +10,10 @@ export function makeProvisionedAlias(random=crypto){
 export function driverMayOpen(user){return !!user&&(user.emailVerified===true||isProvisionedAlias(user.email));}
 export async function resolveDriverLogin(value,{db,doc,getDocFromServer,existing}){
   const typed=value.trim();
-  if(typed.includes('@')&&!typed.startsWith('@'))return typed;
+  if(typed.includes('@')&&!typed.startsWith('@')){
+    if(isReservedProvisionedEmail(typed))throw Error('Enter your current driver username to sign in.');
+    return typed;
+  }
   const username=loginName(typed);
   if(!validProvisionedName(username))throw Error('Enter your driver username or registered email.');
   try{
@@ -18,7 +21,15 @@ export async function resolveDriverLogin(value,{db,doc,getDocFromServer,existing
     const alias=map.data()?.alias;
     if(isProvisionedAlias(alias))return alias;
   }catch{/* Older rules do not expose a provisioned login lookup. */}
-  return existing(username);
+  const email=await existing(username);
+  if(isReservedProvisionedEmail(email)){
+    try {
+      if(globalThis.localStorage?.getItem('cd-login:'+username)===email)
+        globalThis.localStorage.removeItem('cd-login:'+username);
+    } catch { /* Storage unavailable; never authenticate a cached synthetic alias. */ }
+    throw Error('Enter your current driver username to sign in.');
+  }
+  return email;
 }
 
 export async function finishVerifiedDriverEmail({db,doc,runTransaction,deleteField},user,stillCurrent){

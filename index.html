@@ -18,16 +18,17 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=3.2.7" />
-    <link rel="stylesheet" href="./photo-upload.css?v=3.2.7" />
-    <link rel="stylesheet" href="./chat.css?v=3.2.7" />
-    <link rel="stylesheet" href="./app-settings.css?v=3.2.7" />
-    <link rel="stylesheet" href="./driver-management.css?v=3.2.7" />
-    <link rel="stylesheet" href="./app-visual.css?v=3.2.7" />
-  <link rel="stylesheet" href="trip.css?v=3.2.7">
+    <link rel="stylesheet" href="./styles.css?v=3.2.9" />
+    <link rel="stylesheet" href="./photo-upload.css?v=3.2.9" />
+    <link rel="stylesheet" href="./chat.css?v=3.2.9" />
+    <link rel="stylesheet" href="./app-settings.css?v=3.2.9" />
+    <link rel="stylesheet" href="./app-visual.css?v=3.2.9" />
+  <link rel="stylesheet" href="trip.css?v=3.2.9">
 <link rel="stylesheet" href="interface.css?v=2">
-    <link rel="stylesheet" href="./read-more.css?v=3.2.7">
-    <script defer src="./read-more.js?v=3.2.7"></script>
+    <link rel="stylesheet" href="./read-more.css?v=3.2.9">
+    <link rel="stylesheet" href="./driver-management.css?v=3.2.9" />
+    <script defer src="./read-more.js?v=3.2.9"></script>
+  <link rel="stylesheet" href="./boot-screen.css?v=3.2.9" />
 </head>
   <body class="cd-app">
     <main>
@@ -74,7 +75,7 @@
         </div>
       </section>
       <section id="account" class="account">
-        <p id="boot">Connecting to Call Drivers…</p>
+        <div id="boot" class="cd-boot" role="status"><div class="cd-boot-card"><span class="cd-boot-kicker" aria-hidden="true">CALL DRIVERS</span><div class="cd-boot-scene" aria-hidden="true"><span class="cd-boot-car"></span></div><p>Connecting to Call Drivers…</p><span class="cd-boot-pulse" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
         <div id="authUI" hidden>
           <h2 id="loginTitle">Sign in to Call Drivers</h2>
           <form id="authForm">
@@ -114,9 +115,8 @@
       </section>
       <section id="driverWorkspace" aria-label="Driver workspace" hidden>
         <section id="chatAlerts" aria-label="Chat notifications" hidden></section>
-        <section id="panel-profile" class="driver-panel" role="tabpanel" aria-labelledby="tab-profile" tabindex="0" hidden>
+        <section id="panel-profile" class="driver-panel driver-profile-shell" role="tabpanel" aria-labelledby="tab-profile" tabindex="0" hidden>
           <h2 class="panel-title">Profile</h2>
-          <div id="profileSession"></div>
           <section id="guestWelcome" hidden class="account"><h3>Welcome to Call Drivers</h3><p>You are signed in as a guest. Applying to work as a driver is optional.</p><button id="guestApply" type="button" class="primary">Apply to be a driver</button></section>
           <section id="managedProfileV24" hidden></section>
           <p id="applicationHint" class="small" role="status" hidden></p>
@@ -160,6 +160,7 @@
               <p class="small" id="manageStatus" role="status"></p>
             </form>
           </details>
+          <div id="profileSession"></div>
         </section>
         <section id="panel-finance" class="driver-panel" role="tabpanel" aria-labelledby="tab-finance" tabindex="0" hidden>
           <h2 class="panel-title">Calculator</h2>
@@ -284,10 +285,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v3.2.7</footer>
+      <footer class="version-footer">v3.2.9</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=3.2.7').catch(
+      import('./accounts.js?v=3.2.9').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

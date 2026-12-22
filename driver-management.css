@@ -72,3 +72,139 @@
 .profile-v24 .profile-avatar-row { display:grid; width:min(100%,430px); gap:4px; margin:12px 0; }
 .profile-v24 .cd-photo-card .cd-photo-label { display:grid; }
 .profile-v24 .cd-photo-grid .profile-remove { margin:7px 2px 0; }
+
+/* Profile follows the Admin app's photo-first account screen. */
+#panel-profile.driver-profile-shell {
+  --driver-profile-bg:#f6f6f6;--driver-profile-cover:#e0e0e0;--driver-profile-row:#fff;
+  --driver-profile-line:#dedede;--driver-profile-link:#286140;
+  --driver-profile-avatar:clamp(92px,26vw,112px);
+  --driver-profile-gutter:clamp(.6rem,3.75vw,1.15rem);
+  width:min(100%,640px);margin-inline:auto;min-width:0;
+}
+:root[data-theme=dark] #panel-profile.driver-profile-shell {
+  --driver-profile-bg:#101010;--driver-profile-cover:#252525;--driver-profile-row:#1b1b1b;
+  --driver-profile-line:#333;--driver-profile-link:#9ce8b4;
+}
+#panel-profile.driver-profile-shell:has(#managedProfileV24:not([hidden])) {
+  border-radius:18px;background:var(--driver-profile-bg);overflow:clip;padding-bottom:.75rem;
+}
+#panel-profile.driver-profile-shell:has(#managedProfileV24:not([hidden])) > .panel-title {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;
+  margin:0;padding:0;
+}
+#panel-profile #managedProfileV24 .profile-v25-header {
+  display:block;position:relative;padding:0 0 .2rem;margin:0 0 1.3rem;border:0;text-align:center;
+}
+#panel-profile #managedProfileV24 .driver-profile-cover {
+  height:clamp(105px,32vw,176px);background:var(--driver-profile-cover);
+}
+#panel-profile #managedProfileV24 .profile-avatar-circle {
+  position:relative;
+  width:var(--driver-profile-avatar);height:var(--driver-profile-avatar);
+  margin:calc(var(--driver-profile-avatar) * -.5) auto .2rem;
+  border:4px solid var(--driver-profile-bg);background:var(--driver-profile-cover);
+  border-radius:50%;color:var(--ink);font-size:1.65rem;
+}
+#panel-profile #managedProfileV24 .profile-avatar-circle img {display:block;object-fit:cover;}
+#panel-profile #managedProfileV24 .driver-profile-hero-edit {
+  display:inline-flex;align-items:center;justify-content:center;min-width:64px;min-height:44px;
+  border:0;background:transparent;color:var(--driver-profile-link);padding:.15rem .6rem;
+  font:inherit;font-weight:730;
+}
+#panel-profile #managedProfileV24 .profile-v25-identity {padding-inline:.65rem;}
+#panel-profile #managedProfileV24 .profile-v25-name {
+  font-size:clamp(1.35rem,5vw,1.85rem);letter-spacing:-.025em;line-height:1.16;
+  overflow-wrap:anywhere;margin:.1rem 0 .28rem;
+}
+#panel-profile #managedProfileV24 .profile-v25-handle {margin:0 0 .35rem;color:var(--muted);font-size:.9rem;}
+#panel-profile #managedProfileV24 .profile-v25-badge,
+#panel-profile #managedProfileV24 .profile-v25-badge.is-approved {
+  display:block;background:transparent;border:0;padding:0;color:var(--muted);
+}
+#panel-profile #managedProfileV24 .profile-v25-badge.is-approved {color:var(--driver-profile-link);}
+#panel-profile .driver-profile-group,
+#panel-profile #profileSession:not(:empty),
+#panel-profile #guestWelcome,
+#panel-profile #complete {
+  margin:.7rem var(--driver-profile-gutter);border-radius:13px;background:var(--driver-profile-row);
+}
+#panel-profile #managedProfileV24 .profile-v25-edit,
+#panel-profile #managedProfileV24 .driver-profile-group > .profile-v24-review {
+  border:0;background:none;border-radius:0;margin:0;padding:0;
+}
+#panel-profile #managedProfileV24 .driver-profile-row {
+  display:flex;align-items:center;justify-content:flex-start;gap:.7rem;
+  min-height:54px;width:100%;max-width:none;padding:.65rem .8rem;cursor:pointer;
+  border:0;border-radius:13px;color:var(--ink);background:none;text-align:start;font-weight:650;
+  list-style:none;line-height:1.3;box-sizing:border-box;
+}
+#panel-profile #managedProfileV24 .driver-profile-row::-webkit-details-marker {display:none;}
+#panel-profile #managedProfileV24 .driver-profile-row::after,
+main:has(#dutyToggle[aria-pressed=true]) #panel-profile #managedProfileV24 .ride-link::after {
+  content:'';margin-inline-start:auto;flex:0 0 7px;width:7px;height:7px;background:none;
+  border:0;border-right:1.5px solid var(--muted);border-top:1.5px solid var(--muted);
+  border-radius:0;transform:rotate(45deg);margin-block:0;display:block;
+}
+#panel-profile #managedProfileV24 details[open]>.driver-profile-row::after {transform:rotate(135deg);}
+#panel-profile #managedProfileV24 .driver-profile-group>:not([hidden]) + :not([hidden]) {
+  border-top:1px solid var(--driver-profile-line);
+}
+#panel-profile #managedProfileV24 .driver-profile-work .ride-link {
+  width:100%;min-height:54px;aspect-ratio:auto;margin:0;padding:.65rem .8rem;border-radius:13px;
+}
+.driver-profile-icon {width:22px;height:22px;flex:0 0 22px;line-height:0;}
+.driver-profile-icon svg {width:100%;height:100%;}
+#panel-profile #managedProfileV24 .driver-profile-edit-content,
+#panel-profile #managedProfileV24 .driver-profile-account > .profile-v24-review[open] > :not(summary) {
+  margin-inline:.8rem;
+}
+#panel-profile #managedProfileV24 .driver-profile-edit-content {
+  border-top:1px solid var(--driver-profile-line);padding:.75rem 0;min-width:0;
+}
+.driver-profile-edit-grid {display:grid;gap:.8rem;}
+.driver-profile-username-field {display:flex;align-items:center;gap:.4rem;min-width:0;}
+.driver-profile-username-field > span {color:var(--muted);font-weight:740;}
+.driver-profile-username-field > input {min-width:0;flex:1 1 100%;}
+#panel-profile #managedProfileV24 .driver-profile-photo-edit,
+#panel-profile #managedProfileV24 .cd-photo-copy,
+#panel-profile #managedProfileV24 form {min-width:0;overflow-wrap:anywhere;}
+#panel-profile #managedProfileV24 .profile-avatar-row {width:100%;margin:0;}
+#panel-profile #managedProfileV24 .driver-profile-account > .profile-v24-hint:not([hidden]) {
+  color:var(--muted);font-size:.82rem;margin:0;padding:.65rem .8rem;
+}
+#panel-profile #managedProfileV24 .driver-profile-account button:not(.driver-profile-row),
+#panel-profile #managedProfileV24 .driver-profile-edit-content button[type=submit] {
+  min-height:44px;max-width:100%;color:var(--ink);font:inherit;font-size:.88rem;font-weight:680;
+  padding:.45rem .7rem;border:1px solid var(--driver-profile-line);background:var(--driver-profile-bg);border-radius:9px;
+}
+#panel-profile #managedProfileV24 .driver-profile-edit-content #manage {
+  margin: .6rem 0;border:1px solid var(--driver-profile-line);border-radius:11px;
+}
+#panel-profile #managedProfileV24 .driver-profile-edit-content .profile-v24-review {
+  margin:.6rem 0;border-color:var(--driver-profile-line);border-radius:11px;
+}
+#panel-profile .driver-profile-username-field input,
+#panel-profile #managedProfileV24 :is(input:not([type=file]):not([type=checkbox]),textarea) {
+  box-sizing:border-box;max-width:100%;min-width:0;font-size:16px;
+}
+#panel-profile #managedProfileV24 .cd-photo-actions {display:flex;flex-wrap:wrap;gap:.38rem;margin-top:.4rem;}
+#panel-profile #profileSession:not(:empty) {order:5;padding:.2rem .8rem;}
+#panel-profile #profileSession:not(:empty) .session {
+  display:grid;gap:0;min-width:0;border:0;margin:0;padding:0;
+}
+#panel-profile #profileSession #sessionName {font-size:.82rem;font-weight:520;color:var(--muted);padding:.7rem 0 0;}
+#panel-profile #profileSession #logout {
+  display:flex;align-items:center;gap:.7rem;min-height:48px;width:100%;text-align:start;
+  padding:0;border:0;background:none;font-weight:680;color:var(--ink);
+}
+#panel-profile #profileSession #logout::before {
+  content:'';width:22px;height:22px;flex:0 0 22px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5H5v14h5m3-12 5 5-5 5m5-5H9'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+#panel-profile #applyDriver {margin:.65rem var(--driver-profile-gutter);}
+#panel-profile #applicationHint {margin-inline:var(--driver-profile-gutter);}
+#panel-profile #guestWelcome,#panel-profile #complete {padding:.75rem var(--driver-profile-gutter);}
+#panel-profile :is(button,summary):focus-visible {outline:2px solid var(--driver-profile-link);outline-offset:-2px;}
+@media(min-width:590px) {
+  .driver-profile-edit-grid {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+}

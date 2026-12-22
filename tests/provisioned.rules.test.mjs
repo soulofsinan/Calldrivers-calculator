@@ -69,6 +69,32 @@ test('only a verified admin can create a managed driver; exact-login aliases are
  rename.delete(doc(alice,'usernames/driver01'));
  rename.update(doc(alice,'drivers/alice'),{username:'renamed',editCount:1,editWindowAt:serverTimestamp()});
  await no(rename.commit());
+ const renameManaged=(db,{old='driver01',next='managed_new',skip='',extra={},chosenAlias=alias}={})=>{
+   const b=writeBatch(db);
+   if(skip!=='reserve')b.set(doc(db,'usernames',next),{uid:'alice'});
+   if(skip!=='new login')b.set(doc(db,'provisionedLogins',next),{alias:chosenAlias});
+   if(skip!=='old reservation')b.delete(doc(db,'usernames',old));
+   if(skip!=='old login')b.delete(doc(db,'provisionedLogins',old));
+   if(skip!=='profile')b.update(doc(db,'drivers/alice'),{username:next,...extra});
+   return b.commit();
+ };
+ await env.withSecurityRulesDisabled(async owner=>{
+   await setDoc(doc(owner.firestore(),'usernames/taken'),{uid:'regular'});
+ });
+ await no(renameManaged(alice));
+ await no(renameManaged(regular));
+ await no(renameManaged(admin,{next:'taken'}));
+ await no(renameManaged(admin,{chosenAlias:'d-'+'b'.repeat(32)+'@drivers.calldrivers.invalid'}));
+ await no(renameManaged(admin,{extra:{name:'Changed name'}}));
+ for(const skip of ['reserve','new login','old reservation','old login','profile'])
+   await no(renameManaged(admin,{skip}));
+ const beforeRename=(await getDocFromServer(doc(admin,'drivers/alice'))).data();
+ await yes(renameManaged(admin));
+ assert.deepEqual((await getDocFromServer(doc(admin,'drivers/alice'))).data(),{...beforeRename,username:'managed_new'});
+ assert.deepEqual((await getDocFromServer(doc(visitor,'provisionedLogins/managed_new'))).data(),{alias});
+ assert.equal((await getDocFromServer(doc(visitor,'provisionedLogins/driver01'))).exists(),false);
+ assert.equal((await getDocFromServer(doc(admin,'usernames/driver01'))).exists(),false);
+ await no(renameManaged(admin));
  const block=writeBatch(admin);
  block.update(doc(admin,'drivers/alice'),{status:'blocked'});
  block.delete(doc(admin,'availability/alice'));
@@ -87,7 +113,7 @@ test('only a verified admin can create a managed driver; exact-login aliases are
  const finish=(db)=>{
    const b=writeBatch(db);
    b.update(doc(db,'drivers/alice'),{email,adminProvisioned:deleteField(),provisionedBy:deleteField()});
-   b.delete(doc(db,'provisionedLogins/driver01'));
+   b.delete(doc(db,'provisionedLogins/managed_new'));
    return b.commit();
  };
  await no(finish(oldUnverified));
@@ -97,14 +123,15 @@ test('only a verified admin can create a managed driver; exact-login aliases are
  await yes(finish(newVerified));
  const profile=(await yes(getDocFromServer(doc(newVerified,'drivers/alice')))).data();
  assert.equal(profile.status,'approved');
- assert.equal(profile.username,'driver01');
+ assert.equal(profile.username,'managed_new');
  assert.equal(profile.email,email);
  assert.equal('adminProvisioned' in profile,false);
+ await no(renameManaged(admin,{old:'managed_new',next:'afterconvert'}));
  await no(getDocFromServer(doc(oldUnverified,'drivers/alice')));
- assert.equal((await getDocFromServer(doc(visitor,'provisionedLogins/driver01'))).exists(),false);
+ assert.equal((await getDocFromServer(doc(visitor,'provisionedLogins/managed_new'))).exists(),false);
  const changeName=writeBatch(newVerified);
  changeName.set(doc(newVerified,'usernames/converted'),{uid:'alice'});
- changeName.delete(doc(newVerified,'usernames/driver01'));
+ changeName.delete(doc(newVerified,'usernames/managed_new'));
  changeName.update(doc(newVerified,'drivers/alice'),{username:'converted',editCount:1,editWindowAt:serverTimestamp()});
  await yes(changeName.commit());
 });

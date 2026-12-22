@@ -1,5 +1,5 @@
-import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.2.7';
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.7';
+import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.2.9';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.9';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -14,6 +14,10 @@ export function forgetAlias(name, email, storage = localStorage) {
   } catch {}
 }
 export function rememberAlias(name, email, storage = localStorage) {
+  if(isReservedProvisionedEmail(email)){
+    forgetAlias(name,email,storage);
+    return false;
+  }
   try {
     storage.setItem(aliasKey(name), email);
     return true;
@@ -89,12 +93,42 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   let avatarRevision = 0, avatarBusy = false, usernameBusy = false, reviewBusy = false, passwordBusy = false, contactBusy = false, quotaTimer;
   const elem = (...args) => node(panel, ...args);
   const identityHeader = elem('div', null, 'profile-v25-header');
+  const cover = elem('div', null, 'driver-profile-cover');
+  cover.setAttribute('aria-hidden', 'true');
+  const heroEdit = elem('button', 'Edit', 'driver-profile-hero-edit');
+  heroEdit.type = 'button';
+  heroEdit.setAttribute('aria-label','Edit driver profile');
+  const shapes = {
+    edit:'<path d="M5 17.5 6 13l9-9 4 4-9 9zM13 6l4 4M4 20h16"/>',
+    contact:'<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M6.7 15c0-2 4.6-2 4.6 0M14 10h3m-3 4h3"/>',
+    docs:'<path d="M7 3.5h7l4 4V20H7zM14 4v4h4M10 12h5m-5 4h5"/>',
+    ride:'<path d="M4 15v-2l2-2 1.7-4h8.6l1.7 4 2 2v4H4zM7 17v2m10-2v2M6 12h12m-10 3h1m6 0h1"/>',
+    money:'<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8 8h8M8 12h2m4 0h2m-8 4h2m4 0h2"/>',
+    chat:'<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 3v-3H6a2 2 0 0 1-2-2zM8 9h8m-8 4h5"/>',
+    notifications:'<path d="M18 9a6 6 0 0 0-12 0c0 5-2 5-2 7h16c0-2-2-2-2-7m-8 10c.5 1.1 3.5 1.1 4 0"/>',
+    appearance:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+    email:'<rect x="4" y="6" width="16" height="12" rx="2"/><path d="m5 7 7 6 7-6"/>',
+  };
+  function labelRow(target, title, key) {
+    const glyph=elem('span',null,'driver-profile-icon');
+    glyph.setAttribute('aria-hidden','true');
+    glyph.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+shapes[key]+'</svg>';
+    target.replaceChildren(glyph,elem('span',title));
+    target.classList.add('driver-profile-row');
+    return target;
+  }
+  function shortcut(title,key,action) {
+    const button=labelRow(elem('button'),title,key);
+    button.type='button';
+    button.onclick=action;
+    return button;
+  }
   const identityCopy = elem('div', null, 'profile-v25-identity');
   const heading = elem('h2', '', 'profile-v25-name');
   const handle = elem('p', '', 'profile-v25-handle');
   const badge = elem('span', '', 'profile-v25-badge');
   const editArea = elem('details', null, 'profile-v25-edit');
-  const editSummary = elem('summary', 'Edit profile');
+  const editSummary = labelRow(elem('summary'), 'Edit profile','edit');
   const quota = elem('p', '', 'profile-v25-quota');
   const docCards={};
   const avatarRow = elem('div', null, 'profile-avatar-row');
@@ -120,7 +154,12 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     onSelect(file){saveAvatar.hidden=!file;removeAvatar.hidden=!!file || !photoUrl;},
   });
   identityCopy.append(heading, handle, badge);
-  identityHeader.append(avatarCircle, identityCopy);
+  identityHeader.append(cover, avatarCircle, heroEdit, identityCopy);
+  heroEdit.onclick=()=>{
+    editArea.open=true;
+    editSummary.focus();
+    editSummary.scrollIntoView({block:'nearest'});
+  };
   const avatarStatus = elem('p', '', 'profile-v24-status');
   const usernameForm = elem('form');
   const usernameLabel = elem('label','Username');
@@ -128,7 +167,10 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   username.id = 'profileUsername';
   username.type = 'text'; username.autocapitalize = 'none'; username.autocomplete = 'off';
   username.spellcheck = false; username.minLength = 3; username.maxLength = 24; username.required = true;
-  usernameLabel.append(username);
+  const usernameField=elem('span',null,'driver-profile-username-field');
+  const prefix=elem('span','@'); prefix.setAttribute('aria-hidden','true');
+  usernameField.append(prefix,username);
+  usernameLabel.append(usernameField);
   const usernameButton = elem('button','Save username');
   const usernameStatus = elem('p', '', 'profile-v24-status');
   usernameForm.append(usernameLabel, usernameButton, usernameStatus);
@@ -139,7 +181,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   managedSignIn.hidden=true;
   const emailLink=elem('details',null,'profile-v24-review');
   emailLink.hidden=true;
-  const emailHead=elem('summary','Add and verify my own email');
+  const emailHead=labelRow(elem('summary'),'Add and verify my own email','email');
   const emailInfo=elem('p','After you verify your email, sign in with that email and the same password. Your profile, trips and history stay on this account.');
   const emailForm=elem('form');
   const emailLabel=elem('label','Your email');
@@ -212,36 +254,44 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   form.append(privacy, maskedLabel, submit);
   details.append(summary, help, status, form);
   panel.classList.add('profile-v24');
-  editArea.append(editSummary, quota, avatarRow, avatarStatus, contact, usernameForm, details);
-  const rideLink = elem('button','Ready for trip','ride-link');
-  rideLink.type = 'button';
-  rideLink.id = 'profileRide';
-  rideLink.onclick = () => {
+  labelRow(contact.querySelector('summary'),'Manage profile','contact');
+  const editContent=elem('div',null,'driver-profile-edit-content');
+  const signupOptions=elem('div',null,'driver-profile-edit-grid');
+  const photoSettings=elem('section',null,'driver-profile-photo-edit');
+  photoSettings.append(avatarRow,avatarStatus);
+  signupOptions.append(photoSettings,usernameForm);
+  editContent.append(quota,signupOptions,contact,details);
+  editArea.append(editSummary,editContent);
+  const work = elem('div',null,'driver-profile-group driver-profile-work');
+  const rideLink = shortcut('Ready for trip','ride',() => {
     if(driver?.status!=='approved'||!driver.profileComplete||!driver.reviewedAt)return;
-    document.getElementById('tab-ride').click();
-    const duty=document.getElementById('dutyToggle');
-    if (!duty.disabled && duty.getAttribute('aria-pressed')==='false') duty.click();
-  };
-  const links = elem('div',null,'profile-links');
-  const documents = elem('button','Driver documents');
-  documents.type = 'button';
-  documents.onclick = () => {
+    const page=panel.ownerDocument;
+    page.getElementById('tab-ride')?.click();
+    const duty=page.getElementById('dutyToggle');
+    if (duty && !duty.disabled && duty.getAttribute('aria-pressed')==='false') duty.click();
+  });
+  rideLink.classList.add('ride-link');
+  rideLink.id = 'profileRide';
+  const finance = shortcut('Calculator and history','money',()=>panel.ownerDocument.getElementById('tab-finance')?.click());
+  const chat = shortcut('Chat with admin','chat',()=>panel.ownerDocument.getElementById('tab-chat')?.click());
+  work.append(rideLink,finance,chat);
+  const links = elem('div',null,'driver-profile-group driver-profile-links');
+  const documents = shortcut('Driver documents','docs',()=>{
     editArea.open = details.open = true;
     summary.focus();
     summary.scrollIntoView({block:'start'});
-  };
+  });
   links.append(documents);
-  for (const [name,selector] of [['Notifications','.cd-settings-permissions'],['Appearance','.cd-settings-group']]) {
-    const button=elem('button',name);
-    button.type='button';
-    button.onclick=()=>{
-      document.getElementById('openSettings').click();
-      document.querySelector('#appSettings '+selector)?.scrollIntoView({block:'start'});
-    };
-    links.append(button);
+  for (const [name,key,selector] of [['Notifications','notifications','.cd-settings-permissions'],['Appearance','appearance','.cd-settings-group']]) {
+    links.append(shortcut(name,key,()=>{
+      panel.ownerDocument.getElementById('openSettings')?.click();
+      panel.ownerDocument.querySelector('#appSettings '+selector)?.scrollIntoView({block:'start'});
+    }));
   }
-  editArea.append(password,passwordStatus);
-  panel.replaceChildren(identityHeader, rideLink, editArea, links, managedSignIn, emailLink);
+  const accountOptions=elem('div',null,'driver-profile-group driver-profile-account');
+  accountOptions.append(editArea,emailLink,managedSignIn);
+  editContent.append(password,passwordStatus);
+  panel.replaceChildren(identityHeader,work,accountOptions,links);
   for (const p of [status, avatarStatus, usernameStatus, passwordStatus, quota]) p.setAttribute('role','status');
 
   const ref = (id, ...extra) => doc(db, 'drivers', id, ...extra);
@@ -347,7 +397,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     badge.textContent = approved ? '✓ Approved driver' : data.profileComplete ? 'Pending review' : 'Guest';
     badge.classList.toggle('is-approved', !!approved);
     details.hidden = !data.profileComplete;
-    rideLink.hidden=!approved;documents.hidden=!data.profileComplete;
+    work.hidden=!approved;documents.hidden=!data.profileComplete;
     avatarInitial.textContent = (data.name || data.username || account.email || 'CD').trim().split(/\s+/u).slice(0,2)
       .map((word) => Array.from(word)[0]).join('').toUpperCase();
     if (!before || before.name !== data.name || before.phone !== data.phone) {

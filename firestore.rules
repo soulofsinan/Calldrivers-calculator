@@ -289,21 +289,48 @@ service cloud.firestore {
       allow delete: if !fullReset() && (admin() || (verified() && request.auth.token.email.lower() == email &&
         adminJoining(request.auth.uid)));
     }
+    function managedRename(uid,before,after) {
+      let oldName = /databases/$(database)/documents/usernames/$(before.username);
+      let newName = /databases/$(database)/documents/usernames/$(after.username);
+      let oldLogin = /databases/$(database)/documents/provisionedLogins/$(before.username);
+      let newLogin = /databases/$(database)/documents/provisionedLogins/$(after.username);
+      return !own(uid) && before.get('adminProvisioned',false) == true &&
+        before.status != 'deleted' && syntheticLogin(before.email) &&
+        validUsername(before.username) && validUsername(after.username) &&
+        before.username != after.username && after.diff(before).affectedKeys().hasOnly(['username']) &&
+        get(oldName).data.uid == uid && get(oldLogin).data.alias == before.email &&
+        !exists(newName) && !exists(newLogin) &&
+        getAfter(newName).data.uid == uid && getAfter(newLogin).data.alias == before.email &&
+        !existsAfter(oldName) && !existsAfter(oldLogin);
+    }
+    function managedRenameTo(uid,name) {
+      let path = /databases/$(database)/documents/drivers/$(uid);
+      let after = getAfter(path).data;
+      return after.username == name && managedRename(uid,get(path).data,after);
+    }
+    function managedRenameFrom(uid,name) {
+      let path = /databases/$(database)/documents/drivers/$(uid);
+      let before = get(path).data;
+      return before.username == name && managedRename(uid,before,getAfter(path).data);
+    }
     // Only an atomic username + profile write can reserve a name.
     // No public directory or readable mapping of usernames to email addresses.
     match /usernames/{name} {
       allow get: if (driverAuth() && name in ['_schema','_review_v23','_review_v24','_review_v25','_managed_v33']) ||
-        (admin() && validUsername(name));
+        (admin() && (validUsername(name) || name == '_managed_rename_v34'));
       allow create: if admin() && !fullReset() && validUsername(name) &&
         request.resource.data.keys().hasOnly(['uid']) && !own(request.resource.data.uid) &&
         provisioningPrivate(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.resource.data.uid)).data.username == name;
+      allow create: if admin() && !fullReset() && validUsername(name) &&
+        request.resource.data.keys().hasOnly(['uid']) && managedRenameTo(request.resource.data.uid,name);
       allow create: if normalDriverAuth() && !fullReset() && validUsername(name) &&
         request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username == name;
       allow list: if fullResetOwner();
       allow delete: if fullResetDeleting() && validUsername(name);
-      allow delete: if verified() && !fullReset() && own(resource.data.uid) &&
+      allow delete: if admin() && !fullReset() && validUsername(name) && managedRenameFrom(resource.data.uid,name);
+      allow delete: if normalDriverAuth() && !fullReset() && own(resource.data.uid) &&
         active(getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username != name;
     }
@@ -314,8 +341,11 @@ service cloud.firestore {
       allow list: if fullResetOwner() || originalAdmin();
       allow create: if admin() && !fullReset() && validUsername(name) &&
         request.resource.data.keys().hasOnly(['alias']) && syntheticLogin(request.resource.data.alias) &&
-        validProvisionedAlias(name,request.resource.data.alias);
-      allow delete: if fullResetDeleting() || (admin() && !fullReset() && removedManagedDriver(name));
+        (validProvisionedAlias(name,request.resource.data.alias) ||
+         managedRenameTo(getAfter(/databases/$(database)/documents/usernames/$(name)).data.uid,name));
+      allow delete: if fullResetDeleting() || (admin() && !fullReset() &&
+        (removedManagedDriver(name) || managedRenameFrom(
+          get(/databases/$(database)/documents/usernames/$(name)).data.uid,name)));
       allow delete: if normalDriverAuth() && !fullReset() && convertingManagedAlias(name,resource.data.alias);
     }
     function validProvisionedAlias(name,alias) {
@@ -388,6 +418,7 @@ service cloud.firestore {
         ((request.resource.data.status == 'guest' && !('username' in request.resource.data)) ||
           (request.resource.data.status in ['guest','pending'] && reserved(uid,request.resource.data)));
       allow update: if !fullReset() && finishManagedConversion(uid,request.resource.data);
+      allow update: if admin() && !fullReset() && managedRename(uid,resource.data,request.resource.data);
       allow update: if driverCredential(uid) && !fullReset() && active(resource.data) && (
         finishProfile(uid,request.resource.data) || renameDriver(uid,request.resource.data) ||
         reviseDocuments(uid,request.resource.data) ||

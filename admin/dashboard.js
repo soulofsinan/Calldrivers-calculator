@@ -1,19 +1,19 @@
-import {mountProvisionDriver} from './provision-driver.js?v=3.2.7';
-import {mountAdminCalculator} from './calculator.js?v=3.2.7';
-import {mountManualBackup} from './manual-backup.js?v=3.2.7';
-import {mountPushSettings} from '../push-settings.js?v=3.2.7';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.7';
-import {mountTrips} from '../trip.js?v=3.2.7';
-import {mountDataReset} from './reset.js?v=3.2.7';
-import {downloadCustomerCsv} from './customer-export.js?v=3.2.7';
-import {mountAdminChatPage} from './chat-page.js?v=3.2.7';
-import {mountAppSettings} from '../app-settings.js?v=3.2.7';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.2.7';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.2.7';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.8';
-import { mountChat } from '../chat.js?v=3.2.7';
-import { workbook } from './excel.js?v=3.2.7';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.7';
+import {mountProvisionDriver} from './provision-driver.js?v=3.2.9';
+import {mountAdminCalculator} from './calculator.js?v=3.2.9';
+import {mountManualBackup} from './manual-backup.js?v=3.2.9';
+import {mountPushSettings} from '../push-settings.js?v=3.2.9';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.9';
+import {mountTrips} from '../trip.js?v=3.2.9';
+import {mountDataReset} from './reset.js?v=3.2.9';
+import {downloadCustomerCsv} from './customer-export.js?v=3.2.9';
+import {mountAdminChatPage} from './chat-page.js?v=3.2.9';
+import {mountAppSettings} from '../app-settings.js?v=3.2.9';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.2.9';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.2.9';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.9';
+import { mountChat } from '../chat.js?v=3.2.9';
+import { workbook } from './excel.js?v=3.2.9';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.9';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -30,8 +30,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.2.7';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.7';
+} from '../firebase.js?v=3.2.9';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.9';
 import {
   money,
   total,
@@ -42,7 +42,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.2.7';
+} from '../model.js?v=3.2.9';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
@@ -50,7 +50,11 @@ const settings=mountAppSettings({app:'admin',onOpenProfile:()=>{location.hash='#
 settings.setAccess(false);
 const push=mountPushSettings($('appSettings'),{app,db,role:'admin',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>dispose?auth.currentUser?.uid:null});
 const manualBackup=mountManualBackup($('appSettings'),{app,auth,db,sdk:{EmailAuthProvider,reauthenticateWithCredential,doc,collection,query,orderBy,limit,startAfter,documentId,runTransaction,getDocFromServer,getDocsFromServer,serverTimestamp,Timestamp,GeoPoint}});
-$('appSettings').append($('contactExports'));
+$('appSettings').append($('adminManagedCredentials'),$('contactExports'));
+$('appSettings').addEventListener('close',()=>{
+  const rotation=$('adminRotateDriver');
+  rotation.elements.namedItem('current').value=rotation.elements.namedItem('password').value='';
+});
 const customerExportBox=document.createElement('section');customerExportBox.className='cd-settings-group';customerExportBox.hidden=true;
 const customerExportHeading=document.createElement('h3');customerExportHeading.textContent='Export customer data';
 const customerExportHint=document.createElement('p');customerExportHint.className='cd-settings-note';customerExportHint.textContent='Download all customer trips, calculation history and payment audit in an Excel-compatible CSV. Contains private customer details. Keep the file secure; this is a report, not a restorable backup.';
@@ -78,7 +82,7 @@ function close() {
   dispose?.();
   dispose = null;
   show('dashboard', false);
-  settings.setAccess(false);show('contactExports',false);customerExportBox.hidden=true;customerExportStatus.textContent='';customerExportButton.disabled=false;customerExportButton.removeAttribute('aria-busy');reset.close();manualBackup.close();void push.close();
+  settings.setAccess(false);show('adminManagedCredentials',false);show('contactExports',false);customerExportBox.hidden=true;customerExportStatus.textContent='';customerExportButton.disabled=false;customerExportButton.removeAttribute('aria-busy');reset.close();manualBackup.close();void push.close();
   $('account').insertBefore($('sessionUI'),sessionHome);show('adminProfileSession',false);
 }
 async function open(user) {
@@ -112,7 +116,7 @@ async function open(user) {
         show('dashboard', true);
         dispose = dashboard(modern);
         $('adminProfileSignout').append($('sessionUI'));
-        settings.setAccess(true);show('contactExports',true);customerExportBox.hidden=!modern;settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);manualBackup.open(user,snap.data().managed!==true);push.open(user.uid);
+        settings.setAccess(true);show('adminManagedCredentials',true);show('contactExports',true);customerExportBox.hidden=!modern;settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);manualBackup.open(user,snap.data().managed!==true);push.open(user.uid);
       }
     },
     (e) => {
@@ -142,7 +146,9 @@ function dashboard(modern) {
   const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',onSummary:renderActive,sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},onTrack:uid=>{location.hash='#find/'+encodeURIComponent(uid);}});
 
   const cleanupAccount=adminAccount(db,auth);
-  const closeProvisioning=mountProvisionDriver($('adminProvisionDriver'),{db,auth,rotateForm:$('adminRotateDriver')});
+  const managedDrivers=mountProvisionDriver($('adminProvisionDriver'),{db,auth,
+    rotateForm:$('adminRotateDriver'),renameForm:$('adminRenameDriver'),select:$('adminManagedSelect'),
+    editor:$('adminManagedEditor'),selectionStatus:$('adminManagedStatus')});
   $('homeAddDriver').onclick=()=>{
     location.hash='profile';
     $('adminManagedDrivers').open=true;
@@ -636,6 +642,7 @@ function dashboard(modern) {
           new Option([displayName(driver), driver.phone].filter(Boolean).join(' · '), d.id),
         );
       }
+      managedDrivers.renderAccounts(profiles);
       $('driver').value = selected;
       // A deleted driver must not silently switch this report to the entire fleet.
       if(selected&&!profiles.has(selected)&&loaded&&!$('report').hidden){
@@ -696,7 +703,7 @@ function dashboard(modern) {
     chat.dispose();chatPage.dispose();
     alerts.dispose();permissionAlerts=null;
     cleanupAccount();
-    closeProvisioning();
+    managedDrivers.close();
     $('homeAddDriver').onclick=null;
     show('adminManagedDrivers',false);
     show('contactExports',false);$('contactsStatus').textContent='';$('contactsVcf').onclick=$('contactsCsv').onclick=null;

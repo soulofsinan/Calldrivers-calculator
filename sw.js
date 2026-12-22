@@ -1,4 +1,4 @@
-// CD Drivers v3.2.7. Never intercept the nested admin and calculator applications or Firebase.
+// CD Drivers v3.2.9. Never intercept the nested admin and calculator applications or Firebase.
 const root = new URL(self.registration.scope);
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) =>

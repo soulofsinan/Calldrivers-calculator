@@ -1,10 +1,10 @@
-import {isProvisionedAlias} from './provisioned-login.js?v=3.2.7';
-import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, verifyBeforeUpdateEmail, reload } from './firebase.js?v=3.2.7';
-import { $, show, attempt, message } from './session.js?v=3.2.7';
-import { enabled, approved } from './model.js?v=3.2.7';
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.7';
+import {isProvisionedAlias} from './provisioned-login.js?v=3.2.9';
+import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, verifyBeforeUpdateEmail, reload } from './firebase.js?v=3.2.9';
+import { $, show, attempt, message } from './session.js?v=3.2.9';
+import { enabled, approved } from './model.js?v=3.2.9';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.9';
 
-import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.7';
+import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.9';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {
@@ -182,7 +182,10 @@ export function onboarding(db, auth) {
       }
       if (canManage) manager.render(d,user);
       else manager.close();
-      if (d?.username && !d.adminProvisioned) {
+      if (d?.username && d.adminProvisioned) {
+        forgetAlias(d.username,user.email);
+        if (previous?.username && previous.username !== d.username) forgetAlias(previous.username,user.email);
+      } else if (d?.username) {
         if (previous?.username && previous.username !== d.username) forgetAlias(previous.username,user.email);
         if (!rememberAlias(d.username,user.email))
           message('This browser cannot remember your username. Use email to sign in.');

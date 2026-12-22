@@ -1,5 +1,5 @@
-import {createProvisioningAuth,doc,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.2.7';
-import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.2.7';
+import {createProvisioningAuth,doc,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.2.9';
+import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.2.9';
 
 export function normalizeProvisioning(form){
   const username=loginName(form.username);
@@ -63,6 +63,41 @@ export async function provisionDriver(db,adminUser,form,{currentAdmin,createAuth
     await session.close();
   }
 }
+export async function renameManagedDriver(db,admin,values,stillAdmin){
+  const previous=loginName(values.username),next=loginName(values.next);
+  if(!validProvisionedName(previous)||!validProvisionedName(next))
+    throw Error('Use 3–24 letters, digits or underscores; start with a letter.');
+  if(previous===next)throw Error('Enter a different username.');
+  const assertAdmin=()=>{
+    if(!admin?.emailVerified||!stillAdmin())throw Error('Admin access changed. Sign in as an administrator.');
+  };
+  const oldName=doc(db,'usernames',previous),newName=doc(db,'usernames',next);
+  const oldLogin=doc(db,'provisionedLogins',previous),newLogin=doc(db,'provisionedLogins',next);
+  try{
+    await runTransaction(db,async tx=>{
+      assertAdmin();
+      const [oldReservation,reserved,mapping,otherLogin]=await Promise.all(
+        [oldName,newName,oldLogin,newLogin].map(ref=>tx.get(ref)));
+      const uid=oldReservation.data()?.uid,alias=mapping.data()?.alias;
+      if(!uid||uid!==values.uid||uid===admin.uid||!isProvisionedAlias(alias))throw Error('Managed driver account not found.');
+      if(reserved.exists()||otherLogin.exists())throw Error('That username is taken or reserved. Choose another.');
+      const driver=doc(db,'drivers',uid);
+      const d=(await tx.get(driver)).data();
+      if(!d?.adminProvisioned||d.email!==alias||d.username!==previous||d.status==='deleted')
+        throw Error('Managed driver account not found.');
+      assertAdmin();
+      tx.set(newName,{uid});
+      tx.set(newLogin,{alias});
+      tx.delete(oldName);
+      tx.delete(oldLogin);
+      tx.update(driver,{username:next});
+    },{maxAttempts:3});
+  }catch(error){
+    if(error.code==='permission-denied')throw Error('Could not rename this managed account. Reload and verify your admin access.');
+    throw error;
+  }
+  return next;
+}
 async function rotateDriverPassword(db,admin,values,stillAdmin) {
   const username=loginName(values.username);
   if(!validProvisionedName(username))throw Error('Enter a valid managed driver username.');
@@ -72,9 +107,10 @@ async function rotateDriverPassword(db,admin,values,stillAdmin) {
       throw Error('Admin access changed. Sign in as an administrator.');
   }
   await verifyAdmin();
-  const mapping=(await getDocFromServer(doc(db,'provisionedLogins',username))).data();
+  const login=doc(db,'provisionedLogins',username);
+  const mapping=(await getDocFromServer(login)).data();
   const uid=(await getDocFromServer(doc(db,'usernames',username))).data()?.uid;
-  if(!uid || !isProvisionedAlias(mapping?.alias) || !stillAdmin())throw Error('Managed driver account not found.');
+  if(!uid || uid!==values.uid || !isProvisionedAlias(mapping?.alias) || !stillAdmin())throw Error('Managed driver account not found.');
   const record=(await getDocFromServer(doc(db,'drivers',uid))).data();
   if(!record?.adminProvisioned || record.email!==mapping.alias || record.username!==username ||
      record.status==='deleted' || !stillAdmin() || admin.uid===uid)
@@ -84,6 +120,11 @@ async function rotateDriverPassword(db,admin,values,stillAdmin) {
     const driver=await session.signIn(mapping.alias,values.current);
     if(driver.uid!==uid || driver.email!==mapping.alias || !stillAdmin())throw Error('Driver identity could not be confirmed.');
     await verifyAdmin();
+    const [latest,rechecked,reservation]=await Promise.all(
+      [doc(db,'drivers',uid),login,doc(db,'usernames',username)].map(ref=>getDocFromServer(ref).then(snap=>snap.data())));
+    if(!latest?.adminProvisioned||latest.email!==mapping.alias||latest.username!==username||
+       latest.status==='deleted'||rechecked?.alias!==mapping.alias||reservation?.uid!==uid||!stillAdmin())
+      throw Error('Managed driver account changed. Reload and try again.');
     await session.rotate(driver,values.password);
   }catch(error){
     if(error.code==='auth/wrong-password'||error.code==='auth/invalid-credential'||error.code==='auth/invalid-login-credentials')
@@ -91,16 +132,72 @@ async function rotateDriverPassword(db,admin,values,stillAdmin) {
     throw error;
   }finally{await session.close();}
 }
-export function mountProvisionDriver(form,{db,auth,rotateForm}){
+export function mountProvisionDriver(form,{db,auth,rotateForm,renameForm,select,editor,selectionStatus}){
+  const element=select.ownerDocument;
+  const makeOption=(label,value)=>{
+    const option=element.createElement('option');
+    option.value=value;option.textContent=label;
+    return option;
+  };
+  let accounts=new Map(),selected='',lastOptions='';
+  function clearEditor(){
+    renameForm.reset();rotateForm.reset();
+    renameStatus.textContent=rotateStatus.textContent='';
+    editor.querySelectorAll('details').forEach(item=>{item.open=false;});
+  }
+  function renderAccounts(profiles){
+    accounts=new Map([...profiles].filter(([uid,d])=>
+      uid!==auth.currentUser?.uid&&d.adminProvisioned===true&&d.status!=='deleted'&&
+      validProvisionedName(d.username)&&isProvisionedAlias(d.email)));
+    const options=[...accounts].map(([uid,d])=>{
+      const state={approved:'Approved',pending:'Pending review',blocked:'Blocked'}[d.status]||'Inactive';
+      return [d.name+' · @'+d.username+' · '+state,uid];
+    }).sort((a,b)=>a[0].localeCompare(b[0]));
+    const signature=JSON.stringify(options);
+    if(signature!==lastOptions){
+      lastOptions=signature;
+      select.replaceChildren(makeOption('Choose a managed driver',''),...options.map(args=>makeOption(...args)));
+    }
+    const old=selected;
+    if(!accounts.has(selected))selected='';
+    if(old&&!selected)clearEditor();
+    select.value=selected;
+    selectionStatus.textContent=old&&!selected?'That driver is no longer managed.':options.length?'':'No managed driver accounts.';
+    refresh();
+  }
+  select.onchange=()=>{
+    if(pending||disposed){select.value=selected;return;}
+    selected=accounts.has(select.value)?select.value:'';
+    selectionStatus.textContent='';
+    clearEditor();
+    refresh();
+  };
+  function selectedAccount(){
+    const d=accounts.get(selected);
+    return d?{uid:selected,username:d.username}:null;
+  }
   const status=form.querySelector('[role=status]');
   const submit=form.querySelector('button[type=submit]');
   const rotateStatus=rotateForm.querySelector('[role=status]');
   const rotateSubmit=rotateForm.querySelector('button[type=submit]');
-  let pending=false, disposed=false, supported=false;
-  submit.disabled=rotateSubmit.disabled=true;
+  const renameStatus=renameForm.querySelector('[role=status]');
+  const renameSubmit=renameForm.querySelector('button[type=submit]');
+  let pending=false, disposed=false, supported=false, renameSupported=false;
+  const refresh=()=>{
+    const target=selectedAccount();
+    submit.disabled=disposed||pending||!supported;
+    select.disabled=disposed||pending||accounts.size===0;
+    editor.hidden=disposed||!target;
+    rotateSubmit.disabled=disposed||pending||!supported||!target;
+    renameSubmit.disabled=disposed||pending||!renameSupported||!target;
+  };
+  refresh();
   getDocFromServer(doc(db,'usernames','_managed_v33')).then(()=>{
-    if(!disposed){supported=true;submit.disabled=rotateSubmit.disabled=false;}
+    if(!disposed){supported=true;refresh();}
   }).catch(()=>{if(!disposed)status.textContent='Managed driver sign-in requires the updated Firestore rules.';});
+  getDocFromServer(doc(db,'usernames','_managed_rename_v34')).then(()=>{
+    if(!disposed){renameSupported=true;refresh();}
+  }).catch(()=>{if(!disposed)renameStatus.textContent='Username changes require the updated Firestore rules.';});
   form.onsubmit=async(event)=>{
     event.preventDefault();
     const admin=auth.currentUser;
@@ -109,7 +206,7 @@ export function mountProvisionDriver(form,{db,auth,rotateForm}){
     const values=Object.fromEntries(v);
     values.reviewed=v.get('reviewed')==='yes';
     form.elements.namedItem('password').value='';
-    pending=true;submit.disabled=rotateSubmit.disabled=true;
+    pending=true;refresh();
     status.textContent='Creating the approved driver account…';
     try{
       const username=await provisionDriver(db,admin,values,{currentAdmin:()=>!disposed&&auth.currentUser});
@@ -123,32 +220,56 @@ export function mountProvisionDriver(form,{db,auth,rotateForm}){
     }finally{
       values.password='';
       pending=false;
-      if(!disposed)submit.disabled=rotateSubmit.disabled=false;
+      if(!disposed)refresh();
     }
   };
   rotateForm.onsubmit=async(event)=>{
     event.preventDefault();
     const admin=auth.currentUser, active=()=>!disposed&&auth.currentUser===admin;
-    if(disposed||pending||!supported||!admin?.emailVerified)return;
-    const values=Object.fromEntries(new FormData(rotateForm));
+    const target=selectedAccount();
+    if(disposed||pending||!supported||!admin?.emailVerified||!target)return;
+    const values={...Object.fromEntries(new FormData(rotateForm)),...target};
     rotateForm.elements.namedItem('password').value=rotateForm.elements.namedItem('current').value='';
-    pending=true;submit.disabled=rotateSubmit.disabled=true;
+    pending=true;refresh();
     rotateStatus.textContent='Checking the current password…';
     try{
       await rotateDriverPassword(db,admin,values,active);
-      if(active()){rotateForm.reset();rotateStatus.textContent='Password changed. Share it privately with the driver.';}
+      if(active()&&selected===target.uid){rotateForm.reset();rotateStatus.textContent='Password changed. Share it privately with the driver.';}
     }catch(error){if(active())rotateStatus.textContent=error.message||'Could not change password.';}
     finally{
       values.password=values.current='';
       pending=false;
-      if(!disposed)submit.disabled=rotateSubmit.disabled=false;
+      if(!disposed)refresh();
     }
   };
-  return ()=>{
-    disposed=true;
-    form.onsubmit=rotateForm.onsubmit=null;
-    form.reset();rotateForm.reset();
-    submit.disabled=rotateSubmit.disabled=true;
-    status.textContent=rotateStatus.textContent='';
+  renameForm.onsubmit=async event=>{
+    event.preventDefault();
+    const admin=auth.currentUser,active=()=>!disposed&&auth.currentUser===admin;
+    const target=selectedAccount();
+    if(disposed||pending||!renameSupported||!admin?.emailVerified||!target)return;
+    const values={...Object.fromEntries(new FormData(renameForm)),...target};
+    pending=true;refresh();
+    renameStatus.textContent='Updating username…';
+    try{
+      const username=await renameManagedDriver(db,admin,values,active);
+      if(active()&&selected===target.uid){
+        renameForm.reset();
+        renameStatus.textContent='Username changed to @'+username+'. The password is unchanged.';
+      }
+    }catch(error){if(active())renameStatus.textContent=error.message||'Could not rename driver.';}
+    finally{pending=false;if(!disposed)refresh();}
   };
+  function close(){
+    disposed=true;
+    selected='';accounts.clear();
+    select.onchange=null;
+    select.replaceChildren(makeOption('Choose a managed driver',''));
+    selectionStatus.textContent='';
+    clearEditor();
+    form.onsubmit=rotateForm.onsubmit=renameForm.onsubmit=null;
+    form.reset();rotateForm.reset();renameForm.reset();
+    refresh();
+    status.textContent=rotateStatus.textContent=renameStatus.textContent='';
+  }
+  return {renderAccounts,close};
 }
