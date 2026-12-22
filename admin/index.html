@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#111315" id="themeColor" />
     <title>CD Admin</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="512x512" href="./admin-app-512.png" />
-    <link rel="icon" type="image/svg+xml" sizes="any" href="./admin-app.svg" />
+    <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="./admin-brand.svg" />
     <meta name="apple-mobile-web-app-title" content="CD Admin" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <script>
@@ -33,7 +33,7 @@
       crossorigin="anonymous"
     ></script>
     <link rel="stylesheet" href="./admin.css?v=3.2.4" />
-    <link rel="stylesheet" href="./calculator.css?v=3.2.4" />
+    <link rel="stylesheet" href="./calculator.css?v=3.2.5" />
     <link rel="stylesheet" href="../chat.css?v=3.2.4" />
     <link rel="stylesheet" href="../app-settings.css?v=3.2.4" />
     <link rel="stylesheet" href="../app-visual.css?v=3.2.4" />
@@ -145,17 +145,26 @@
         </div>
         <section id="adminChatPage" class="panel" hidden></section>
         <section class="panel" id="adminCalculator" aria-labelledby="adminCalcTitle" hidden>
-          <h2 id="adminCalcTitle">Calculator</h2>
-          <p class="small">₹50 is deducted from each amount, then 13% is applied to the combined remainder. Nothing is saved or sent.</p>
-          <form>
-            <label for="adminCalcAmounts">Amounts (₹)</label>
-            <textarea id="adminCalcAmounts" inputmode="decimal" autocomplete="off" aria-describedby="adminCalcHint adminCalcError" placeholder="730 + 300"></textarea>
-            <p class="small" id="adminCalcHint">Separate amounts with +, commas or new lines.</p>
-            <p class="small" id="adminCalcError" role="alert"></p>
-            <div class="calc-actions"><button type="submit">Calculate</button><button class="flat" id="adminCalcClear" type="button">Clear</button></div>
-          </form>
-          <h3>Total</h3><output for="adminCalcAmounts" aria-live="polite">—</output>
-          <dl id="adminCalcDetails" hidden><div><dt>Gross amount</dt><dd data-calc="gross"></dd></div><div><dt>Deduction</dt><dd data-calc="deduction"></dd></div><div><dt>After deduction</dt><dd data-calc="net"></dd></div></dl>
+          <header class="calc-heading">
+            <span class="calc-kicker"><span aria-hidden="true"></span> CD ADMIN TOOL</span>
+            <h2 id="adminCalcTitle">Calculator</h2>
+            <p class="small">Subtract ₹50 from each amount, then calculate 13% of the balance.</p>
+          </header>
+          <div class="calc-grid">
+            <form class="calc-input-card">
+              <label for="adminCalcAmounts">Amounts (₹)</label>
+              <textarea id="adminCalcAmounts" inputmode="decimal" autocomplete="off" maxlength="400" aria-describedby="adminCalcHint adminCalcError" placeholder="730 + 300"></textarea>
+              <p class="small" id="adminCalcHint">Separate amounts with +, commas, or new lines.</p>
+              <p class="small" id="adminCalcError" role="alert"></p>
+              <div class="calc-actions"><button class="calc-primary" type="submit">Calculate</button><button class="calc-clear" id="adminCalcClear" type="button">Clear</button></div>
+            </form>
+            <div class="calc-result-card">
+              <span class="calc-percent" aria-hidden="true">13<span>%</span></span>
+              <h3>Total</h3><output for="adminCalcAmounts" aria-live="polite">—</output>
+              <p class="calc-local">Nothing is saved or sent.</p>
+            </div>
+          </div>
+          <dl id="adminCalcDetails" hidden><div><dt>Gross amount</dt><dd data-calc="gross"></dd></div><div><dt>Total deduction</dt><dd data-calc="deduction"></dd></div><div><dt>After deduction</dt><dd data-calc="net"></dd></div></dl>
         </section>
         <section class="panel" id="report" hidden>
           <a class="back" id="backHistory" href="#home">‹ Home</a>
@@ -204,7 +213,7 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.2.4</footer>
+      <footer class="version-footer">v3.2.5</footer>
     </main>
     <script type="module">
       import('./dashboard.js?v=3.2.4').catch(

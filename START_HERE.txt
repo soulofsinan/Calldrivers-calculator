@@ -1,4 +1,4 @@
-Call Drivers v3.2.4
+Call Drivers v3.2.5
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -294,3 +294,6 @@ v3.2.3 — Shared WhatsApp-style chat composer
   only after explicit Send; discard and replace remain available.
 - No database rules changed. The composer uses the shared app theme and keeps
   the bottom navigation and existing private-chat permissions intact.
+
+
+v3.2.5: Restored the original Call Drivers oval identity in three distinct app icons. Admin Calculator gets a responsive modern layout; calculation and privacy behavior unchanged.

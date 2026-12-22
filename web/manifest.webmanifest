@@ -9,13 +9,13 @@
   "theme_color": "#111315",
   "icons": [
     {
-      "src": "web-app.svg",
+      "src": "calculator-brand.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "web-app-512.png",
+      "src": "calculator-brand-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

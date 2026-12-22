@@ -9,13 +9,13 @@
   "theme_color": "#111315",
   "icons": [
     {
-      "src": "admin-app.svg",
+      "src": "admin-brand.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "admin-app-512.png",
+      "src": "admin-brand-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
