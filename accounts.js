@@ -50,6 +50,7 @@ const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
   show('reset', active && page === 'finance');
   history();
 });
+document.body.append($('tripOfferBanner'));
 $('tripOfferBanner').onclick=()=>navigation.select('ride');
 const alerts = mountChatNotifications($('chatAlerts'), {
   db, auth, role: 'driver', controlsParent: settings.chatControls, sdk: { collection, doc, onSnapshot },
