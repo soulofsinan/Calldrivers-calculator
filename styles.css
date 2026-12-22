@@ -1068,3 +1068,5 @@ dialog .flat {
     gap: 4px;
   }
 }
+
+.receipt-reopen{display:inline-flex;margin-top:9px;width:auto;max-width:100%;font-size:.85rem;padding:9px 13px;}

@@ -32,8 +32,8 @@ const server = http.createServer((req, res) => {
       .toString()
       .replaceAll('call-drivers-app', 'demo-cd')
       .replace(
-        /return\s*\{\s*auth,\s*db\s*:\s*getFirestore\(app\)\s*,?\s*\}/,
-        `const db=initializeFirestore(app,{experimentalForceLongPolling:true});connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8787);return {auth,db}`,
+        /return\s*\{\s*app,\s*auth,\s*db\s*:\s*getFirestore\(app\)\s*,?\s*\}/,
+        `const db=initializeFirestore(app,{experimentalForceLongPolling:true});connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8787);return {app,auth,db}`,
       );
     if (!body.includes('connectAuthEmulator')) throw Error('Configuration mismatch');
     body +=
@@ -77,11 +77,11 @@ async function dismissSetup(page){
 }
 async function main() {
   await new Promise((r) => server.listen(4581, '127.0.0.1', r));
-  const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+  const b = await chromium.launch({ executablePath: process.env.CHROME_PATH,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] });
   const ctx = await b.newContext({
     viewport: { width: 375, height: 820 },
     geolocation: { latitude: 10.12, longitude: 76.33, accuracy: 7 },
-    permissions: ['geolocation','notifications'],
+    permissions: ['geolocation','notifications','microphone'],
   });
   await ctx.route('https://**/*', async (route) => {
     const url = route.request().url();
@@ -175,7 +175,7 @@ async function main() {
     console.log('Browser permission:',await a.evaluate(()=>Notification.permission),await a.locator('.cd-settings-intro [role=status]').textContent());
     await dismissSetup(a);
     await a.waitForSelector('#fleet');
-    a.on('dialog', (d) => d.type() === 'prompt' ? d.accept('DELETE') : d.accept());
+    a.on('dialog', (d) => d.type() === 'prompt' ? d.accept(d.message().includes('reversing')?'Corrected duplicate':'DELETE') : d.accept());
     await a.fill('#search', username);
     await a.locator('#drivers .driverLink').click();
     await a.getByRole('button',{name:'Inspect licence and profile'}).click();
@@ -183,8 +183,7 @@ async function main() {
     assert.equal(await a.locator('#identity img').count(),3);
     await a.getByRole('button',{name:'Approve driver',exact:true}).click();
     await p.waitForSelector('#calculator');
-    await p.locator('.cd-settings-intro').getByRole('button',{name:'Allow location permission'}).click();
-    await p.getByText('Location permission granted. Your position was not saved or shared.').waitFor();
+    assert.equal(await p.locator('.cd-settings-intro').getByRole('button',{name:'Allow location permission'}).count(),0);
     const uidForSetup=(await request(db+'usernames/'+username,undefined,'GET')).fields.uid.stringValue;
     for(const col of ['locations','availability'])assert.equal((await fetch(db+col+'/'+uidForSetup,{headers:{Authorization:'Bearer owner'}})).status,404);
     await dismissSetup(p);
@@ -198,6 +197,17 @@ async function main() {
     await p.click('#dutyToggle');
     await p.waitForFunction(()=>document.querySelector('#gps').textContent.includes('Location shared at'));
     await a.locator('#contact').getByText('Ready for trip',{exact:true}).waitFor();
+    await a.locator('#adminDock a[href="#home"]').click();
+    await a.locator('#adminTrips select').selectOption(uidForSetup);
+    await a.locator('#adminTrips input').nth(0).fill('Synthetic pickup');
+    await a.locator('#adminTrips input').nth(1).fill('Synthetic destination');
+    await a.locator('#adminTrips').getByRole('button',{name:'Offer trip'}).click();
+    await p.locator('#driverTrips').getByText('Pickup: Synthetic pickup').waitFor();
+    await p.locator('#driverTrips').getByRole('button',{name:'Accept',exact:true}).click();
+    await p.locator('#driverTrips').getByRole('button',{name:'Start trip',exact:true}).click();
+    await p.locator('#driverTrips').getByRole('button',{name:'Complete trip',exact:true}).click();
+    await a.locator('#adminTrips').getByRole('heading',{name:'Completed',exact:true}).waitFor();
+    console.log('Trip assignment, acceptance, start and completion OK');
     await a.locator('#adminDock a[href="#chat"]').click();
     await a.locator('#adminChatPage').getByRole('button',{name:/Dia Thomas/}).click();
     await a.locator('#driverChat textarea').fill('Synthetic admin message');
@@ -205,10 +215,26 @@ async function main() {
     await p.getByText('New private message from Admin.').waitFor();
     await p.click('#tab-chat');
     await p.locator('#driverChat').getByText('Synthetic admin message').waitFor();
+    assert.equal(await p.locator('#driverChat').getByRole('link',{name:'Call Call Drivers'}).getAttribute('href'),'tel:+919388813777');
+    assert.equal(await a.locator('#driverChat .chat-call').count(),0);
     await p.locator('#driverChat textarea').fill('Synthetic driver reply');
     await p.locator('#driverChat .chat-send').click();
     await a.getByText('New private driver message.').waitFor();
     await a.locator('#driverChat').getByText('Synthetic driver reply').waitFor();
+    await p.locator('#driverChat input[type=file]').setInputFiles('icon-512.png');
+    await p.locator('#driverChat').getByRole('button',{name:'Send photo'}).click();
+    await a.locator('#driverChat').getByRole('button',{name:'View photo'}).click();
+    await a.locator('#driverChat .chat-media-view-content img').waitFor();
+    await a.locator('#driverChat').getByRole('button',{name:'Close attachment'}).click();
+    await p.locator('#driverChat').getByRole('button',{name:'Record voice'}).click();
+    await p.locator('#driverChat').getByRole('button',{name:'Stop recording'}).waitFor();
+    await p.waitForTimeout(900);
+    await p.locator('#driverChat').getByRole('button',{name:'Stop recording'}).click();
+    await p.locator('#driverChat').getByRole('button',{name:'Send voice note'}).click();
+    await a.locator('#driverChat').getByRole('button',{name:'Load voice note'}).click();
+    await a.locator('#driverChat .chat-media-view-content audio').waitFor();
+    await a.locator('#driverChat').getByRole('button',{name:'Close attachment'}).click();
+    console.log('Photo attachment, synthetic voice note and lazy playback verified');
     // Full-screen view covers viewport and returns using the in-chat Back control.
     for(const page of [p,a]){
       const bounds=await page.locator('#driverChat').boundingBox();
@@ -231,10 +257,8 @@ async function main() {
     await p.waitForSelector('#calculator');
     await p.click('#tab-ride');
     await p.click('#dutyToggle');
-    // Repeated duty sessions reuse an existing grant. If the previous request
-    // was denied, location can be enabled explicitly in Ride.
-    if(await p.locator('#consent').isVisible())await p.click('#consent [value="allow"]');
-    else if(await p.locator('#gpsEnable').isVisible()){await p.click('#gpsEnable');await p.click('#consent [value="allow"]');}
+    // Ready itself requests or reuses the OS location grant.
+    assert.equal(await p.getByRole('button',{name:'Enable location',exact:true}).isVisible(),false);
     await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
     await a.locator('#adminDock a[href="#home"]').click();
     console.log('Registration and verification OK');
@@ -254,16 +278,19 @@ async function main() {
     assert.equal(url.pathname, '/919388813777');
     assert.match(url.searchParams.get('text'), /\*TOTAL = ₹120.90\*/);
     assert.ok(url.searchParams.get('text').includes('@' + username));
-    assert.match(url.searchParams.get('text'), /Ref: CD[0-9]{8}$/);
+    assert.match(url.searchParams.get('text'), /Ref: CD[0-9]{8}_\n/);
     const id = (await request(db + 'usernames/' + username, undefined, 'GET')).fields.uid.stringValue;
     const records = await request(db + 'calculations', undefined, 'GET');
     const rec = records.documents.find((r) => r.fields.uid.stringValue === id);
     assert.equal(rec.fields.status.stringValue, 'pending');
     const code = 'CD' + rec.fields.number.integerValue.padStart(8, '0');
-    assert.ok(url.searchParams.get('text').endsWith('Ref: ' + code));
+    assert.ok(url.searchParams.get('text').includes('Ref: ' + code + '_\n'));
     console.log('Calculation and direct WhatsApp handoff with username OK');
     await p.click('#past summary');
     await p.getByText('Pending', { exact: true }).waitFor();
+    const retryLink=p.locator('#history .receipt-reopen').first();
+    assert.equal(await retryLink.getAttribute('href'),url.href);
+    assert.equal((await request(db + 'calculations', undefined, 'GET')).documents.filter(r=>r.fields.uid.stringValue===id).length,1);
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/driver.png', fullPage: true });
     assert.ok(await p.isVisible('#calculator'));
@@ -306,6 +333,12 @@ async function main() {
     assert.equal(await a.locator('#records .record').count(), 1);
     await a.locator('#records').getByText('Mark paid').click();
     await p.getByText('Paid', { exact: true }).waitFor();
+    await a.locator('#records').getByRole('button',{name:'Payment audit / receipt'}).click();
+    await a.getByText('Audit matches recorded status and amount.').waitFor();
+    await a.getByRole('dialog',{name:'Payment audit'}).getByRole('button',{name:'Close'}).click();
+    const receiptDownload=p.waitForEvent('download');
+    await p.locator('#history').getByRole('button',{name:'Download receipt'}).click();
+    assert.match((await receiptDownload).suggestedFilename(),/^CD[0-9]{8}-receipt.txt$/);
     await a.selectOption('#period', 'day');
     await a.selectOption('#basis', 'paidAt');
     await a.locator('#records').getByText('Mark pending').waitFor();
@@ -332,6 +365,16 @@ async function main() {
     await a.waitForSelector('#contact');
     await a.click('#openSettings');
     await a.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+    await a.getByRole('button',{name:'Download encrypted backup',exact:true}).click();
+    const box=a.locator('dialog.cd-settings-intro').filter({hasText:'Encrypted operational backup'});
+    await box.getByLabel('Admin password').fill(password);
+    await box.getByLabel('New backup passphrase (12+ characters)').fill('synthetic-test-backup-passphrase');
+    await box.getByLabel('Repeat backup passphrase').fill('synthetic-test-backup-passphrase');
+    const archive=a.waitForEvent('download',{timeout:30000});await box.getByRole('button',{name:'Encrypt and download'}).click();
+    const archiveFile=await archive;assert.match(archiveFile.suggestedFilename(),/\.cdbackup$/);
+    const {decrypt}=require('../functions/local-backup');const payload=JSON.parse(decrypt(fs.readFileSync(await archiveFile.path()),'synthetic-test-backup-passphrase'));
+    assert.equal(payload.project,'demo-cd');assert.ok(payload.documents.some(r=>r.path==='drivers/'+id));assert.ok(payload.documents.some(r=>r.path.startsWith('paymentAudit/')));assert.ok(payload.documents.some(r=>r.path.startsWith('trips/')));assert.ok(!payload.documents.some(r=>r.path.startsWith('admins/')));
+    console.log('Manual encrypted backup downloaded and decrypted OK');
     const contactDownload=a.waitForEvent('download');
     await a.click('#contactsVcf');
     const contactFile=await contactDownload;
@@ -354,9 +397,7 @@ async function main() {
     await p.waitForSelector('#calculator');
     await p.click('#tab-ride');
     await p.click('#dutyToggle');
-    // Permission was granted in the earlier session; don't race an automatic
-    // permission check by pressing the temporarily visible GPS button.
-    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'));
+    await p.waitForFunction(() => document.querySelector('#gps').textContent.includes('Location shared at'),{},{timeout:30000});
     await p.click('#tab-profile');
     await p.click('#logout');
     await p.waitForSelector('#email');

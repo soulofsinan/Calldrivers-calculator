@@ -19,3 +19,14 @@ export function periodBounds(date, period) {
 
 export const reference = (number) =>
   Number.isInteger(number) && number > 0 ? 'CD' + String(number).padStart(8, '0') : '';
+
+// One canonical receipt for the initial handoff and a retry of the saved record.
+export function whatsappReceipt(amounts, username, number) {
+  const plain = p => (p / 100).toFixed(p % 100 ? 2 : 0);
+  const tag = [username ? '@' + String(username).replace(/^@/, '') : '', reference(number) ? 'Ref: ' + reference(number) : ''].filter(Boolean).join(' · ');
+  const summary = '(' + amounts.map(plain).join(' + ') + ' − ' + plain(amounts.length * 5000) + ') × 13%\n*TOTAL = ' + money(total(amounts)) + '*';
+  return (tag ? '_' + tag + '_\n' : '') + summary;
+}
+export function whatsappLink(amounts, username, number) {
+  return 'https://wa.me/919388813777?text=' + encodeURIComponent(whatsappReceipt(amounts, username, number));
+}

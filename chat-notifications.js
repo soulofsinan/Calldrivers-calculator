@@ -30,6 +30,8 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
   const controls = make('div',null,'chat-alert-controls');
   const sound = make('button','Enable chat sound');
   const native = make('button','Enable device alerts');
+  const retry = make('button','Retry chat alerts');
+  retry.hidden = true;
   const status = make('p',null,'chat-alert-status');
   status.setAttribute('role','status');
   const toast = make('div',null,'chat-toast');
@@ -38,8 +40,8 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
   text.setAttribute('role','status');
   const view = make('button','Open chat');
   const dismiss = make('button','Dismiss');
-  for (const btn of [sound,native,view,dismiss]) btn.type = 'button';
-  controls.append(sound,native);
+  for (const btn of [sound,native,retry,view,dismiss]) btn.type = 'button';
+  controls.append(sound,native,retry);
   toast.append(text,view,dismiss);
   if (controlsParent === parent) parent.replaceChildren(controls,status,toast);
   else {
@@ -54,11 +56,14 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
   if (!network.Notification) native.hidden = true;
   let context, stop, account, token = 0, timer, driverUid, soundOn = false, deviceOn = false;
   let disposed = false, permissionPending = false, soundDesired = false, soundPending = false, soundRevision = 0;
+  let watchRevision = 0, watchFailed = '', ingest, memoryPreference = '', lastPermission;
+  const deniedCopy = 'Device alerts are blocked. Allow them in your browser or phone settings first. In-app alerts still work.';
   const prefKey = () => `cd-alerts:${role}:${account}`;
   function readPreference() {
-    try { return network.localStorage?.getItem(prefKey()) || ''; } catch { return ''; }
+    try { return memoryPreference || network.localStorage?.getItem(prefKey()) || ''; } catch { return memoryPreference; }
   }
   function writePreference(value) {
+    memoryPreference = value;
     try { network.localStorage?.setItem(prefKey(),value); } catch {}
   }
   const soundKey = () => `cd-chat-sound:${role}:${account}`;
@@ -117,11 +122,17 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
       : 'Enable device alerts';
     native.setAttribute('aria-pressed',String(deviceOn));
     native.disabled = permissionPending;
-    if (permission === 'denied') status.textContent =
-      'Device alerts are blocked. Allow them in your browser or phone settings first. In-app alerts still work.';
+    if (permission === 'denied' && !watchFailed) status.textContent = deniedCopy;
+    else if (lastPermission === 'denied' && status.textContent === deniedCopy) status.textContent = '';
+    lastPermission = permission;
   }
   const message = role === 'admin' ? 'New private driver message.' : 'New private message from Admin.';
   const active = (t) => t === token && !!account && auth.currentUser?.uid === account;
+  const refreshPermissionOnReturn = () => {
+    if (active(token) && !permissionPending && !parent.ownerDocument.hidden) refreshNative();
+  };
+  parent.ownerDocument.addEventListener?.('visibilitychange',refreshPermissionOnReturn);
+  network.addEventListener('focus',refreshPermissionOnReturn);
   function hide() {
     clearTimeout(timer);
     driverUid = null;
@@ -168,6 +179,11 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     ++token;
     const off = stop; stop = null; off?.();
     account = null;
+    ++watchRevision;
+    watchFailed = memoryPreference = '';
+    lastPermission = undefined;
+    retry.hidden = true;
+    ingest = null;
     hide();
     ++soundRevision;
     deviceOn = soundOn = soundDesired = soundPending = false;
@@ -183,7 +199,11 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     context = null;
   }
   function open(uid) {
-    if (disposed || !uid || uid !== auth.currentUser?.uid || uid === account) return;
+    if (disposed || !uid || uid !== auth.currentUser?.uid) return;
+    if (uid === account) {
+      if (watchFailed && watchFailed !== 'permission-denied') watch();
+      return;
+    }
     close();
     account = uid;
     parent.hidden = false;
@@ -191,24 +211,47 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     refreshNative();
     try { soundDesired = !!Audio && network.localStorage?.getItem(soundKey()) === 'on'; } catch {}
     refreshSound();
-    const t = token;
-    const ingest = inboxTracker(role);
-    const ref = role === 'admin' ? collection(db,'chatInbox') : doc(db,'chatInbox',uid);
-    stop = onSnapshot(ref,{includeMetadataChanges:true},(snapshot)=>{
-      if (!active(t) || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
-      const docs = role === 'admin' ? snapshot.docs : snapshot.exists() ? [snapshot] : [];
-      const entries = docs
-        .filter((s)=>!s.metadata.hasPendingWrites)
-        .map((s)=>({uid:s.id,data:s.data()}));
-      onInbox(entries);
-      announce(ingest(entries,canNotify),t);
-    },error=>{
-      if (active(t)) {
-        status.textContent = 'Chat alerts unavailable. Sign in again to retry.';
-        if(error?.code==='permission-denied') onDenied();
-      }
-    });
+    ingest = inboxTracker(role);
+    watch();
   }
+  function watch() {
+    if (!active(token)) return;
+    const t = token, revision = ++watchRevision;
+    const current = () => active(t) && revision === watchRevision;
+    const previous = stop;
+    stop = null;
+    previous?.();
+    watchFailed = '';
+    retry.hidden = true;
+    const failed = (error) => {
+      if (!current()) return;
+      watchFailed = error?.code || 'unknown';
+      retry.hidden = false;
+      status.textContent = 'Chat alerts disconnected. Retry after reconnecting.';
+      if (watchFailed === 'permission-denied') onDenied();
+    };
+    try {
+      const ref = role === 'admin' ? collection(db,'chatInbox') : doc(db,'chatInbox',account);
+      stop = onSnapshot(ref,{includeMetadataChanges:true},(snapshot)=>{
+        if (!current() || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+        if (status.textContent === 'Chat alerts disconnected. Retry after reconnecting.') {
+          status.textContent = '';
+          if (!permissionPending) refreshNative();
+        }
+        const docs = role === 'admin' ? snapshot.docs : snapshot.exists() ? [snapshot] : [];
+        const entries = docs
+          .filter((s)=>!s.metadata.hasPendingWrites)
+          .map((s)=>({uid:s.id,data:s.data()}));
+        onInbox(entries);
+        announce(ingest(entries,canNotify),t);
+      },failed);
+    } catch (error) { failed(error); }
+  }
+  retry.addEventListener('click',watch);
+  function reconnect() {
+    if (watchFailed && watchFailed !== 'permission-denied') watch();
+  }
+  network.addEventListener('online',reconnect);
   dismiss.addEventListener('click',hide);
   view.addEventListener('click',()=>{
     const uid = driverUid;
@@ -273,6 +316,9 @@ export function mountChatNotifications(parent, { db, auth, sdk, role, onOpen,
     close();disposed=true;parent.replaceChildren();
     network.removeEventListener('click',resumeOnInteraction);
     network.removeEventListener('keydown',resumeOnInteraction);
+    network.removeEventListener('focus',refreshPermissionOnReturn);
+    network.removeEventListener('online',reconnect);
+    parent.ownerDocument.removeEventListener?.('visibilitychange',refreshPermissionOnReturn);
     if (controlsParent !== parent) controlsParent.replaceChildren();
     toast.remove?.();
   }};

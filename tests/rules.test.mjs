@@ -1,3 +1,4 @@
+import { recordPayment } from '../admin/payment-audit.js';
 import { saveNumbered } from '../numbered.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -192,9 +193,18 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await deny(updateDoc(record(alice), { status: 'paid' }));
     await deny(updateDoc(record(admin), { amounts: [5000] }));
     await deny(updateDoc(record(admin), { status: 'paid', paidAt: 0 }));
-    await allow(updateDoc(record(admin), { status: 'paid', paidAt: serverTimestamp() }));
+    await deny(updateDoc(record(admin), { status: 'paid', paidAt: serverTimestamp() }));
+    const paySdk={collection,doc,runTransaction,serverTimestamp,deleteField};
+    const row={...calc,id:'cd-1',number:1};
+    await allow(recordPayment(admin,paySdk,row,'admin',''));
+    const paid=(await getDoc(record(admin))).data();
+    const event=doc(admin,'paymentAudit',paid.lastPaymentEvent);
+    assert.equal((await getDoc(event)).data().amountPaise,12090);
+    await deny(getDoc(doc(alice,'paymentAudit',paid.lastPaymentEvent)));await deny(updateDoc(event,{note:'tampered'}));await deny(deleteDoc(event));
     await deny(updateDoc(record(admin), { status: 'pending' }));
-    await allow(updateDoc(record(admin), { status: 'pending', paidAt: deleteField() }));
+    await deny(updateDoc(record(admin), { status: 'pending', paidAt: deleteField() }));
+    await allow(recordPayment(admin,paySdk,{...row,status:'paid'},'admin','Corrected duplicate'));
+    assert.equal((await getDocs(collection(admin,'paymentAudit'))).size,2);
     await deny(deleteDoc(record(admin)));
   });
   await t.test('locations and blocks', async () => {

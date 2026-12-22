@@ -1,0 +1,26 @@
+'use strict';
+const assert=require('node:assert/strict');const requireFunctions=require('node:module').createRequire(require('node:path').resolve(__dirname,'../functions/package.json'));
+const {initializeApp,deleteApp}=requireFunctions('firebase-admin/app');
+const {getFirestore,Timestamp}=requireFunctions('firebase-admin/firestore');
+const {getAuth}=requireFunctions('firebase-admin/auth');
+if(!process.env.FIRESTORE_EMULATOR_HOST||!process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Demo emulators required; never run against production');
+const app=initializeApp({projectId:'demo-cd-backup'}),db=getFirestore(app),auth=getAuth(app);
+const {makeBackup,restoreBackup}=require('../functions/backup')._test;
+const mem=new Map();const bucket={file(name){return {async save(data){mem.set(name,Buffer.from(data));},async getMetadata(){return [{size:String(mem.get(name).length)}];},async download(){return [mem.get(name)];},async delete(){mem.delete(name);}}}};
+(async()=>{
+ const uid='synthetic-backup-driver-'+Date.now();
+ await auth.createUser({uid,email:uid+'@example.test',emailVerified:true});
+ const data={status:'approved',username:'synthetic',reviewedAt:Timestamp.now(),profileComplete:true};
+ const rows={['drivers/'+uid]:data,['drivers/'+uid+'/private/identity']:{front:Buffer.from('photo'),address:'Synthetic'},'usernames/synthetic':{uid},'calculations/cd-500':{uid,number:500,status:'paid',amounts:[50000],createdAt:Timestamp.now()},'counters/calculations':{number:500},'trips/backed-up-trip':{driverUid:uid,status:'accepted'},['tripAssignments/'+uid]:{tripId:'backed-up-trip'},'admins/owner':{managed:false}};
+ let batch=db.batch();Object.entries(rows).forEach(([p,v])=>batch.set(db.doc(p),v));await batch.commit();
+ const svc={db,auth,bucket,project:'demo-cd-backup'};
+ const result=await makeBackup('synthetic-owner',svc);assert.ok(result.count>=6);
+ batch=db.batch();for(const path of Object.keys(rows))if(!path.startsWith('admins/')&&!path.startsWith('counters/'))batch.delete(db.doc(path));await batch.commit();
+ await db.doc('counters/calculations').set({number:501});await db.doc('admins/owner').set({managed:false,marker:'preserve'});
+ const restored=await restoreBackup('synthetic-owner',result.id,svc);assert.ok(restored.restored>=5);
+ assert.deepEqual((await db.doc('drivers/'+uid+'/private/identity').get()).data().front,Buffer.from('photo'));
+ assert.equal((await db.doc('trips/backed-up-trip').get()).data().status,'cancelled');
+ assert.equal((await db.doc('tripAssignments/'+uid).get()).exists,false);assert.equal((await db.doc('counters/calculations').get()).data().number,501);assert.equal((await db.doc('admins/owner').get()).data().marker,'preserve');assert.equal((await db.doc('maintenance/dataReset').get()).exists,false);
+ await db.doc('drivers/'+uid).update({marker:'current'});const repeat=await restoreBackup('synthetic-owner',result.id,svc);assert.equal(repeat.restored,0);assert.equal((await db.doc('drivers/'+uid).get()).data().marker,'current');
+ console.log('Private simulated backup + Firestore/Auth emulator restore passed, no production access.');
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>deleteApp(app));

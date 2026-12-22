@@ -1,8 +1,8 @@
-Call Drivers v2.7.0
+Call Drivers v3.0.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
-- v2.7 requires the updated Firestore rules specifically for the original-admin
+- v2.7.1 requires the updated Firestore rules specifically for the original-admin
   reset controls. Existing profiles and transactions are preserved during
   deployment. Test on the isolated emulator; never test deletion on production.
 - Prepare existing drivers for a review: profiles with uploaded photos still
@@ -169,8 +169,54 @@ v2.7 Navigation, redesign and data maintenance
 - The original admin can open Settings to clear transactions or all operational
   driver data. Each reset requires exact typed confirmation and the admin's
   password; an enforced server maintenance marker prevents concurrent writes.
-  If interrupted, resume the same reset. Export a backup first. A full reset
+  If interrupted, resume the same reset. Export finance reports first; these are not backups. A full reset
   deletes driver and guest Firestore records, usernames, documents, avatars,
   chats, GPS and calculation records. Firebase Authentication accounts and
   the admin team are not deleted. Returning users may re-register a guest
   profile. Transaction numbering is preserved to prevent old receipt ID reuse.
+
+v2.7.1 reliability update
+- Reset takeover assigns a new run identifier. Each delete page checks it in a
+  Firestore transaction. Another window cannot continue an obsolete reset.
+  Reset release requires publishing the current rules and refreshing both apps.
+- Pending receipts can be reopened from Driver calculation history without
+  saving the calculation again. Username and reference are shown above the total.
+- Finance export and payment changes are disabled while data is cached/offline;
+  payment changes check the current transaction state before writing.
+- Chat alerts can recover from a terminal listener error without signing out.
+  Permission status is refreshed when you return to the app.
+- Launch checklist: implement and test backups/restoration, review/payment audit
+  trails, privacy/retention workflows, and real phone acceptance tests. Closed
+  app notifications require push delivery, not just in-page listeners.
+
+v3.0.0 launch features
+- Admin Home > Trips offers a trip to an approved driver. The driver's Ride
+  page shows offers, acceptance, rejection, start, completion and cancellation.
+  Firestore atomically reserves one active assignment per driver; an admin can
+  cancel a blocked driver's assignment. Deploy the included trips index.
+- Payment changes now require an immutable audit record and a reason for each
+  reversal. Legacy payments are labeled unaudited; no historical actors or
+  payment timestamps were invented. Drivers can download an app receipt for
+  recorded-paid transactions. This is not a bank verification.
+- Background push and cloud backup/restore require trusted Firebase Functions,
+  billing (Blaze), a private Cloud Storage bucket and public VAPID key.
+  See PUSH_SETUP.md and BACKUP_SETUP.md. Until configured, the apps retain
+  foreground notifications; backup buttons cannot claim a successful backup.
+- New rules and frontend must ship together. No actual data reset, restore or
+  billing upgrade is part of deploying these files.
+
+Free-plan operating choices:
+- Keep Spark. The free app includes trip management, audited payment receipts,
+  in-app chat alerts, private photo attachments (JPEG ≤250 KiB) and short voice
+  notes (≤350 KiB, up to 30 secs). Attachments stay private in Firestore and
+  download only when opened. These reads/writes/storage count toward Spark
+  quotas. The native call icon dials Call Drivers; it is not internet voice chat.
+- Don’t deploy paid Cloud Functions or Cloud Storage. The dormant push and
+  automatic backup modules remain future options. Notifications when the app
+  is fully closed are not enabled on Spark.
+- Settings > Download encrypted backup pauses writes briefly and creates an
+  AES-encrypted .cdbackup file. Restore missing records using the authorized
+  local CLI in BACKUP_SETUP.md. It needs Google IAM access, not a paid plan.
+  Never restore on a real project as a test.
+- Tap Ready for trip to request device location directly. Denial does not
+  grant GPS access; optional availability still works. Off duty clears GPS.

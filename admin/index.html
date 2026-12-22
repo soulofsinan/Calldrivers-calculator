@@ -18,7 +18,7 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=2.7.0" />
+    <link rel="stylesheet" href="../styles.css?v=3.0.0" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -31,11 +31,12 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=2.7.0" />
-    <link rel="stylesheet" href="../chat.css?v=2.7.0" />
-    <link rel="stylesheet" href="../app-settings.css?v=2.7.0" />
-    <link rel="stylesheet" href="../app-visual.css?v=2.7.0" />
-  </head>
+    <link rel="stylesheet" href="./admin.css?v=3.0.0" />
+    <link rel="stylesheet" href="../chat.css?v=3.0.0" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.0.0" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.0.0" />
+  <link rel="stylesheet" href="../trip.css?v=3.0.0">
+</head>
   <body class="cd-app">
     <main>
       <header>
@@ -88,7 +89,7 @@
         <div id="overview">
           <div class="section-title" id="overviewNav">
             <h2>Manage drivers</h2>
-            <button id="showHistory">History</button>
+            <button id="showHistory">History</button><button id="showTrips">Trips</button>
           </div>
           <section id="driverDetails" hidden>
             <a class="back" href="#home">‹ Home</a>
@@ -116,7 +117,7 @@
                 aria-label="Find by name, username or mobile"
                 placeholder="Search name, username or mobile"
               />
-              <label>Availability <select id="driverReadiness"><option value="all">All drivers</option><option value="ready">Ready for trip</option><option value="offline">Offline</option><option value="pending">Awaiting review</option><option value="blocked">Blocked</option></select></label><div id="drivers"></div>
+              <label>Availability <select id="driverReadiness"><option value="all">All drivers</option><option value="ready">Ready for trip</option><option value="offline">Offline</option><option value="pending">Awaiting review</option><option value="blocked">Blocked</option></select></label><div id="drivers"></div><section id="adminTrips" hidden></section>
             </section>
           </div>
         </div>
@@ -134,6 +135,7 @@
             payments without a recorded time appear under Calculations. Confirm receipt before marking
             paid.
           </p>
+          <p id="financeStatus" class="small" role="status"></p>
           <div id="records"></div>
           <div class="finance-controls"><h3>Filters and export</h3>
           <div class="filters">
@@ -164,10 +166,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v2.7.0</footer>
+      <footer class="version-footer">v3.0.0</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=2.7.0').catch(
+      import('./dashboard.js?v=3.0.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

@@ -4,24 +4,30 @@ const PAGE=80;
 const modes={transactions:'CLEAR TRANSACTIONS',all:'CLEAR ALL DATA'};
 export const resetPhrase=mode=>modes[mode];
 export const resetCopy={
- transactions:'Permanently delete calculation and payment history. Keep driver profiles, licence documents, contacts, messages, GPS and admin accounts. Reference numbering continues to avoid duplicate receipts.',
- all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, locations, availability and transactions. Admin accounts and the reference counter remain. Firebase sign-in accounts are not deleted and can reapply as guests.',
+ transactions:'Permanently delete calculation and payment audit history. Keep driver profiles, licence documents, contacts, messages, GPS and admin accounts. Reference numbering continues to avoid duplicate receipts.',
+ all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, trips, locations, availability and transactions. Admin accounts and the reference counter remain. Firebase sign-in accounts are not deleted and can reapply as guests.',
 };
 export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stillOwner=()=>true}={}){
  if(!modes[mode]||!uid)throw Error('Invalid reset');
- const {doc,collection,query,limit,getDocsFromServer,runTransaction,writeBatch,serverTimestamp}=sdk;
+ const {doc,collection,query,limit,getDocsFromServer,runTransaction,serverTimestamp}=sdk;
+ const runId=crypto.randomUUID();
  const marker=doc(db,'maintenance','dataReset');
  const guard=()=>{if(!stillOwner())throw Error('Account changed. Sign in as original admin to resume.');};
  guard();
  await runTransaction(db,async tx=>{
   guard();const old=await tx.get(marker);
-  if(old.exists()){if(old.data().mode!==mode)throw Error('A different reset is in progress. Resume it first.');return;}
-  tx.set(marker,{mode,startedBy:uid,startedAt:serverTimestamp()});
+  if(old.exists()){if(old.data().mode!==mode)throw Error('A different reset is in progress. Resume it first.');
+   tx.update(marker,{runId,phase:'working',updatedAt:serverTimestamp()});return;}
+  tx.set(marker,{mode,startedBy:uid,startedAt:serverTimestamp(),runId,phase:'working',updatedAt:serverTimestamp()});
  });
+ const assertRun=(state,phase)=>{if(!state.exists()||state.data().runId!==runId||state.data().mode!==mode||state.data().phase!==phase)throw Error('Reset superseded by another admin window. Reopen Settings to check its status.');};
  let count=0;
  async function commitRemove(refs){
-  guard();const batch=writeBatch(db);for(const ref of refs)batch.delete(ref);
-  await batch.commit();count+=refs.length;progress(count);
+  await runTransaction(db,async tx=>{
+   guard();const state=await tx.get(marker);assertRun(state,'working');
+   tx.update(marker,{updatedAt:serverTimestamp()});
+   for(const ref of refs)tx.delete(ref);
+  });count+=refs.length;progress(count);
  }
  async function purge(path,filter=()=>true){
   while(true){
@@ -32,6 +38,7 @@ export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stil
    await commitRemove(selected.map(d=>d.ref));
   }
  }
+ await purge(['paymentAudit']);
  await purge(['calculations']);
  if(mode==='all'){
   // Firestore does not cascade subcollections. Keep each parent until both
@@ -40,25 +47,26 @@ export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stil
    guard();const drivers=await getDocsFromServer(query(collection(db,'drivers'),limit(PAGE)));
    if(drivers.empty)break;
    for(const driver of drivers.docs){
-    guard();await purge(['driverChats',driver.id,'messages']);
+    guard();await purge(['driverChats',driver.id,'media']);await purge(['driverChats',driver.id,'messages']);
     await commitRemove(['identity','supplemental'].map(key=>doc(db,'drivers',driver.id,'private',key)));
     await commitRemove([driver.ref]);
    }
   }
-  for(const name of ['driverAvatars','locations','availability','chatInbox'])await purge([name]);
+  for(const name of ['driverAvatars','locations','availability','chatInbox','tripAssignments','trips'])await purge([name]);
   // Username reservation IDs are the only docs in this collection permitted
   // by its original create rule. Protect internal capability marker names.
   await purge(['usernames'],d=>/^[a-z][a-z0-9_]{2,23}$/.test(d.id));
  }
  guard();
- await runTransaction(db,async tx=>{guard();const state=await tx.get(marker);if(state.exists()){if(state.data().mode!==mode)throw Error('Reset changed.');tx.delete(marker);}});
+ await runTransaction(db,async tx=>{guard();const state=await tx.get(marker);assertRun(state,'working');tx.update(marker,{phase:'finished',updatedAt:serverTimestamp()});});
+ await runTransaction(db,async tx=>{guard();const state=await tx.get(marker);assertRun(state,'finished');tx.delete(marker);});
  return count;
 }
 export function mountDataReset(parent,{db,auth,sdk}){
  const d=parent.ownerDocument,make=(tag,text,cls)=>{const el=d.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;};
  const box=make('section',null,'cd-settings-group cd-reset-zone');box.hidden=true;
  const status=make('p',null,'small');status.setAttribute('role','status');
- box.append(make('h3','Data reset · Original administrator'),make('p','These actions cannot be undone. Export a backup in Finance before clearing.','cd-settings-note'));
+ box.append(make('h3','Data reset · Original administrator'),make('p','These actions cannot be undone. Export finance reports before clearing; an Excel report cannot restore driver profiles or other data.','cd-settings-note'));
  const choices={};
  for(const [mode,label] of [['transactions','Clear all transactions data'],['all','Clear all data']]){
    const btn=choices[mode]=make('button',label,'cd-settings-action cd-danger');btn.type='button';
@@ -74,7 +82,9 @@ export function mountDataReset(parent,{db,auth,sdk}){
    button.textContent=mode===key?'Resume '+(key==='all'?'full data reset':'transaction reset'):(key==='all'?'Clear all data':'Clear all transactions data');
   }
   if(!busy){
-   if(mode)status.textContent='A reset is paused or in progress. Reauthenticate and resume it before normal writes can continue.';
+   if(mode==='backup')status.textContent='A manual backup is in progress or waiting for its lease to expire. Try another backup to release an expired lease.';
+   else if(mode==='restore')status.textContent='A protected backup restore is in progress. Do not reset data.';
+   else if(mode)status.textContent='A reset is paused or in progress. Reauthenticate and resume it before normal writes can continue.';
    else status.textContent=lastResult;
   }
  }
@@ -120,7 +130,7 @@ export function mountDataReset(parent,{db,auth,sdk}){
     lastResult='Reset completed. '+count+' delete operations. Reference numbering retained.';status.textContent=lastResult;
    }catch(error){
     if(dialog.isConnected){feedback.textContent='Could not verify or begin the reset. Check the password and connection.';go.disabled=cancel.disabled=false;}
-    else {lastResult='Reset interrupted. It is safe to resume the same reset after reconnecting and reauthenticating.';status.textContent=lastResult;}
+    else {lastResult=error.message?.startsWith('Reset superseded')?'Another admin window took over this reset. Check its status.':'Reset interrupted. Reconnect and reauthenticate to resume the same reset.';status.textContent=lastResult;}
    }finally{
     busy=false;
     if(current===user)try{const state=await getDocFromServer(doc(db,'maintenance','dataReset'));update(state.data());}catch{}

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { assertFails as deny, assertSucceeds as allow, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
   collection, deleteDoc, doc, getDocsFromServer, limit, orderBy, query, getDocFromServer,
-  runTransaction, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc,
+  runTransaction, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, Bytes,
 } from 'firebase/firestore';
 
 test('private driver chat security and duty gates', async (t) => {
@@ -83,6 +83,26 @@ test('private driver chat security and duty gates', async (t) => {
   await deny(txSend(pending, 'pending', 'pending', 'driver'));
   await deny(txSend(legacy, 'legacy', 'legacy', 'driver'));
   await deny(txSend(admin, 'bob', 'ops', 'admin'));
+  const media=(store,uid,id)=>doc(store,'driverChats',uid,'media',id);
+  const sendMedia=(store,to,senderUid,role,kind,mime,length,omit=false)=>{
+    const ref=doc(collection(store,'driverChats',to,'messages'));
+    return runTransaction(store,async tx=>{
+      tx.set(ref,{senderUid,role,kind,text:kind==='photo'?'Photo':'Voice note',createdAt:serverTimestamp()});
+      tx.set(inbox(store,to),{messageId:ref.id,senderRole:role,updatedAt:serverTimestamp()});
+      if(!omit)tx.set(media(store,to,ref.id),{kind,mime,bytes:Bytes.fromUint8Array(new Uint8Array(length)),senderUid,createdAt:serverTimestamp()});
+    }).then(()=>ref.id);
+  };
+  const ph=await allow(sendMedia(alice,'alice','alice','driver','photo','image/jpeg',123));
+  await allow(getDocFromServer(media(admin,'alice',ph)));
+  await allow(getDocFromServer(media(alice,'alice',ph)));
+  await deny(getDocFromServer(media(bob,'alice',ph)));
+  await deny(getDocsFromServer(collection(alice,'driverChats','alice','media')));
+  await deny(sendMedia(alice,'alice','alice','driver','photo','image/jpeg',256001));
+  await deny(sendMedia(alice,'alice','alice','driver','photo','image/png',100));
+  await deny(sendMedia(alice,'alice','alice','driver','voice','audio/mp4',100,true));
+  await allow(sendMedia(admin,'alice','ops','admin','voice','audio/mp4',123));
+  await deny(updateDoc(media(alice,'alice',ph),{mime:'audio/mp4'}));
+  await deny(deleteDoc(media(admin,'alice',ph)));
   await deny(updateDoc(path(admin, 'alice', sent), { text: 'edit' }));
   await deny(deleteDoc(path(admin, 'alice', sent)));
   await adminWrite((store) => setDoc(doc(store, 'availability/alice'), {

@@ -24,7 +24,7 @@ export function connect(name) {
   const auth = initializeAuth(app, {
     persistence: [browserLocalPersistence, indexedDBLocalPersistence],
   });
-  return { auth, db: getFirestore(app) };
+  return { app, auth, db: getFirestore(app) };
 }
 
 // Empty capability marker: do not open Driver access against older rules.

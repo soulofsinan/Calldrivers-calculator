@@ -1,12 +1,16 @@
-import {mountDataReset} from './reset.js?v=2.7.0';
-import {mountAdminChatPage} from './chat-page.js?v=2.7.0';
-import {mountAppSettings} from '../app-settings.js?v=2.7.0';
-import { rangeBounds,downloadContacts } from './overview.js?v=2.7.0';
-import { mountChatNotifications } from '../chat-notifications.js?v=2.7.0';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=2.7.0';
-import { mountChat } from '../chat.js?v=2.7.0';
-import { workbook } from './excel.js?v=2.7.0';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=2.7.0';
+import {mountManualBackup} from './manual-backup.js?v=3.0.0';
+import {mountPushSettings} from '../push-settings.js?v=3.0.0';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.0.0';
+import {mountTrips} from '../trip.js?v=3.0.0';
+import {mountDataReset} from './reset.js?v=3.0.0';
+import {mountAdminChatPage} from './chat-page.js?v=3.0.0';
+import {mountAppSettings} from '../app-settings.js?v=3.0.0';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.0.0';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.0.0';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.0.0';
+import { mountChat } from '../chat.js?v=3.0.0';
+import { workbook } from './excel.js?v=3.0.0';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.0.0';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -22,9 +26,9 @@ import {
   updateDoc,
   serverTimestamp,
   deleteField,
-  writeBatch,
-} from '../firebase.js?v=2.7.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=2.7.0';
+  writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
+} from '../firebase.js?v=3.0.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.0.0';
 import {
   money,
   total,
@@ -35,12 +39,14 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=2.7.0';
+} from '../model.js?v=3.0.0';
 
-const { auth, db } = connect('CD Admin');
+const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
 const settings=mountAppSettings({app:'admin',requestNotifications:()=>permissionAlerts?.requestPermission(),enableSound:()=>permissionAlerts?.enableSound()});
 settings.setAccess(false);
+const push=mountPushSettings($('appSettings'),{app,db,role:'admin',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>dispose?auth.currentUser?.uid:null});
+const manualBackup=mountManualBackup($('appSettings'),{app,auth,db,sdk:{EmailAuthProvider,reauthenticateWithCredential,doc,collection,query,orderBy,limit,startAfter,documentId,runTransaction,getDocFromServer,getDocsFromServer,serverTimestamp,Timestamp,GeoPoint}});
 $('appSettings').append($('contactExports'));
 const reset=mountDataReset($('appSettings'),{db,auth,sdk:{doc,collection,query,limit,getDocFromServer,getDocsFromServer,runTransaction,writeBatch,serverTimestamp,onSnapshot,EmailAuthProvider,reauthenticateWithCredential}});
 const sessionHome=$('sessionUI').nextElementSibling;
@@ -53,7 +59,7 @@ function close() {
   dispose?.();
   dispose = null;
   show('dashboard', false);
-  settings.setAccess(false);show('contactExports',false);reset.close();
+  settings.setAccess(false);show('contactExports',false);reset.close();manualBackup.close();void push.close();
   $('account').insertBefore($('sessionUI'),sessionHome);show('adminProfileSession',false);
 }
 async function open(user) {
@@ -87,7 +93,7 @@ async function open(user) {
         show('dashboard', true);
         dispose = dashboard(modern);
         $('adminProfileSession').append($('sessionUI'));
-        settings.setAccess(true);show('contactExports',true);settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);
+        settings.setAccess(true);show('contactExports',true);settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);manualBackup.open(user,snap.data().managed!==true);push.open(user.uid);
       }
     },
     (e) => {
@@ -109,10 +115,12 @@ async function refreshAdminAccess(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAdminAccess()});
 setInterval(()=>{if(!document.hidden&&navigator.onLine)void refreshAdminAccess()},30000);
-setup(auth, { open, close, resolveEmail:adminEmail, displaySessionName:()=> 'Administrator', register:async(email,password)=>{if(password.length<10)throw Error('Use at least 10 characters.');const {user}=await createUserWithEmailAndPassword(auth,email.trim().toLowerCase(),password);await sendEmailVerification(user);}, themeKey: 'cd-admin-theme' });
+setup(auth, { open, close, beforeLogout:()=>push.close(), resolveEmail:adminEmail, displaySessionName:()=> 'Administrator', register:async(email,password)=>{if(password.length<10)throw Error('Use at least 10 characters.');const {user}=await createUserWithEmailAndPassword(auth,email.trim().toLowerCase(),password);await sendEmailVerification(user);}, themeKey: 'cd-admin-theme' });
 
 $('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('authUI').dataset.authMode=register?'signup':'login';$('forgot').hidden=register;};
 function dashboard(modern) {
+  const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp}});
+  if(modern)trips.open();
   const cleanupAccount=adminAccount(db,auth);
   const cleanupTeam=adminTeam(db,auth);
   const avatars=new Map();
@@ -123,9 +131,10 @@ function dashboard(modern) {
     markers,
     firstFix = true,
     reportStop,
+    reportGeneration=0, reportTrusted=false, auditClose=null,
     rows = [],
     destroyed = false;
-  const chat = mountChat($('driverChat'), {db,auth,role:'admin',onBack:()=>{chatId='';location.hash='chat';},onRead:(uid,id)=>chatPage.markRead(uid,id),sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
+  const chat = mountChat($('driverChat'), {db,auth,role:'admin',onBack:()=>{chatId='';location.hash='chat';},onRead:(uid,id)=>chatPage.markRead(uid,id),sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp,Bytes,getDocFromServer}});
   let chatId = '';
   const readyNow = (uid) => navigator.onLine && approved(profiles.get(uid)) && recent(availability.get(uid));
   const openChat = (uid) => {
@@ -150,6 +159,7 @@ function dashboard(modern) {
     loaded = false;
   const historyFor = (uid) => '#history/' + encodeURIComponent(uid);
   $('showHistory').onclick = () => (location.hash = 'history');
+  $('showTrips').onclick=()=>{location.hash='trips';};
   function route() {
     if (!loaded) return;
     const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
@@ -170,6 +180,7 @@ function dashboard(modern) {
     show('report', historyOpen);
     reportStop?.();
     reportStop = null;
+    auditClose?.();auditClose=null;reportGeneration++;reportTrusted=false;
     rows = [];
     $('records').replaceChildren();
     $('totals').replaceChildren();
@@ -190,7 +201,8 @@ function dashboard(modern) {
       map?.invalidateSize();
       draw();
     }
-    if (location.hash !== '#home') window.scrollTo(0, 0);
+    if(location.hash==='#trips')$('adminTrips').scrollIntoView({block:'start'});
+    else if (location.hash !== '#home') window.scrollTo(0, 0);
   }
   const current = (uid) => readyNow(uid) && recent(positions.get(uid));
   const fail = (e) => {
@@ -356,7 +368,7 @@ function dashboard(modern) {
         ...(paid && r.paidAt ? ['Marked paid · ' + stamp(r.paidAt) + ' IST'] : []),
       );
       item.prepend(element('span', paid ? 'Paid' : 'Pending', 'badge ' + r.status));
-      if (r.uid !== auth.currentUser.uid)
+      if (r.uid !== auth.currentUser.uid && reportTrusted && navigator.onLine)
         action(item, paid ? 'Mark pending' : 'Mark paid', () => {
           if (
             !confirm(
@@ -368,20 +380,26 @@ function dashboard(modern) {
             )
           )
             return;
-          return updateDoc(doc(db, 'calculations', r.id), {
-            status: paid ? 'pending' : 'paid',
-            ...(modern ? { paidAt: paid ? deleteField() : serverTimestamp() } : {}),
+          const actor=auth.currentUser, reportRun=reportGeneration;
+          const note=paid?prompt('Why are you reversing this payment? (3–250 characters)'):'';
+          if(note===null)return;
+          return recordPayment(db,{doc,collection,runTransaction,serverTimestamp,deleteField},r,actor.uid,note,()=>!destroyed&&auth.currentUser===actor&&reportRun===reportGeneration).catch(error=>{
+            if(!destroyed&&reportRun===reportGeneration)$('financeStatus').textContent=error.code?'Could not update payment. Reconnect and try again.':error.message;
           });
         });
+      if(reportTrusted&&navigator.onLine)action(item,'Payment audit / receipt',()=>{auditClose?.();const actor=auth.currentUser,rev=reportGeneration;auditClose=showPaymentAudit(item,{db,sdk:{collection,query,where,getDocsFromServer},row:r,stillCurrent:()=>!destroyed&&auth.currentUser===actor&&rev===reportGeneration});});
       list.append(item);
     }
     if (!rows.length) list.textContent = 'No calculations for this selection.';
     $('totals').replaceChildren(card(money(sums.paid), 'Paid'), card(money(sums.pending), 'Pending'));
-    $('export').disabled = !rows.length || rows.some((r) => r.saving);
+    $('financeStatus').textContent = !reportTrusted || !navigator.onLine ? 'Showing cached history. Reconnect to update payments or export.' : '';
+    $('export').disabled = !reportTrusted || !navigator.onLine || !rows.length || rows.some((r) => r.saving);
   }
   function report() {
     reportStop?.();
+    auditClose?.();auditClose=null;const currentReport=++reportGeneration; reportTrusted=false;
     rows = [];
+    $('financeStatus').textContent='';
     $('records').textContent = 'Loading…';
     $('totals').replaceChildren();
     $('export').disabled = true;
@@ -411,6 +429,8 @@ function dashboard(modern) {
       query(collection(db, 'calculations'), ...constraints),
       { includeMetadataChanges: true },
       (snap) => {
+        if(destroyed||reportGeneration!==currentReport)return;
+        reportTrusted=!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites;
         rows = snap.docs
           .map((d) => ({
             ...d.data({ serverTimestamps: 'estimate' }),
@@ -422,7 +442,7 @@ function dashboard(modern) {
         sortReport();
         drawReport();
       },
-      fail,
+      (e)=>{if(destroyed||reportGeneration!==currentReport)return;reportTrusted=false;rows=[];$('records').textContent='Could not load transaction history. Change the filter or reconnect and try again.';$('totals').replaceChildren();$('financeStatus').textContent='';$('export').disabled=true;},
     );
   }
   function sortReport(){
@@ -432,6 +452,7 @@ function dashboard(modern) {
   }
   $('financeSort').onchange=()=>{if(!rows.length)return;sortReport();drawReport();};
   $('export').onclick = () => {
+    if(!reportTrusted||!navigator.onLine||!rows.length||rows.some(r=>r.saving))return;
     const blob = workbook(rows, profiles, $('range').textContent);
     const a = document.createElement('a');
     a.download =
@@ -466,7 +487,13 @@ function dashboard(modern) {
           new Option([displayName(driver), driver.phone].filter(Boolean).join(' · '), d.id),
         );
       }
+      trips.setDrivers([...profiles.entries()].filter(([uid,d])=>uid!==auth.currentUser?.uid&&approved(d)).map(([uid,d])=>({uid,name:displayName(d)})));
       $('driver').value = selected;
+      // A deleted driver must not silently switch this report to the entire fleet.
+      if(selected&&!profiles.has(selected)&&loaded&&!$('report').hidden){
+        if(location.hash.startsWith('#history/')){location.hash='history';return;}
+        $('driver').value='';report();
+      }
       if (!loaded) {
         loaded = true;
         return route();
@@ -504,12 +531,14 @@ function dashboard(modern) {
   $('driverReadiness').onchange=draw;
   setupMap();
   window.addEventListener('hashchange', route);
-  window.addEventListener('online', draw);
-  window.addEventListener('offline', draw);
+  function connectionChanged(){draw();if(!$('report').hidden&&rows.length)drawReport();}
+  window.addEventListener('online', connectionChanged);
+  window.addEventListener('offline', connectionChanged);
   const timer = setInterval(draw, 30000);
   return () => {
-    destroyed = true;
+    destroyed = true;auditClose?.();auditClose=null;
     driverStop();
+    trips.close();
     locationStop();
     availabilityStop?.();
     chat.dispose();chatPage.dispose();
@@ -531,8 +560,8 @@ function dashboard(modern) {
     show('overview', true);
     show('adminTeam',false);
     $('driver').disabled = false;
-    window.removeEventListener('online', draw);
-    window.removeEventListener('offline', draw);
+    window.removeEventListener('online', connectionChanged);
+    window.removeEventListener('offline', connectionChanged);
     map?.remove();
     for (const id of ['drivers', 'records', 'totals', 'stats', 'driver', 'map', 'mapStatus'])
       $(id).replaceChildren();

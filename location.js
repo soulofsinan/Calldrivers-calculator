@@ -1,23 +1,10 @@
-import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=2.7.0';
-import { $, message } from './session.js?v=2.7.0';
+import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=3.0.0';
+import { $, message } from './session.js?v=3.0.0';
 
 const interval = 120000;
 export function locationSharing(db, auth) {
-  const dialog = $('consent'),
-    ready = $('dutyToggle'),
-    locate = $('gpsEnable');
-  const prefs = new Map();
+  const ready = $('dutyToggle');
   let opened, session, cleanup, pendingCleanup;
-  function preference(uid, choice) {
-    if (choice) prefs.set(uid, choice);
-    const key = 'cd-location-choice:' + uid;
-    try {
-      if (choice) localStorage.setItem(key, choice);
-      return prefs.get(uid) ?? localStorage.getItem(key);
-    } catch {
-      return prefs.get(uid);
-    }
-  }
   function status(title, detail, sharing = false) {
     $('duty').classList.toggle('sharing', sharing);
     $('dutyState').textContent = title;
@@ -25,7 +12,6 @@ export function locationSharing(db, auth) {
     ready.textContent = session ? 'Go off duty' : 'Ready for trip';
     ready.setAttribute('aria-pressed', String(!!session));
     ready.disabled = !!cleanup;
-    locate.hidden = !session || session.gps;
   }
   function marker(uid, value) {
     try {
@@ -60,7 +46,6 @@ export function locationSharing(db, auth) {
       disableGPS(old);
     }
     session = null;
-    if (dialog.open) dialog.close();
     if (!uid || (!old && !marker(uid) && pendingCleanup !== uid)) return;
     pendingCleanup = uid;
     cleanup = (async () => {
@@ -79,10 +64,10 @@ export function locationSharing(db, auth) {
   function deny(s) {
     if (!target(s) || !s.gps) return;
     disableGPS(s);
-    preference(s.uid, 'denied');
+    s.denied = true;
     status(
       s.online ? 'Ready for trip' : 'Going on duty…',
-      'Location is off. Turn on Location Services and allow this site in your phone settings, then tap Enable location.',
+      'Location is off. Allow location in your phone or browser settings, then go off duty and tap Ready for trip again. You can still take trips without GPS.',
     );
     const previous = s.write;
     const removal = (async () => {
@@ -114,7 +99,7 @@ export function locationSharing(db, auth) {
       async (tx) => {
         if (!target(s)) throw Error('Off duty');
         tx.set(doc(db, 'availability', s.uid), { updatedAt: serverTimestamp() });
-        if (point && s.gps && Date.now() - point.timestamp <= 60000) {
+        if (point && s.gps && !document.hidden && Date.now() - point.timestamp <= 60000) {
           const { latitude, longitude, accuracy } = point.coords;
           tx.set(doc(db, 'locations', s.uid), {
             latitude, longitude, accuracy, updatedAt: serverTimestamp(),
@@ -138,7 +123,10 @@ export function locationSharing(db, auth) {
       await s.write;
       if (!target(s)) return;
       s.online = true;
-      if (!s.gps) return status('Ready for trip', s.denied ? 'Location is off. Check your phone and browser location settings, then tap Enable location.' : 'Admin can see you are available. Location is off.');
+      if (!s.gps) return status('Ready for trip', s.denied ? 'Location is off. Allow it in device settings, then go off duty and tap Ready for trip again.' : 'Admin can see you are available. Location is off.');
+      if(document.hidden){s.fix=null;return;}
+      if(!s.fix&&s.permission&&s.permission.state!=='granted')return deny(s);
+      if(!s.fix&&!s.permission&&!s.granted)return status('Ready for trip','Go off duty and tap Ready again to retry location.');
       status('Ready for trip', 'Waiting for a GPS fix…');
       const fix = s.fix ?? getFix();
       s.fix = fix;
@@ -148,10 +136,11 @@ export function locationSharing(db, auth) {
       if (error?.code === 1 || !window.isSecureContext || !navigator.geolocation) {
         s.denied = true;
         deny(s);
-      } else if (error) {
+      } else if(document.hidden)return;
+      else if (error) {
         status('Ready for trip', 'No GPS fix. Check Location Services and move outdoors. Retrying in 2 minutes.');
       } else {
-        preference(s.uid, 'granted');
+        s.granted=true;
         s.write = commit(s, point);
         const accuracy = await s.write;
         if (target(s) && s.gps)
@@ -166,54 +155,24 @@ export function locationSharing(db, auth) {
       else if (s.fix === initialFix) s.fix = null;
     }
   }
-  function enable(s, checkedPermission) {
-    if (!target(s) || s.gps) return;
-    s.denied = false;
-    s.gps = true;
-    s.fix = getFix();
-    status('Ready for trip', 'Allow location when your phone or browser asks.');
-    sample(s);
-    function monitor(permission) {
-      if (!target(s) || !s.gps || !permission) return;
-      s.permission = permission;
-      permission.onchange = () => {
-        if (permission.state !== 'granted') {
-          s.denied = true;
-          deny(s);
-        }
-      };
-    }
-    if (checkedPermission) monitor(checkedPermission);
-    else navigator.permissions?.query({ name: 'geolocation' }).then(monitor).catch(() => {});
-    // The geolocation callback is authoritative for the initial request.
-  }
   function start() {
     const uid = opened;
-    if (cleanup || session || !uid || auth.currentUser?.uid !== uid || $('calculator').hidden) return;
+    if (cleanup || session || !uid || auth.currentUser?.uid !== uid ||
+        $('calculator').hidden || document.hidden) return;
     if (!navigator.onLine) return status('Off duty', 'Reconnect before going on duty.');
-    const s = (session = { uid, attempt: 0 });
+    const s = (session = { uid, attempt: 0, gps: true });
+    // Request in the Ready click itself, before network checks; OS grants
+    // are reused by the browser.
+    s.fix = getFix();
     marker(uid, true);
-    status('Going on duty…', 'Confirming your availability.');
+    status('Going on duty…', 'Allow location if your device asks. Availability works without GPS.');
     s.timer = setInterval(() => sample(s), interval);
-    const choice = preference(uid);
-    s.denied = choice === 'denied';
     sample(s);
-    if (!choice) {
-      dialog.returnValue = 'skip';
-      dialog.showModal();
-    } else if (choice === 'granted') {
-      // Previously opting in is not permission to show another browser prompt.
-      // Only share automatically after Ready when the browser confirms a grant.
-      navigator.permissions?.query({ name: 'geolocation' }).then((permission) => {
-        if (!target(s) || s.gps) return;
-        if (permission.state === 'granted') enable(s, permission);
-        else if (permission.state === 'denied') {
-          preference(uid,'denied');
-          s.denied = true;
-          status('Ready for trip', 'Location access was denied. Allow it in your phone or browser settings, then tap Enable location.');
-        }
-      }).catch(() => {});
-    }
+    navigator.permissions?.query({ name: 'geolocation' }).then((permission) => {
+      if (!target(s) || !s.gps || !permission) return;
+      s.permission = permission;
+      permission.onchange = () => { if (permission.state !== 'granted') deny(s); };
+    }).catch(() => {});
   }
   ready.onclick = () => {
     if (!session) {
@@ -227,26 +186,6 @@ export function locationSharing(db, auth) {
     const uid = session.uid;
     stop(uid)?.catch(() => message('Could not clear your last status. Reconnect and try again.'));
     status('Going off duty…', 'Stopped GPS updates. Clearing your last status.');
-  };
-  locate.onclick = () => {
-    if (session && !dialog.open) {
-      dialog.returnValue = 'skip';
-      dialog.showModal();
-    }
-  };
-  dialog.querySelector('button[value="allow"]').onclick = (event) => {
-    event.preventDefault();
-    if (session) {
-      // Remember the decision even if the device never returns a GPS fix.
-      preference(session.uid, 'requested');
-      enable(session);
-    }
-    dialog.returnValue = 'allow';
-    dialog.close();
-  };
-  dialog.onclose = () => {
-    if (session && dialog.returnValue !== 'allow' && !preference(session.uid))
-      preference(session.uid, 'skipped');
   };
   function open() {
     const uid = auth.currentUser?.uid;
@@ -274,26 +213,6 @@ export function locationSharing(db, auth) {
   return {
     open,
     end,
-    requestPermission() {
-      const uid = opened;
-      if (!uid || uid !== auth.currentUser?.uid || $('calculator').hidden ||
-          !navigator.geolocation || !window.isSecureContext) return Promise.resolve(false);
-      const choice = preference(uid);
-      if (choice) return Promise.resolve(choice === 'granted');
-      // Web permissions only expose query(), not a request() for location.
-      // The explicit setup tap performs a one-shot request, discarding the fix.
-      // It never starts duty, calls commit(), or receives any coordinates here.
-      preference(uid,'requested');
-      return new Promise((resolve) => {
-        try {
-          navigator.geolocation.getCurrentPosition(
-            () => { preference(uid,'granted'); resolve(true); },
-            (err) => { if (err?.code === 1) preference(uid,'denied'); resolve(false); },
-            { timeout: 12000, maximumAge: 60000, enableHighAccuracy: false },
-          );
-        } catch { resolve(false); }
-      });
-    },
     async logout() {
       const uid = auth.currentUser?.uid;
       const warning = setTimeout(() => message('Waiting for a connection to clear your last duty status.'), 5000);

@@ -32,8 +32,8 @@ const server = http.createServer((req, res) => {
       .toString()
       .replaceAll('call-drivers-app', 'demo-cd')
       .replace(
-        /return\s*\{\s*auth,\s*db\s*:\s*getFirestore\(app\)\s*,?\s*\}/,
-        `const db=initializeFirestore(app,{experimentalForceLongPolling:true});connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8787);return {auth,db}`,
+        /return\s*\{\s*app,\s*auth,\s*db\s*:\s*getFirestore\(app\)\s*,?\s*\}/,
+        `const db=initializeFirestore(app,{experimentalForceLongPolling:true});connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8787);return {app,auth,db}`,
       );
     if (!body.includes('connectAuthEmulator')) throw Error('Configuration mismatch');
     body +=
@@ -124,6 +124,18 @@ async function main() {
     await signIn(a,ops);
     await a.waitForSelector('#dashboard');await dismissSetup(a);
     await a.click('#openSettings');
+    await a.getByRole('button',{name:'Download encrypted backup',exact:true}).click();
+    const backupDialog=a.locator('dialog.cd-settings-intro').filter({hasText:'Encrypted operational backup'});
+    await backupDialog.getByLabel('Admin password').fill(password);
+    await backupDialog.getByLabel('New backup passphrase (12+ characters)').fill('synthetic-test-backup-passphrase');
+    await backupDialog.getByLabel('Repeat backup passphrase').fill('synthetic-test-backup-passphrase');
+    const archive=a.waitForEvent('download',{timeout:30000});
+    await backupDialog.getByRole('button',{name:'Encrypt and download'}).click();
+    const file=await archive;
+    const data=JSON.parse(require('../functions/local-backup').decrypt(fs.readFileSync(await file.path()),'synthetic-test-backup-passphrase'));
+    assert.equal(data.project,'demo-cd');assert.ok(data.documents.some(x=>x.path==='drivers/synthetic'));assert.ok(data.documents.some(x=>x.path==='calculations/cd-1'));assert.ok(!data.documents.some(x=>x.path.startsWith('admins/')));
+    assert.equal((await fetch(db+'maintenance/dataReset',{headers:{Authorization:'Bearer owner'}})).status,404);
+    console.log('Free-plan encrypted backup downloaded and decrypted, lease released.');
     await a.getByRole('button',{name:'Clear all transactions data',exact:true}).click();
     let dialog=a.locator('.cd-reset-confirm');
     await dialog.locator('input[type=text]').fill('CLEAR TRANSACTIONS');

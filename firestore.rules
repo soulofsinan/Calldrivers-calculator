@@ -23,16 +23,48 @@ service cloud.firestore {
         request.time.toMillis() - seconds * 1000 < 900000;
     }
     function resetPath() { return /databases/$(database)/documents/maintenance/dataReset; }
-    function resetting() { return exists(resetPath()); }
-    function fullReset() { return resetting() && get(resetPath()).data.mode == 'all'; }
+    function backupLock() { return exists(resetPath()) && get(resetPath()).data.mode == 'backup'; }
+    function expiredBackupLock() { return backupLock() && get(resetPath()).data.leaseUntil <= request.time; }
+    function resetting() { return exists(resetPath()) && !expiredBackupLock(); }
+    function fullReset() { return resetting() && get(resetPath()).data.mode in ['all','restore','backup']; }
     function resetOwner() { return freshOwner() && resetting(); }
     function fullResetOwner() { return freshOwner() && fullReset(); }
+    // Every delete page must atomically touch the current working reset marker.
+    // This rejects an older app's unguarded delete batches.
+    function validReset(d) {
+      return d.keys().hasOnly(['mode','startedAt','startedBy','runId','phase','updatedAt']) &&
+        d.mode in ['transactions','all'] && d.runId is string &&
+        d.runId.matches('^[a-f0-9-]{36}$') &&
+        d.phase in ['working','finished'] && d.updatedAt == request.time;
+    }
+    function resetDeleting() {
+      return resetOwner() && get(resetPath()).data.get('phase','') == 'working' &&
+        getAfter(resetPath()).data.runId == get(resetPath()).data.runId &&
+        getAfter(resetPath()).data.phase == 'working' &&
+        getAfter(resetPath()).data.updatedAt == request.time;
+    }
+    function fullResetDeleting() { return fullReset() && resetDeleting(); }
+    function validBackupLock(d) {
+      return d.keys().hasOnly(['mode','phase','runId','startedAt','startedBy','leaseUntil']) &&
+        d.mode=='backup' && d.phase=='exporting' && d.runId is string && d.runId.matches('^[a-f0-9-]{36}$') &&
+        d.startedBy==request.auth.uid && d.startedAt==request.time && d.leaseUntil is timestamp &&
+        d.leaseUntil>request.time && d.leaseUntil<=request.time+duration.value(5,'m');
+    }
     match /maintenance/dataReset {
       allow get: if originalAdmin();
-      allow create: if freshOwner() && request.resource.data.keys().hasOnly(['mode','startedAt','startedBy']) &&
-        request.resource.data.mode in ['transactions','all'] &&
+      allow create: if freshOwner() && validBackupLock(request.resource.data);
+      allow update: if freshOwner() && expiredBackupLock() && validBackupLock(request.resource.data);
+      allow delete: if freshOwner() && backupLock() && (resource.data.startedBy == request.auth.uid || expiredBackupLock());
+      allow create: if freshOwner() && validReset(request.resource.data) &&
+        request.resource.data.phase == 'working' &&
         request.resource.data.startedAt == request.time && request.resource.data.startedBy == request.auth.uid;
-      allow delete: if resetOwner();
+      allow update: if freshOwner() && validReset(request.resource.data) &&
+        request.resource.data.mode == resource.data.mode &&
+        request.resource.data.startedAt == resource.data.startedAt &&
+        request.resource.data.startedBy == resource.data.startedBy &&
+        (request.resource.data.phase == 'working' ||
+          (resource.data.get('phase','') == 'working' && request.resource.data.runId == resource.data.get('runId','')));
+      allow delete: if resetOwner() && resource.data.get('phase','') == 'finished';
     }
     function validContact(d) {
       return d.name is string && d.name.size() <= 80 &&
@@ -219,7 +251,7 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username == name;
       allow list: if fullResetOwner();
-      allow delete: if fullResetOwner() && validUsername(name);
+      allow delete: if fullResetDeleting() && validUsername(name);
       allow delete: if verified() && !fullReset() && own(resource.data.uid) &&
         active(getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username != name;
@@ -251,7 +283,7 @@ service cloud.firestore {
     match /drivers/{uid} {
       allow get: if own(uid) || admin();
       allow list: if admin();
-      allow delete: if fullResetOwner();
+      allow delete: if fullResetDeleting();
       allow create: if verified() && !fullReset() && own(uid) &&
         request.resource.data.keys().hasOnly(['username','email','status','createdAt']) &&
         request.resource.data.email == request.auth.token.email &&
@@ -290,7 +322,7 @@ service cloud.firestore {
       match /private/identity {
         allow get: if admin() || (verified() && own(uid) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data));
-        allow delete: if fullResetOwner();
+        allow delete: if fullResetDeleting();
         allow delete: if admin() && !own(uid) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
         allow create: if verified() && !fullReset() && own(uid) && validIdentity(request.resource.data) &&
@@ -304,7 +336,7 @@ service cloud.firestore {
           active(get(/databases/$(database)/documents/drivers/$(uid)).data));
         allow create, update: if verified() && !fullReset() && own(uid) && validSupplemental(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid) && (applying(uid) || driverEdit(uid));
-        allow delete: if fullResetOwner();
+        allow delete: if fullResetDeleting();
         allow delete: if admin() && !own(uid) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
       }
@@ -317,7 +349,7 @@ service cloud.firestore {
         active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
         request.resource.data.keys().hasOnly(['photo','updatedAt']) &&
         validAvatar(request.resource.data) && request.resource.data.updatedAt == request.time && driverEdit(uid);
-      allow delete: if fullResetOwner();
+      allow delete: if fullResetDeleting();
       allow delete: if (verified() && own(uid) &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data) && driverEdit(uid)) ||
         (admin() && !own(uid) && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted');
@@ -334,13 +366,43 @@ service cloud.firestore {
       return !exists(path) && getAfter(path).data.number == n;
     }
     match /counters/calculations {
-      allow get: if verified() && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data);
+      allow get: if fullResetOwner() || (verified() && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
       allow create, update: if verified() && !resetting() && request.resource.data.keys().hasOnly(['number']) &&
         nextNumber(request.resource.data.number) && pairedCalculation(request.resource.data.number);
     }
+    function amountPart(a,i) { return a.size() > i ? a[i] - 5000 : 0; }
+    function sumNet(a) { return amountPart(a,0) + amountPart(a,1) + amountPart(a,2) + amountPart(a,3) + amountPart(a,4) + amountPart(a,5) + amountPart(a,6) + amountPart(a,7) + amountPart(a,8) + amountPart(a,9) + amountPart(a,10) + amountPart(a,11) + amountPart(a,12) + amountPart(a,13) + amountPart(a,14) + amountPart(a,15) + amountPart(a,16) + amountPart(a,17) + amountPart(a,18) + amountPart(a,19); }
+    function validAuditAmount(a,paise) {
+      let target=13*sumNet(a);
+      return paise is int && paise >= 0 && paise*100 <= target+50 && paise*100 > target-50;
+    }
+    function payEventPath(id) { return /databases/$(database)/documents/paymentAudit/$(id); }
+    function validPayEventId(id) { return id is string && id.matches('^[A-Za-z0-9]{20}$'); }
+    function pairedPaymentEvent(id) {
+      let event=request.resource.data.lastPaymentEvent;
+      return validPayEventId(event) && !exists(payEventPath(event)) && getAfter(payEventPath(event)).data.calculationId == id;
+    }
+    function validPayEvent(eventId,d) {
+      let ref=/databases/$(database)/documents/calculations/$(d.calculationId);
+      let before=get(ref).data;
+      let after=getAfter(ref).data;
+      return validPayEventId(eventId) && d.keys().hasOnly(['calculationId','driverUid','number','previousStatus','status','amountPaise','adminUid','changedAt','note']) &&
+        d.calculationId is string && d.calculationId.matches('^[^/]{1,128}$') &&
+        d.adminUid == request.auth.uid && before.uid == d.driverUid && !own(before.uid) &&
+        d.number == before.get('number',null) && d.previousStatus == before.status && d.status == after.status &&
+        d.previousStatus != d.status && after.lastPaymentEvent == eventId &&
+        validAuditAmount(before.amounts,d.amountPaise) && d.changedAt == request.time &&
+        d.note is string && d.note.size() <= 250 &&
+        (d.previousStatus != 'paid' || (d.note.size() >= 3 && d.note.matches('(?s).*[^\\s].*')));
+    }
+    match /paymentAudit/{id} {
+      allow read: if admin();
+      allow create: if admin() && !resetting() && validPayEvent(id,request.resource.data);
+      allow delete: if resetDeleting();
+    }
     match /calculations/{id} {
       allow read: if admin() || (verified() && own(resource.data.uid) && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
-      allow delete: if resetOwner();
+      allow delete: if resetDeleting();
       allow create: if verified() && !resetting() && own(request.resource.data.uid) &&
         enabled(request.auth.uid) &&
         request.resource.data.keys().hasOnly(['uid','amounts','status','createdAt','number']) &&
@@ -351,11 +413,55 @@ service cloud.firestore {
         request.resource.data.status == 'pending' &&
         request.resource.data.createdAt == request.time;
       allow update: if admin() && !resetting() && !own(resource.data.uid) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paidAt']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paidAt','lastPaymentEvent']) && pairedPaymentEvent(id) &&
         ((resource.data.status == 'pending' && request.resource.data.status == 'paid' &&
           request.resource.data.paidAt == request.time) ||
          (resource.data.status == 'paid' && request.resource.data.status == 'pending' &&
           !('paidAt' in request.resource.data)));
+    }
+    function isLiveTrip(s) { return s in ['offered','accepted','started']; }
+    function isTerminalTrip(s) { return s in ['rejected','completed','cancelled']; }
+    function tripPath(id) { return /databases/$(database)/documents/trips/$(id); }
+    function assignmentPath(uid) { return /databases/$(database)/documents/tripAssignments/$(uid); }
+    function validTripText(d) {
+      return d.pickup is string && d.pickup.size() <= 300 && d.pickup.matches('(?s).*[^\\s].*') &&
+        d.dropoff is string && d.dropoff.size() <= 300 && d.dropoff.matches('(?s).*[^\\s].*') &&
+        d.notes is string && d.notes.size() <= 1000;
+    }
+    function driverTripAccess(uid) { return verified() && own(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data); }
+    function validTripMove(d,after) {
+      return (admin() && isLiveTrip(d.status) && after.status=='cancelled') ||
+        (driverTripAccess(d.driverUid) && (
+         (d.status=='offered' && after.status in ['accepted','rejected']) ||
+         (d.status=='accepted' && after.status in ['started','cancelled']) ||
+         (d.status=='started' && after.status in ['completed','cancelled'])));
+    }
+    match /trips/{id} {
+      allow read: if admin() || driverTripAccess(resource.data.driverUid);
+      allow create: if admin() && !resetting() && request.resource.data.keys().hasOnly(['driverUid','createdBy','pickup','dropoff','notes','status','createdAt','updatedAt']) &&
+        !own(request.resource.data.driverUid) && enabled(request.resource.data.driverUid) && request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.status=='offered' && validTripText(request.resource.data) &&
+        request.resource.data.createdAt==request.time && request.resource.data.updatedAt==request.time &&
+        !exists(assignmentPath(request.resource.data.driverUid)) &&
+        getAfter(assignmentPath(request.resource.data.driverUid)).data.tripId==id;
+      allow update: if !resetting() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) &&
+        request.resource.data.updatedAt==request.time && validTripMove(resource.data,request.resource.data) &&
+        get(assignmentPath(resource.data.driverUid)).data.tripId==id &&
+        (isLiveTrip(request.resource.data.status)?getAfter(assignmentPath(resource.data.driverUid)).data.tripId==id:!existsAfter(assignmentPath(resource.data.driverUid)));
+      allow delete: if fullResetDeleting();
+    }
+    match /tripAssignments/{uid} {
+      allow get: if admin() || driverTripAccess(uid);
+      allow list: if admin();
+      allow create: if admin() && !resetting() && request.resource.data.keys().hasOnly(['tripId']) &&
+         request.resource.data.tripId is string && !exists(tripPath(request.resource.data.tripId)) &&
+         getAfter(tripPath(request.resource.data.tripId)).data.driverUid==uid &&
+         getAfter(tripPath(request.resource.data.tripId)).data.createdBy==request.auth.uid &&
+         getAfter(tripPath(request.resource.data.tripId)).data.status=='offered';
+      allow delete: if fullResetDeleting() || (!resetting() &&
+         get(tripPath(resource.data.tripId)).data.driverUid==uid &&
+         validTripMove(get(tripPath(resource.data.tripId)).data,getAfter(tripPath(resource.data.tripId)).data) &&
+         isTerminalTrip(getAfter(tripPath(resource.data.tripId)).data.status));
     }
     match /locations/{uid} {
       allow get: if admin() || (verified() && own(uid));
@@ -364,7 +470,7 @@ service cloud.firestore {
         enabled(uid) && getAfter(/databases/$(database)/documents/availability/$(uid)).data.updatedAt == request.time &&
         validLocation(request.resource.data);
       // Permit cleanup even after a block or a verification change.
-      allow delete: if own(uid) || admin();
+      allow delete: if own(uid) || (admin() && !fullReset()) || fullResetDeleting();
     }
     match /availability/{uid} {
       allow get: if admin() || (verified() && own(uid));
@@ -372,7 +478,7 @@ service cloud.firestore {
       allow create, update: if verified() && !fullReset() && own(uid) && enabled(uid) &&
         request.resource.data.keys().hasOnly(['updatedAt']) &&
         request.resource.data.updatedAt == request.time;
-      allow delete: if own(uid) || admin();
+      allow delete: if own(uid) || (admin() && !fullReset()) || fullResetDeleting();
     }
     match /chatInbox/{uid} {
       allow get: if admin() || (verified() && own(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data));
@@ -385,14 +491,44 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.senderUid == request.auth.uid &&
         getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.role == request.resource.data.senderRole &&
         getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.createdAt == request.time;
-      allow delete: if fullResetOwner() || (admin() && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted');
+      allow delete: if fullResetDeleting() || (admin() && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted');
+    }
+    function chatMessagePath(uid,id){return /databases/$(database)/documents/driverChats/$(uid)/messages/$(id);}
+    function chatMediaPath(uid,id){return /databases/$(database)/documents/driverChats/$(uid)/media/$(id);}
+    function pairedMedia(uid,id,d){
+      let kind=d.get('kind','text');
+      return (kind=='text' && !existsAfter(chatMediaPath(uid,id))) ||
+        (kind in ['photo','voice'] && d.text==(kind=='photo'?'Photo':'Voice note') &&
+          !exists(chatMediaPath(uid,id)) &&
+          getAfter(chatMediaPath(uid,id)).data.kind==kind &&
+          getAfter(chatMediaPath(uid,id)).data.senderUid==request.auth.uid &&
+          getAfter(chatMediaPath(uid,id)).data.createdAt==request.time);
+    }
+    function validMedia(d){
+      return d.keys().hasOnly(['bytes','kind','mime','createdAt','senderUid']) &&
+        d.bytes is bytes && d.bytes.size()>0 &&
+        d.senderUid==request.auth.uid && d.createdAt==request.time &&
+        ((d.kind=='photo' && d.mime=='image/jpeg' && d.bytes.size()<=256000) ||
+         (d.kind=='voice' && d.mime in ['audio/webm','audio/ogg','audio/mp4'] && d.bytes.size()<=358400));
+    }
+    match /driverChats/{uid}/media/{id} {
+      allow get: if fullResetOwner() || (approved(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
+        (admin() || (verified() && own(uid))));
+      allow list: if fullResetOwner();
+      allow create: if verified() && !fullReset() && enabled(uid) && validMedia(request.resource.data) &&
+        !exists(chatMessagePath(uid,id)) &&
+        getAfter(chatMessagePath(uid,id)).data.senderUid==request.auth.uid &&
+        getAfter(chatMessagePath(uid,id)).data.kind==request.resource.data.kind &&
+        getAfter(chatMessagePath(uid,id)).data.createdAt==request.time;
+      allow delete: if fullResetDeleting();
     }
     match /driverChats/{uid}/messages/{id} {
       allow read: if approved(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
         (admin() || (verified() && own(uid)));
-      allow list, delete: if fullResetOwner();
+      allow list: if fullResetOwner();
+      allow delete: if fullResetDeleting();
       allow create: if verified() && !fullReset() && enabled(uid) &&
-        request.resource.data.keys().hasOnly(['senderUid','role','text','createdAt']) &&
+        request.resource.data.keys().hasOnly(['senderUid','role','text','createdAt','kind']) && pairedMedia(uid,id,request.resource.data) &&
         request.resource.data.senderUid == request.auth.uid &&
         request.resource.data.text is string &&
         request.resource.data.text.matches('(?s).*[^\\s].*') && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000 &&
@@ -402,6 +538,17 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/chatInbox/$(uid)).data.updatedAt == request.time &&
         ((own(uid) && request.resource.data.role == 'driver') ||
           (!own(uid) && admin() && ready(uid) && request.resource.data.role == 'admin'));
+    }
+    match /pushDevices/{uid}/tokens/{tokenId} {
+      allow create, update: if verified() && own(uid) && !resetting() &&
+        request.resource.data.keys().hasOnly(['role','token','bindingId','updatedAt']) &&
+        request.resource.data.role in ['driver','admin'] &&
+        tokenId.matches('^'+request.resource.data.role+'-[a-f0-9]{64}$') &&
+        request.resource.data.token is string && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096 &&
+        request.resource.data.bindingId is string && request.resource.data.bindingId.matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') &&
+        request.resource.data.updatedAt == request.time &&
+        (request.resource.data.role=='driver'?enabled(uid):admin());
+      allow delete: if own(uid);
     }
     match /{document=**} {
       allow read, write: if false;

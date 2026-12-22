@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { money, total, reference, periodBounds, recent, enabled } from '../model.js';
+import { money, total, reference, periodBounds, recent, enabled, whatsappReceipt, whatsappLink } from '../model.js';
 test('13% of the net, rounded only once', () => {
   assert.equal(money(total([73000, 30000])), '₹120.90');
   assert.equal(total([5000]), 0);
@@ -34,4 +34,12 @@ test('shared CD number format', () => {
   assert.equal(reference(2), 'CD00000002');
   assert.equal(reference(13456789), 'CD13456789');
   assert.equal(reference(undefined), '');
+});
+
+test('WhatsApp receipt preserves ref and amount for retries', ()=>{
+  const expected='_@szinaan · Ref: CD00000003_\n(580 − 50) × 13%\n*TOTAL = ₹68.90*';
+  assert.equal(whatsappReceipt([58000], '@szinaan', 3),expected);
+  const link=new URL(whatsappLink([58000], 'szinaan', 3));
+  assert.equal(link.origin,'https://wa.me');assert.equal(link.searchParams.get('text'),expected);
+  assert.equal(whatsappReceipt([73000,30000], 'driver', 1),'_@driver · Ref: CD00000001_\n(730 + 300 − 100) × 13%\n*TOTAL = ₹120.90*');
 });

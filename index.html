@@ -18,12 +18,13 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=2.7.0" />
-    <link rel="stylesheet" href="./chat.css?v=2.7.0" />
-    <link rel="stylesheet" href="./app-settings.css?v=2.7.0" />
-    <link rel="stylesheet" href="./driver-management.css?v=2.7.0" />
-    <link rel="stylesheet" href="./app-visual.css?v=2.7.0" />
-  </head>
+    <link rel="stylesheet" href="./styles.css?v=3.0.0" />
+    <link rel="stylesheet" href="./chat.css?v=3.0.0" />
+    <link rel="stylesheet" href="./app-settings.css?v=3.0.0" />
+    <link rel="stylesheet" href="./driver-management.css?v=3.0.0" />
+    <link rel="stylesheet" href="./app-visual.css?v=3.0.0" />
+  <link rel="stylesheet" href="trip.css?v=3.0.0">
+</head>
   <body class="cd-app">
     <main>
       <header>
@@ -241,21 +242,15 @@
         </section>
         <section id="panel-ride" class="driver-panel" role="tabpanel" aria-labelledby="tab-ride" tabindex="0" hidden>
           <h2 class="panel-title">Ride availability</h2>
-          <p id="rideHelp" class="small">Mark yourself ready so admin knows you are available for a trip. Location sharing is optional.</p>
+          <p id="rideHelp" class="small">Tap Ready for trip to notify admin and request location access. If allowed, GPS is shared only while on duty with this app open.</p>
+          <section id="driverTrips" hidden></section>
           <section id="duty">
             <h2 id="dutyState">Off duty</h2>
             <p id="gps" role="status" class="small"></p>
             <button type="button" id="dutyToggle">Ready for trip</button>
-            <button type="button" id="gpsEnable" hidden>Enable location</button>
+
           </section>
-          <dialog id="consent" aria-labelledby="consentTitle">
-            <form method="dialog">
-              <h2 id="consentTitle">Share your location?</h2>
-              <p>Only Call Drivers admins can see your location while you're on duty. If your browser needs permission, it will ask after you choose Allow. Going off duty stops sharing.</p>
-              <button value="skip">Not now</button>
-              <button value="allow">Allow</button>
-            </form>
-          </dialog>
+
         </section>
         <div class="driver-dock" role="tablist" aria-label="Driver app pages" id="driverTabs" hidden>
           <button id="tab-profile" type="button" role="tab" aria-selected="false" aria-controls="panel-profile" tabindex="-1">
@@ -277,10 +272,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v2.7.0</footer>
+      <footer class="version-footer">v3.0.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=2.7.0').catch(
+      import('./accounts.js?v=3.0.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

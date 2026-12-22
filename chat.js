@@ -1,3 +1,4 @@
+import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.0.0';
 // The caller supplies the Firebase SDK methods from its existing Firebase module.
 // Access is enforced by Firestore Rules; these state checks only guide the UI.
 const MESSAGE_LIMIT = 1000;
@@ -21,7 +22,8 @@ function node(container, tag, text, className) {
 
 /** Reusable single-thread view, one document subtree per driver. */
 export function mountChat(container, { db, auth, sdk, role, network = window, onBack = () => {}, onRead = () => {} }) {
-  const { collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp } = sdk;
+  const { collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, getDocFromServer, Bytes } = sdk;
+  const supportsMedia = !!getDocFromServer && !!Bytes;
   if (!['driver', 'admin'].includes(role)) throw new TypeError('Invalid chat role');
   const title = node(container, 'h2', '', 'chat-title');
   const back = node(container,'button','‹','chat-back');
@@ -37,6 +39,9 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   const subtitle = node(container,'p','Private conversation','chat-subtitle');
   headingText.append(title,subtitle);
   header.append(back,badge,headingText);
+  // Native dialler: this is a regular phone call, not an in-app VoIP service.
+  const call=role==='driver'?node(container,'a','☎','chat-call'):null;
+  if(call){call.href='tel:+919388813777';call.setAttribute('aria-label','Call Call Drivers');call.title='Call Call Drivers';header.append(call);}
   const transcript = node(container, 'ol', '', 'chat-transcript');
   transcript.setAttribute('aria-label', 'Latest 50 messages');
   const status = node(container, 'p', '', 'chat-status');
@@ -54,10 +59,101 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   label.textContent = '';
   label.append(input);
   form.append(label, send);
+  const button = (label,cls) => {
+    const el=node(container,'button',label,cls);
+    el.type='button';
+    return el;
+  };
+  const controls=node(container,'div',null,'chat-media-controls');
+  controls.hidden=!supportsMedia;
+  const photo=button('Add photo','chat-attachment-button');
+  const record=button('Record voice','chat-attachment-button');
+  record.hidden=!network.MediaRecorder || !network.navigator?.mediaDevices?.getUserMedia;
+  const picker=node(container,'input');
+  picker.type='file';
+  picker.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';
+  picker.hidden=true;
+  const stage=node(container,'div',null,'chat-media-stage');
+  stage.hidden=true;
+  const preview=node(container,'div',null,'chat-media-preview');
+  const sendMediaButton=button('Send attachment','chat-send');
+  const cancelMediaButton=button('Discard','chat-attachment-button');
+  stage.append(preview,sendMediaButton,cancelMediaButton);
+  controls.append(photo,record,picker,stage);
+  form.append(controls);
+  const viewer=node(container,'div',null,'chat-media-viewer');
+  viewer.hidden=true;
+  viewer.setAttribute('aria-label','Attachment');
+  const viewerClose=button('Close attachment','chat-attachment-button');
+  const viewerContent=node(container,'div',null,'chat-media-view-content');
+  viewerContent.setAttribute('aria-live','polite');
+  viewer.append(viewerClose,viewerContent);
   container.classList.add('driver-chat');
-  container.replaceChildren(header, transcript, status, form);
+  container.replaceChildren(header, transcript, status, form,viewer);
   let opened = null, stop = null, about = '';
   let disposed = false;
+  let draft = null, recorder = null, stageRevision = 0, processing = false, starting = false, stageUrl='';
+  let viewUrl='', viewRevision=0, viewOpener=null;
+  const sameThread=(thread)=>opened===thread && auth.currentUser?.uid===thread.self;
+  const revoke=(url)=>{if(url)network.URL.revokeObjectURL(url);};
+  function closeViewer(restore=true){
+    ++viewRevision;
+    const opener=viewOpener;
+    viewOpener=null;
+    viewer.hidden=true;
+    viewerContent.replaceChildren();
+    revoke(viewUrl);viewUrl='';
+    if(restore && opener?.isConnected)opener.focus({preventScroll:true});
+  }
+  function clearDraft(){
+    ++stageRevision;
+    recorder?.cancel();
+    recorder=null;
+    starting=processing=false;
+    picker.value='';
+    draft=null;
+    stage.hidden=true;
+    preview.replaceChildren();
+    revoke(stageUrl);stageUrl='';
+  }
+  function attachmentElement(kind,url){
+    const el=node(container,kind==='voice'?'audio':'img');
+    el.src=url;
+    if(kind==='voice') {el.controls=true;el.preload='none';}
+    else el.alt='Chat photo';
+    return el;
+  }
+  function stageDraft(kind,blob){
+    revoke(stageUrl);
+    stageUrl=network.URL.createObjectURL(blob);
+    draft={kind,blob};
+    preview.replaceChildren(attachmentElement(kind,stageUrl));
+    stage.hidden=false;
+    opened.feedback=kind==='photo'?'Photo ready to send.':'Voice note ready to send.';
+    sync();
+  }
+  async function openViewer(thread,entryId,message,trigger){
+    if(!sameThread(thread) || !thread.verified || !supportsMedia || !entryId)return;
+    closeViewer(false);
+    const revision=viewRevision;
+    const current=()=>sameThread(thread) && thread.verified && revision===viewRevision;
+    viewOpener=trigger;
+    viewer.hidden=false;
+    viewerContent.textContent='Loading attachment…';
+    viewerClose.focus?.({preventScroll:true});
+    try{
+      const snap=await getDocFromServer(doc(db,'driverChats',thread.uid,'media',entryId));
+      if(!current())return;
+      const data=snap.data(), size=data?.bytes?.toUint8Array?.();
+      if(data?.kind!==message.kind || data?.senderUid!==message.senderUid ||
+         !validMedia(data.kind,data.mime,size?.byteLength))throw Error('Missing attachment');
+      viewUrl=network.URL.createObjectURL(new Blob([size],{type:data.mime}));
+      viewerContent.replaceChildren(attachmentElement(data.kind,viewUrl));
+    }catch{
+      if(current())viewerContent.textContent='Attachment unavailable. Check your connection and try again.';
+    }
+  }
+  viewerClose.addEventListener('click',()=>closeViewer());
   const document = container.ownerDocument;
   let anchor = null, opener = null, dock = null, dockAnchor = null;
   const viewport = network.visualViewport;
@@ -116,11 +212,15 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     if (!opened || event.defaultPrevented) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      dismiss();
+      if(!viewer.hidden)closeViewer();
+      else dismiss();
     } else if (event.key === 'Tab' && anchor) {
       const liveToast = document.querySelector('.chat-toast:not([hidden])');
-      const buttons = [back,input,send,...(dock?.querySelectorAll('a[href],button') || []),
-        ...(liveToast?.querySelectorAll('button') || [])].filter(
+      const buttons = (viewer.hidden
+        ? [back,...(call?[call]:[]),...(transcript.querySelectorAll?.('button')||[]),input,send,
+            photo,record,...(stage.querySelectorAll?.('button,audio[controls]')||[]),
+            ...(dock?.querySelectorAll('a[href],button')||[]),...(liveToast?.querySelectorAll('button')||[])]
+        : [viewerClose,...(viewerContent.querySelectorAll?.('audio[controls]')||[])]).filter(
         (e)=>!e.disabled && e.tabIndex !== -1 && e.getClientRects().length);
       if (!buttons.length) return;
       const i = buttons.indexOf(document.activeElement);
@@ -149,12 +249,20 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
       : 'Private conversation';
     input.disabled = !allowed || !!opened?.sending;
     send.disabled = input.disabled;
+    photo.disabled = input.disabled || !!recorder || starting || processing || !!draft;
+    record.disabled = recorder ? false : photo.disabled;
+    record.textContent = recorder ? 'Stop recording' : starting ? 'Waiting for microphone…' : 'Record voice';
+    sendMediaButton.disabled = input.disabled || !draft;
+    sendMediaButton.textContent = draft?.kind==='voice'?'Send voice note':'Send photo';
+    cancelMediaButton.disabled = !!opened?.sending;
     status.textContent = !valid ? '' :
       opened.feedback || (!opened.verified ? about :
         !online() ? copy.offline : role === 'admin' && !opened.ready ? copy.notReady : about);
   }
   function reset() {
     opened = null;
+    clearDraft();
+    closeViewer(false);
     const unsubscribe = stop;
     stop = null;
     unsubscribe?.();
@@ -214,6 +322,11 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
             header.append(clock);
           }
           item.append(header, node(container, 'p', m.text, 'chat-text'));
+          if(supportsMedia && Object.hasOwn(ATTACHMENT,m.kind) && entry.id){
+            const display=button(m.kind==='photo'?'View photo':'Load voice note','chat-attachment-button');
+            display.addEventListener('click',()=>void openViewer(thread,entry.id,m,display));
+            item.append(display);
+          }
           return item;
         }));
         transcript.scrollTop = nearBottom ? transcript.scrollHeight : oldOffset;
@@ -227,6 +340,8 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
         thread.verified = false;
         thread.failed = true;
         thread.feedback = '';
+        clearDraft();
+        closeViewer(false);
         transcript.replaceChildren();
         input.value = '';
         about = copy.unavailable;
@@ -239,37 +354,97 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     opened.ready = !!ready;
     sync();
   }
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const thread = opened;
-    const text = input.value.trim();
-    if (!thread || send.disabled || !text || text.length > MESSAGE_LIMIT) return;
+  async function deliver(thread,text,attachment){
+    if (!thread || input.disabled || !text || text.length > MESSAGE_LIMIT) return;
     thread.feedback = '';
     thread.sending = true;
     sync();
     const ref = doc(thread.messages);
     try {
-      // Transactions fail offline rather than queuing a private send silently.
-      // Each retry retains the exact same document ID and recipient.
+      const media=attachment ? Bytes.fromUint8Array(new Uint8Array(await attachment.blob.arrayBuffer())) : null;
       await runTransaction(db, async (tx) => {
-        if (opened !== thread || auth.currentUser?.uid !== thread.self ||
-            (role === 'admin' && !thread.ready)) throw Error('Thread changed');
-        tx.set(ref, { senderUid: thread.self, role, text, createdAt: serverTimestamp() });
-        tx.set(doc(db,'chatInbox',thread.uid), {
-          messageId: ref.id, senderRole: role, updatedAt: serverTimestamp(),
+        if (!sameThread(thread) || !thread.verified || (role === 'admin' && !thread.ready))
+          throw Error('Thread changed');
+        const createdAt=serverTimestamp();
+        tx.set(ref, {senderUid:thread.self,role,text,createdAt,...(attachment?{kind:attachment.kind}:{})});
+        if(attachment)tx.set(doc(db,'driverChats',thread.uid,'media',ref.id),{
+          bytes:media,kind:attachment.kind,mime:attachment.blob.type,createdAt,senderUid:thread.self,
+        });
+        tx.set(doc(db,'chatInbox',thread.uid),{
+          messageId:ref.id,senderRole:role,updatedAt:serverTimestamp(),
         });
       });
-      if (opened === thread) input.value = '';
-    } catch (error) {
-      if (opened === thread) {
-        thread.feedback = error?.code === 'permission-denied' ? copy.denied : copy.failed;
+      if(sameThread(thread)){
+        if(attachment)clearDraft();
+        else input.value='';
       }
+    } catch (error) {
+      if(sameThread(thread))thread.feedback = error?.code === 'permission-denied' ? copy.denied : copy.failed;
     } finally {
-      if (opened === thread) {
-        thread.sending = false;
+      if(sameThread(thread)){
+        thread.sending=false;
         sync();
       }
     }
+  }
+  form.addEventListener('submit', (event)=>{
+    event.preventDefault();
+    void deliver(opened,input.value.trim(),null);
+  });
+  photo.addEventListener('click',()=>{if(!photo.disabled)picker.click();});
+  picker.addEventListener('change',async ()=>{
+    const thread=opened,file=picker.files?.[0];
+    if(!thread || !file || photo.disabled)return;
+    const revision=++stageRevision;
+    const current=()=>sameThread(thread)&&revision===stageRevision;
+    processing=true;
+    thread.feedback='Preparing photo…';
+    sync();
+    try{
+      const blob=await compressChatPhoto(file,document,network);
+      if(current())stageDraft('photo',blob);
+    }catch(error){
+      if(current())thread.feedback=error.message;
+    }finally{
+      if(current()){processing=false;picker.value='';sync();}
+    }
+  });
+  record.addEventListener('click',async ()=>{
+    if(recorder){recorder.stop();return;}
+    const thread=opened;
+    if(!thread || record.disabled)return;
+    const revision=++stageRevision;
+    const current=()=>sameThread(thread)&&revision===stageRevision;
+    starting=true;
+    thread.feedback='Waiting for microphone permission…';
+    sync();
+    try{
+      const activeRecording=await startChatRecording(network,{
+        stillActive:current,
+        onReady(blob){recorder=null;starting=false;stageDraft('voice',blob);},
+        onError(message){recorder=null;starting=false;thread.feedback=message;sync();},
+      });
+      if(!current()){activeRecording?.cancel();return;}
+      recorder=activeRecording;
+      starting=false;
+      if(recorder)thread.feedback='Recording voice note (30 seconds max). Tap Stop recording when done.';
+    }catch(error){
+      if(current()){
+        starting=false;
+        thread.feedback=error?.name==='NotAllowedError'
+          ? 'Microphone permission was not granted. Check your phone or browser settings.'
+          : 'Microphone unavailable. Check microphone access and try again.';
+      }
+    }finally{if(current())sync();}
+  });
+  cancelMediaButton.addEventListener('click',()=>{
+    if(!opened || opened.sending)return;
+    clearDraft();
+    opened.feedback='';
+    sync();
+  });
+  sendMediaButton.addEventListener('click',()=>{
+    if(draft && !sendMediaButton.disabled)void deliver(opened,ATTACHMENT[draft.kind].name,draft);
   });
   input.addEventListener('input', () => {
     if (!opened?.feedback) return;

@@ -27,26 +27,56 @@ test('v2.7 protected reset preserves scope, authentication and reference counter
    [['locations','driver'],{latitude:1,longitude:2}],
    [['chatInbox','driver'],{messageId:'synthetic'}],
    [['driverChats','driver','messages','message'],{text:'synthetic'}],
+   [['driverChats','driver','media','message'],{kind:'photo'}],
    [['driverChats','deleted','messages','old'],{text:'old synthetic'}],
+   [['paymentAudit','event'],{calculationId:'cd-1',status:'paid'}],
+   [['trips','trip'],{driverUid:'driver',status:'offered'}],[['tripAssignments','driver'],{tripId:'trip'}],
    [['calculations','cd-1'],{uid:'driver',number:1,amounts:[58000],status:'pending',createdAt:Timestamp.now()}],
    [['counters','calculations'],{number:1}],
   ];for(const [p,v] of data)b.set(path(db,...p),v);await b.commit();
  });
  await setup();
+ const manual={mode:'backup',phase:'exporting',runId:crypto.randomUUID(),startedBy:'owner',startedAt:serverTimestamp(),leaseUntil:Timestamp.fromMillis(Date.now()+240000)};
+ await deny(setDoc(marker(oldOwner),manual));await deny(setDoc(marker(managed),{...manual,startedBy:'managed'}));
+ await allow(setDoc(marker(owner),manual));
+ await allow(getDocsFromServer(collection(owner,'usernames')));
+ await allow(getDocsFromServer(collection(owner,'driverChats','deleted','messages')));
+ await allow(getDoc(path(owner,'counters','calculations')));
+ await deny(deleteDoc(path(owner,'calculations','cd-1')));
+ await deny(deleteDoc(path(owner,'drivers','driver')));
+ await deny(setDoc(path(driver,'availability','driver'),{updatedAt:serverTimestamp()}));
+ await allow(deleteDoc(marker(owner)));
+ await setup();
  assert.equal(resetPhrase('all'),'CLEAR ALL DATA');
- const payload=mode=>({mode,startedBy:'owner',startedAt:serverTimestamp()});
+ const payload=mode=>({mode,startedBy:'owner',startedAt:serverTimestamp(),runId:crypto.randomUUID(),phase:'working',updatedAt:serverTimestamp()});
  await deny(deleteDoc(path(owner,'calculations','cd-1')));await deny(deleteDoc(path(owner,'drivers','driver')));
  await deny(setDoc(marker(oldOwner),payload('all')));
  await deny(setDoc(marker(managed),{...payload('all'),startedBy:'managed'}));
  await deny(setDoc(marker(guest),{...payload('all'),startedBy:'guest'}));
  await allow(setDoc(marker(owner),payload('transactions')));
  await deny(deleteDoc(path(managed,'calculations','cd-1')));
+ await deny(deleteDoc(path(owner,'calculations','cd-1')));await deny(deleteDoc(marker(owner)));
  await deny(deleteDoc(path(owner,'drivers','driver')));
  const next=writeBatch(driver);next.set(path(driver,'counters','calculations'),{number:2});next.set(path(driver,'calculations','cd-2'),{uid:'driver',number:2,amounts:[5000],status:'pending',createdAt:serverTimestamp()});await deny(next.commit());
  await allow(clearOperationalData(owner,'transactions','owner',sdk));
  await env.withSecurityRulesDisabled(async c=>{
-  const db=c.firestore();assert.equal((await getDoc(path(db,'calculations','cd-1'))).exists(),false);assert.equal((await getDoc(path(db,'drivers','driver'))).exists(),true);assert.equal((await getDoc(path(db,'driverChats','driver','messages','message'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
+  const db=c.firestore();assert.equal((await getDoc(path(db,'calculations','cd-1'))).exists(),false);assert.equal((await getDoc(path(db,'drivers','driver'))).exists(),true);assert.equal((await getDoc(path(db,'paymentAudit','event'))).exists(),false);assert.equal((await getDoc(path(db,'trips','trip'))).exists(),true);assert.equal((await getDoc(path(db,'driverChats','driver','messages','message'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
  });
+ await setup();
+ // Simulate a second authenticated admin tab taking over after the first reads
+ // a page. Its new run ID must fence out the stale reset entirely.
+ const replacement=crypto.randomUUID();
+ const racing={...sdk,getDocsFromServer:async(q)=>{
+  const found=await getDocsFromServer(q);
+  await runTransaction(owner,async tx=>{await tx.get(marker(owner));tx.update(marker(owner),{runId:replacement,phase:'working',updatedAt:serverTimestamp()});});
+  return found;
+ }};
+ await assert.rejects(clearOperationalData(owner,'transactions','owner',racing),/superseded/);
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();assert.equal((await getDoc(path(db,'calculations','cd-1'))).exists(),true);
+  assert.equal((await getDoc(marker(db))).data().runId,replacement);
+ });
+ await allow(clearOperationalData(owner,'transactions','owner',sdk));
  await setup();
  await allow(setDoc(marker(owner),payload('all')));
  await deny(setDoc(path(client('newguest'),'drivers','newguest'),{email:'newguest@example.test',status:'guest',createdAt:serverTimestamp()}));
@@ -55,6 +85,6 @@ test('v2.7 protected reset preserves scope, authentication and reference counter
  await deny(deleteDoc(path(owner,'admins','owner')));
  await allow(clearOperationalData(owner,'all','owner',sdk));
  await env.withSecurityRulesDisabled(async c=>{
-  const db=c.firestore();for(const p of [['drivers','driver'],['drivers','guest'],['drivers','deleted'],['drivers','driver','private','identity'],['drivers','driver','private','supplemental'],['driverChats','deleted','messages','old'],['driverChats','driver','messages','message'],['usernames','oldalias'],['usernames','driver1'],['driverAvatars','driver'],['chatInbox','driver'],['availability','driver'],['locations','driver'],['calculations','cd-1']])assert.equal((await getDoc(path(db,...p))).exists(),false,p.join('/'));assert.equal((await getDoc(path(db,'admins','owner'))).exists(),true);assert.equal((await getDoc(path(db,'admins','managed'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
+  const db=c.firestore();for(const p of [['trips','trip'],['tripAssignments','driver'],['paymentAudit','event'],['drivers','driver'],['drivers','guest'],['drivers','deleted'],['drivers','driver','private','identity'],['drivers','driver','private','supplemental'],['driverChats','deleted','messages','old'],['driverChats','driver','messages','message'],['usernames','oldalias'],['usernames','driver1'],['driverAvatars','driver'],['chatInbox','driver'],['availability','driver'],['locations','driver'],['calculations','cd-1']])assert.equal((await getDoc(path(db,...p))).exists(),false,p.join('/'));assert.equal((await getDoc(path(db,'admins','owner'))).exists(),true);assert.equal((await getDoc(path(db,'admins','managed'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
  });
 });

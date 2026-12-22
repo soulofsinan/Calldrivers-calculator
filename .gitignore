@@ -1,2 +1,5 @@
 *-debug.log
 node_modules
+*.cdbackup
+functions/.env*
+functions/*-credentials.json

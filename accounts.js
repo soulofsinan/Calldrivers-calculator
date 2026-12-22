@@ -1,9 +1,11 @@
-import { driverNavigation } from './navigation.js?v=2.7.0';
-import { mountAppSettings } from './app-settings.js?v=2.7.0';
-import { mountChatNotifications } from './chat-notifications.js?v=2.7.0';
-import { mountChat } from './chat.js?v=2.7.0';
-import { saveNumbered } from './numbered.js?v=2.7.0';
-import './calculator.js?v=2.7.0';
+import {mountPushSettings} from './push-settings.js?v=3.0.0';
+import {mountTrips} from './trip.js?v=3.0.0';
+import { driverNavigation } from './navigation.js?v=3.0.0';
+import { mountAppSettings } from './app-settings.js?v=3.0.0';
+import { mountChatNotifications } from './chat-notifications.js?v=3.0.0';
+import { mountChat } from './chat.js?v=3.0.0';
+import { saveNumbered } from './numbered.js?v=3.0.0';
+import './calculator.js?v=3.0.0';
 import {
   connect,
   supportsProfiles,
@@ -18,23 +20,24 @@ import {
   orderBy,
   where,
   onSnapshot,
-  serverTimestamp,
-} from './firebase.js?v=2.7.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=2.7.0';
-import { money, total, stamp, reference, enabled } from './model.js?v=2.7.0';
-import { locationSharing } from './location.js?v=2.7.0';
-import { onboarding, resolveEmail } from './profile.js?v=2.7.0';
+  serverTimestamp, setDoc, deleteDoc, Bytes,
+} from './firebase.js?v=3.0.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=3.0.0';
+import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.0.0';
+import { locationSharing } from './location.js?v=3.0.0';
+import { onboarding, resolveEmail } from './profile.js?v=3.0.0';
 
-const { auth, db } = connect('CD Drivers');
-const settings = mountAppSettings({app:'driver', hasLocation:true,
+const { app, auth, db } = connect('CD Drivers');
+const settings = mountAppSettings({app:'driver', hasLocation:false,
   onOpenRide: () => navigation.select('ride'),
   requestNotifications: () => alerts.requestPermission(),
   enableSound: () => alerts.enableSound(),
-  requestLocation: () => gps.requestPermission(),
 });
 settings.setAccess(false);
-const chat = mountChat($('driverChat'), {db,auth,role:'driver', onBack:()=>navigation.select(previousChatPage), sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
+const push=mountPushSettings($('appSettings'),{app,db,role:'driver',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>active?auth.currentUser?.uid:null});
+const chat = mountChat($('driverChat'), {db,auth,role:'driver', onBack:()=>navigation.select(previousChatPage), sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp,Bytes,getDocFromServer}});
 const gps = locationSharing(db, auth);
+const trips=mountTrips($('driverTrips'),{db,auth,role:'driver',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp}});
 const profile = onboarding(db, auth);
 const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
   if (previous === 'chat') chat.close();
@@ -90,25 +93,46 @@ window.addEventListener('cd-draft-change', () => {
 });
 function history() {
   historyStop?.();
+  historyStop = null;
   $('history').replaceChildren();
   if (!active || navigation.current !== 'finance' || !$('past').open) return;
   $('history').textContent = 'Loading…';
-  const q = query(collection(db, 'calculations'), where('uid', '==', auth.currentUser.uid));
+  const historyUser = auth.currentUser;
+  if (!historyUser) return;
+  const q = query(collection(db, 'calculations'), where('uid', '==', historyUser.uid));
   historyStop = onSnapshot(
     q,
     (snap) => {
+      if(auth.currentUser!==historyUser||!active||navigation.current!=='finance'||!$('past').open)return;
       const rows = snap.docs
         .map((d) => d.data())
         .sort((a, b) => b.createdAt?.toMillis() - a.createdAt?.toMillis());
       $('history').replaceChildren(
-        ...rows.map((r) =>
-          card(
+        ...rows.filter(r=>r.uid===historyUser.uid && Array.isArray(r.amounts)).map((r) => {
+          const item = card(
             money(total(r.amounts)),
             [reference(r.number), stamp(r.createdAt)].filter(Boolean).join(' · '),
             r.amounts.map(money).join(' + '),
             r.status === 'paid' ? 'Paid' : 'Pending',
-          ),
-        ),
+          );
+          // If WhatsApp is closed, blocked by the browser or the user returns
+          // without sending, reopen the saved receipt, not a second transaction.
+          if (r.status === 'pending' && reference(r.number)) {
+            const link=document.createElement('a');
+            link.className='wa receipt-reopen';link.textContent='Reopen WhatsApp';
+            link.href=whatsappLink(r.amounts,signature,r.number);
+            link.target='_blank';link.rel='noopener noreferrer';
+            link.onclick=(e)=>{if(!active||auth.currentUser!==historyUser)e.preventDefault();};
+            item.append(link);
+          } else if(r.status==='paid'&&r.paidAt?.toDate&&reference(r.number)){
+            const button=document.createElement('button');button.type='button';button.textContent='Download receipt';
+            button.onclick=()=>{if(!active||auth.currentUser!==historyUser)return;
+              const body=['Call Drivers • Payment receipt',reference(r.number),'Driver: '+signature,'Amount: '+money(total(r.amounts)),'Recorded paid: '+stamp(r.paidAt)+' IST','Marked paid by Call Drivers. This is an app record, not a bank confirmation.'].join('\n');
+              const url=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=reference(r.number)+'-receipt.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};
+            item.append(button);
+          }
+          return item;
+        }),
       );
       if (!rows.length) $('history').textContent = 'No submitted calculations yet.';
     },
@@ -123,12 +147,15 @@ function access(allowed, pending = false) {
   navigation.show(active ? 'approved' : pending ? 'pending' : 'off');
   if (!active) {
     chat.close();
+    trips.close();void push.close();
     alerts.close();
     gps.end();
     window.cdReset();
     $('past').open = false;
   } else {
     gps.open();
+    trips.open();push.open(auth.currentUser.uid);
+    const route=new URLSearchParams(location.search).get('open');if(['ride','chat'].includes(route)){navigation.select(route);const url=new URL(location.href);url.searchParams.delete('open');window.history.replaceState(null,'',url);}
     alerts.open(auth.currentUser.uid);
     settings.showPermissions(auth.currentUser.uid);
   }
@@ -216,14 +243,15 @@ setup(auth, {
   close,
   register,
   resolveEmail,
-  beforeLogout: gps.logout,
+  beforeLogout:async()=>{await push.close();await gps.logout();},
   themeKey: 'calculator-theme',
 });
 
 $('wa1').onclick = async (e) => {
   e.preventDefault();
   const draft = window.cdDraft,
-    user = auth.currentUser;
+    user = auth.currentUser,
+    tag = signature;
   if (!active || busy || !draft || !user) return;
   if (!navigator.onLine) {
     $('saveStatus').textContent = 'Reconnect before sending.';
@@ -239,19 +267,17 @@ $('wa1').onclick = async (e) => {
       status: 'pending',
       createdAt: serverTimestamp(),
     };
-    const code = reference(
-      await saveNumbered(db, record, () => active && user === auth.currentUser, {
+    const number = await saveNumbered(db, record, () => active && user === auth.currentUser, {
         doc,
         runTransaction,
         getDocFromServer,
-      }),
-    );
+      });
+    const code = reference(number);
     if (!active || user !== auth.currentUser) return;
     if (window.cdDraft === draft) window.cdReset();
     $('saveStatus').textContent = (code ? code + ' · ' : '') + 'Saved as pending. Opening WhatsApp…';
     $('continueWA').href =
-      'https://wa.me/919388813777?text=' +
-      encodeURIComponent(draft.summary + '\n' + signature + (code ? '\nRef: ' + code : ''));
+      whatsappLink(draft.amounts,tag,number);
     show('continueWA', true);
     try {
       location.assign($('continueWA').href);
