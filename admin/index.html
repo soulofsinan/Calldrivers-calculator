@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#111315" id="themeColor" />
     <title>CD Admin</title>
-    <link rel="manifest" href="./manifest.webmanifest?v=3.3.5" />
-    <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png?v=3.3.5" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./admin-brand-192.png?v=3.3.5" />
+    <link rel="manifest" href="./manifest.webmanifest?v=3.3.6" />
+    <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png?v=3.3.6" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./admin-brand-192.png?v=3.3.6" />
     <meta name="apple-mobile-web-app-title" content="CD Admin" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <script>
@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.3.5" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.3.5" />
+    <link rel="stylesheet" href="../styles.css?v=3.3.6" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.3.6" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,28 +32,28 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.3.5" />
-    <link rel="stylesheet" href="./calculator.css?v=3.3.5" />
-    <link rel="stylesheet" href="../chat.css?v=3.3.5" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.3.5" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.3.5" />
-  <link rel="stylesheet" href="../trip.css?v=3.3.5">
-<link rel="stylesheet" href="../interface.css?v=3.3.5">
-    <link rel="stylesheet" href="../read-more.css?v=3.3.5">
-    <script defer src="../read-more.js?v=3.3.5"></script>
-  <link rel="stylesheet" href="../boot-screen.css?v=3.3.5" />
+    <link rel="stylesheet" href="./admin.css?v=3.3.6" />
+    <link rel="stylesheet" href="./calculator.css?v=3.3.6" />
+    <link rel="stylesheet" href="../chat.css?v=3.3.6" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.3.6" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.3.6" />
+  <link rel="stylesheet" href="../trip.css?v=3.3.6">
+<link rel="stylesheet" href="../interface.css?v=3.3.6">
+    <link rel="stylesheet" href="../read-more.css?v=3.3.6">
+    <script defer src="../read-more.js?v=3.3.6"></script>
+  <link rel="stylesheet" href="../boot-screen.css?v=3.3.6" />
 </head>
   <body class="cd-app cd-admin-app">
     <main>
       <header>
         <div class="brand">
-          <img class="brand-logo" src="./admin-brand-512.png?v=3.3.5" alt="CD Admin logo" />
+          <img class="brand-logo" src="./admin-brand-512.png?v=3.3.6" alt="CD Admin logo" />
           <h1 class="heading">CD Admin</h1>
         </div>
         <button type="button" id="openSettings" class="cd-settings-open" aria-label="Settings"></button>
       </header>
       <section id="account" class="account">
-        <div id="boot" class="cd-boot" role="status"><div class="cd-boot-card"><img class="cd-boot-logo" src="./admin-brand-512.png?v=3.3.5" alt="" width="76" height="76"><span class="cd-boot-kicker" aria-hidden="true">CALL DRIVERS</span><div class="cd-boot-scene" aria-hidden="true"><span class="cd-boot-car"></span></div><p>Connecting to Call Drivers…</p><span class="cd-boot-pulse" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
+        <div id="boot" class="cd-boot" role="status"><div class="cd-boot-card"><img class="cd-boot-logo" src="./admin-brand-512.png?v=3.3.6" alt="" width="76" height="76"><span class="cd-boot-kicker" aria-hidden="true">CALL DRIVERS</span><div class="cd-boot-scene" aria-hidden="true"><span class="cd-boot-car"></span></div><p>Connecting to Call Drivers…</p><span class="cd-boot-pulse" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
         <div id="authUI" hidden>
           <h2 id="loginTitle">Administrator login</h2>
           <form id="authForm">
@@ -114,32 +114,15 @@
         </section>
 <section class="admin-profile-group" aria-label="Account management">
 <details id="adminManagedDrivers" class="account admin-profile-card" hidden>
-  <summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 2-5h10l2 5M4 17v2m16-2v2M4 11h16v6H4zm3 3h2m6 0h2"/></svg><span>Managed driver accounts</span></summary>
-  <p class="small">Create a driver login without email. Review the driver's identity first. They can sign in with their username on any device.</p>
-  <form id="adminProvisionDriver">
-    <label>Username<input name="username" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="e.g. driver07"></label>
-    <label>Initial password<input name="password" type="password" required minlength="6" maxlength="128" autocomplete="new-password" placeholder="6 characters minimum"></label>
-    <p class="small">Use 8+ characters when possible. Share the password privately; this form does not save a copy.</p>
-    <label>Driver name<input name="name" required maxlength="80" autocomplete="off"></label>
-    <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="off"></label>
-    <label>Address<textarea name="home" required minlength="5" maxlength="400" rows="2"></textarea></label>
-    <label class="managed-driver-check"><input type="checkbox" name="reviewed" value="yes" required> I reviewed the driver's identity and approve their access.</label>
-    <button type="submit">Create approved driver</button>
-    <p class="small" role="status"></p>
-  </form>
-
-</details>
-
-<details id="adminTeam" class="account admin-profile-card" hidden><summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m0 3a5 5 0 0 1 4 5"/></svg><span>Admin team</span></summary><div class="admin-profile-section"><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></div></details>
-</section>
-<div id="adminProfileSignout"></div>
-<section class="cd-settings-group cd-managed-credentials" id="adminManagedCredentials" hidden>
-  <h3>Managed driver accounts</h3>
+  <summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 2-5h10l2 5M4 17v2m16-2v2M4 11h16v6H4zm3 3h2m6 0h2"/></svg><span>Manage Drivers</span></summary>
+<details class="cd-managed-credentials managed-driver-subsection" id="adminManagedCredentials" hidden>
+  <summary>Added Drivers <span id="adminManagedCount" class="managed-driver-count">0</span></summary>
+  <div class="managed-driver-content">
   <p class="small">These controls are only for accounts created by an admin. Once a driver verifies their own email, they manage their own login.</p>
-  <label for="adminManagedSelect">Managed driver</label>
-  <select id="adminManagedSelect" disabled><option value="">Choose a managed driver</option></select>
+  <div id="adminManagedList" role="group" aria-label="Added drivers"></div>
   <p id="adminManagedStatus" class="small" role="status">Loading managed driver accounts…</p>
   <div id="adminManagedEditor" hidden>
+  <h3 id="adminManagedSelected"></h3>
   <details><summary>Change a managed driver’s username</summary>
     <form id="adminRenameDriver">
       <label>New username<input name="next" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"></label>
@@ -157,7 +140,28 @@
     <p class="small" role="status"></p>
   </form></details>
   </div>
+  </div>
+</details>
+  <details id="adminAddDriverDisclosure" class="managed-driver-subsection"><summary>Add Driver</summary><div class="managed-driver-content">
+  <p class="small">Create a driver login without email. Review the driver's identity first. They can sign in with their username on any device.</p>
+  <form id="adminProvisionDriver">
+    <label>Username<input name="username" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="e.g. driver07"></label>
+    <label>Initial password<input name="password" type="password" required minlength="6" maxlength="128" autocomplete="new-password" placeholder="6 characters minimum"></label>
+    <p class="small">Use 8+ characters when possible. Share the password privately; this form does not save a copy.</p>
+    <label>Driver name<input name="name" required maxlength="80" autocomplete="off"></label>
+    <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="off"></label>
+    <label>Address<textarea name="home" required minlength="5" maxlength="400" rows="2"></textarea></label>
+    <label class="managed-driver-check"><input type="checkbox" name="reviewed" value="yes" required> I reviewed the driver's identity and approve their access.</label>
+    <button type="submit">Create approved driver</button>
+    <p class="small" role="status"></p>
+  </form>
+  </div></details>
+</details>
+
+<details id="adminTeam" class="account admin-profile-card" hidden><summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m0 3a5 5 0 0 1 4 5"/></svg><span>Admin team</span></summary><div class="admin-profile-section"><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></div></details>
 </section>
+<div id="adminProfileSignout"></div>
+<section class="cd-settings-group" id="adminManagedShortcut" hidden><h3>Driver accounts</h3><button id="openAddedDrivers" class="cd-settings-action" type="button">Manage added drivers</button><p class="cd-settings-note">Opens your profile’s managed driver list and login controls.</p></section>
 <section class="cd-settings-group" id="contactExports" hidden><h3>Export driver contacts</h3><p class="small">Downloads supplied driver names and numbers only. Save the file somewhere private.</p><button id="contactsVcf" class="cd-settings-action" type="button">Download vCard</button> <button id="contactsCsv" class="cd-settings-action" type="button">Download CSV</button><p id="contactsStatus" role="status"></p></section>
       </div>
 <div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Home</span></a>
@@ -291,10 +295,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.3.5</footer>
+      <footer class="version-footer">v3.3.6</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.3.5').catch(
+      import('./dashboard.js?v=3.3.6').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

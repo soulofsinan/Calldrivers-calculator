@@ -1,4 +1,4 @@
-import {money,total} from '../model.js?v=3.3.5';
+import {money,total} from '../model.js?v=3.3.6';
 
 export function localCalculation(text){
  const value=text.trim();

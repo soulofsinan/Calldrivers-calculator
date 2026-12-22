@@ -534,3 +534,37 @@ select {
 #report .finance-entry-actions button{margin:0;min-height:44px}
 #report .finance-empty{color:var(--history-muted);padding:.8rem;border:1px dashed var(--history-edge);border-radius:14px;margin:0}
 #report .finance-export-scope{color:var(--history-muted)}
+
+/* Profile > Manage Drivers: two compact disclosures, one shared credential editor. */
+#adminManagedDrivers .managed-driver-subsection {
+  min-width:0;margin-block:.55rem;background:var(--profile-bg);border:1px solid var(--profile-line);
+  border-radius:12px;overflow:hidden;
+}
+#adminManagedDrivers .managed-driver-subsection>summary {
+  display:flex;align-items:center;gap:.5rem;min-height:48px;padding:.65rem .8rem;
+  color:var(--ink);font-weight:680;list-style:none;cursor:pointer;
+}
+#adminManagedDrivers .managed-driver-subsection>summary::-webkit-details-marker{display:none}
+#adminManagedDrivers .managed-driver-subsection>summary::after {
+  content:'';flex:none;margin-inline-start:auto;width:7px;height:7px;
+  border-top:1.5px solid var(--muted);border-right:1.5px solid var(--muted);transform:rotate(45deg);
+}
+#adminManagedDrivers .managed-driver-subsection[open]>summary::after{transform:rotate(135deg)}
+#adminManagedDrivers .managed-driver-count{margin-inline-start:auto;font-size:.8rem;color:var(--muted)}
+#adminManagedDrivers .managed-driver-count+span{flex:none}
+#adminManagedDrivers .managed-driver-content{padding:.2rem .8rem .8rem;min-width:0}
+#adminManagedList{display:grid;gap:6px;max-height:320px;overflow:auto}
+#adminManagedDrivers .managed-driver-list-row{
+  width:100%;display:flex;align-items:center;gap:.65rem;text-align:left;min-width:0;padding:.6rem;
+  border:1px solid var(--profile-line);background:var(--profile-row);border-radius:10px;
+}
+#adminManagedDrivers .managed-driver-list-row[aria-pressed=true]{
+  border-color:var(--profile-link);background:color-mix(in srgb,var(--profile-link) 12%,var(--profile-row))
+}
+.managed-driver-initials{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--card);color:var(--card-text);font-weight:750}
+.managed-driver-copy{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.managed-driver-copy strong{font-size:.93rem;color:var(--ink);font-weight:690}
+.managed-driver-copy small{font-size:.77rem;color:var(--muted)}
+#adminManagedEditor{padding-top:12px;margin-top:12px;border-top:1px solid var(--profile-line)}
+#adminManagedSelected{font-size:.94rem;overflow-wrap:anywhere;margin:0 0 .35rem}
+#adminManagedDrivers .managed-driver-content form{margin:.5rem 0}

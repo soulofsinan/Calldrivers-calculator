@@ -1,4 +1,4 @@
-Call Drivers v3.3.5
+Call Drivers v3.3.6
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -358,3 +358,9 @@ v3.3.4 App logos
 v3.3.5 Admin driver details: address card now uses dedicated responsive padding,
 readable label and value, and wraps long text. Driver editing and application
 use a single labelled multiline address field. Stored addresses unchanged.
+
+
+v3.3.6 Admin Profile > Manage Drivers includes Added Drivers and Add Driver.
+Added Drivers shows current admin-managed accounts and their existing username
+and password rotation controls; Settings shortcut opens the same view. Verified
+email conversion removes managed access. Current password is still required.

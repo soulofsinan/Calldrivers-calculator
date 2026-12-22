@@ -1,5 +1,5 @@
-import {createProvisioningAuth,doc,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.3.5';
-import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.3.5';
+import {createProvisioningAuth,doc,serverTimestamp,runTransaction,getDocFromServer} from '../firebase.js?v=3.3.6';
+import {isProvisionedAlias,loginName,makeProvisionedAlias,validProvisionedName} from '../provisioned-login.js?v=3.3.6';
 
 export function normalizeProvisioning(form){
   const username=loginName(form.username);
@@ -132,18 +132,18 @@ async function rotateDriverPassword(db,admin,values,stillAdmin) {
     throw error;
   }finally{await session.close();}
 }
-export function mountProvisionDriver(form,{db,auth,rotateForm,renameForm,select,editor,selectionStatus}){
-  const element=select.ownerDocument;
-  const makeOption=(label,value)=>{
-    const option=element.createElement('option');
-    option.value=value;option.textContent=label;
-    return option;
-  };
+export function mountProvisionDriver(form,{db,auth,rotateForm,renameForm,list,count,editor,selectedTitle,selectionStatus}){
+  const element=list.ownerDocument;
+  const make=(tag,text,cls)=>{const node=element.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;};
   let accounts=new Map(),selected='',lastOptions='';
   function clearEditor(){
     renameForm.reset();rotateForm.reset();
     renameStatus.textContent=rotateStatus.textContent='';
     editor.querySelectorAll('details').forEach(item=>{item.open=false;});
+  }
+  function clearSelection(){
+    selected='';clearEditor();selectionStatus.textContent=accounts.size?'':'No managed driver accounts.';
+    refresh();
   }
   function renderAccounts(profiles){
     accounts=new Map([...profiles].filter(([uid,d])=>
@@ -151,27 +151,36 @@ export function mountProvisionDriver(form,{db,auth,rotateForm,renameForm,select,
       validProvisionedName(d.username)&&isProvisionedAlias(d.email)));
     const options=[...accounts].map(([uid,d])=>{
       const state={approved:'Approved',pending:'Pending review',blocked:'Blocked'}[d.status]||'Inactive';
-      return [d.name+' · @'+d.username+' · '+state,uid];
-    }).sort((a,b)=>a[0].localeCompare(b[0]));
+      return [uid,d.name||'Driver',d.username,state];
+    }).sort((a,b)=>a[1].localeCompare(b[1])||a[2].localeCompare(b[2]));
     const signature=JSON.stringify(options);
     if(signature!==lastOptions){
+      const oldFocus=element.activeElement?.dataset?.uid;
       lastOptions=signature;
-      select.replaceChildren(makeOption('Choose a managed driver',''),...options.map(args=>makeOption(...args)));
+      list.replaceChildren(...options.map(([uid,name,username,state])=>{
+        const button=make('button',null,'managed-driver-list-row');
+        button.type='button';button.dataset.uid=uid;
+        const initials=make('span',name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()||'CD','managed-driver-initials');
+        initials.setAttribute('aria-hidden','true');
+        const who=make('span',null,'managed-driver-copy');
+        who.append(make('strong',name),make('small','@'+username+' · '+state));
+        button.append(initials,who);
+        button.onclick=()=>{
+          if(pending||disposed||!accounts.has(uid))return;
+          if(selected!==uid){selected=uid;clearEditor();}
+          selectionStatus.textContent='';refresh();
+        };
+        return button;
+      }));
+      if(oldFocus)[...list.children].find(x=>x.dataset.uid===oldFocus)?.focus({preventScroll:true});
     }
     const old=selected;
     if(!accounts.has(selected))selected='';
     if(old&&!selected)clearEditor();
-    select.value=selected;
+    count.textContent=String(options.length);
     selectionStatus.textContent=old&&!selected?'That driver is no longer managed.':options.length?'':'No managed driver accounts.';
     refresh();
   }
-  select.onchange=()=>{
-    if(pending||disposed){select.value=selected;return;}
-    selected=accounts.has(select.value)?select.value:'';
-    selectionStatus.textContent='';
-    clearEditor();
-    refresh();
-  };
   function selectedAccount(){
     const d=accounts.get(selected);
     return d?{uid:selected,username:d.username}:null;
@@ -186,8 +195,12 @@ export function mountProvisionDriver(form,{db,auth,rotateForm,renameForm,select,
   const refresh=()=>{
     const target=selectedAccount();
     submit.disabled=disposed||pending||!supported;
-    select.disabled=disposed||pending||accounts.size===0;
+    for(const button of list.children){
+      button.disabled=disposed||pending;
+      button.setAttribute('aria-pressed',String(button.dataset.uid===selected));
+    }
     editor.hidden=disposed||!target;
+    selectedTitle.textContent=target?'Manage @'+target.username:'';
     rotateSubmit.disabled=disposed||pending||!supported||!target;
     renameSubmit.disabled=disposed||pending||!renameSupported||!target;
   };
@@ -262,8 +275,7 @@ export function mountProvisionDriver(form,{db,auth,rotateForm,renameForm,select,
   function close(){
     disposed=true;
     selected='';accounts.clear();
-    select.onchange=null;
-    select.replaceChildren(makeOption('Choose a managed driver',''));
+    list.replaceChildren();count.textContent='0';
     selectionStatus.textContent='';
     clearEditor();
     form.onsubmit=rotateForm.onsubmit=renameForm.onsubmit=null;
@@ -271,5 +283,5 @@ export function mountProvisionDriver(form,{db,auth,rotateForm,renameForm,select,
     refresh();
     status.textContent=rotateStatus.textContent=renameStatus.textContent='';
   }
-  return {renderAccounts,close};
+  return {renderAccounts,clearSelection,close};
 }

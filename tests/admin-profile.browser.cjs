@@ -4,7 +4,7 @@ const app=fs.readFileSync('admin/index.html','utf8').replace(/<script\b[^>]*>[\s
 import {adminAccount} from './account.js';
 const id=s=>document.getElementById(s);
 id('dashboard').hidden=false;id('account').hidden=true;id('overview').hidden=true;
-for(const k of ['adminProfileSession','adminAccountSettings','adminManagedDrivers','adminTeam','sessionUI'])id(k).hidden=false;
+for(const k of ['adminProfileSession','adminAccountSettings','adminManagedDrivers','adminManagedCredentials','adminTeam','sessionUI'])id(k).hidden=false;
 id('adminAccountSettings').open=true;id('adminProfileSignout').append(id('sessionUI'));
 id('sessionName').textContent='Administrator';
 window.cleanup=adminAccount({}, {currentUser:{uid:'test',email:'private@example.test'}});
@@ -60,8 +60,9 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>document.querySelector('#adminHeroName').textContent==='@new_name');
   assert.equal(await avatar.getAttribute('src'),saved);
   await page.locator('#adminManagedDrivers > summary').click();
+  await page.locator('#adminAddDriverDisclosure > summary').click();
   await page.getByRole('button',{name:'Create approved driver'}).waitFor();
-  assert.equal(await page.locator('#adminManagedDrivers #adminRotateDriver').count(),0);
+  assert.equal(await page.locator('#adminManagedDrivers #adminRotateDriver').count(),1);
   assert.equal(await page.locator('#adminManagedCredentials #adminRotateDriver').count(),1);
   assert.equal(await page.locator('#adminManagedCredentials #adminRenameDriver').count(),1);
   await page.locator('#adminTeam > summary').click();
