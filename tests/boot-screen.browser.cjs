@@ -20,6 +20,10 @@ const server=http.createServer((req,res)=>{
    await page.goto('http://127.0.0.1:'+server.address().port+path);
    const boot=page.locator('#boot'),car=boot.locator('.cd-boot-car');
    await boot.waitFor();
+   const brand=path.startsWith('/admin')?'admin':'driver';
+   const logo=boot.locator('.cd-boot-logo');
+   assert.ok((await logo.getAttribute('src')).includes(brand+'-brand-512.png'));
+   assert.equal(await logo.evaluate(async img=>{await img.decode();return img.naturalWidth}),512);
    assert.match(await boot.getAttribute('role'),/^status$/);
    assert.equal(await boot.locator('p').textContent(),'Connecting to Call Drivers…');
    const colors=[];
@@ -48,6 +52,12 @@ const server=http.createServer((req,res)=>{
    await boot.evaluate(el=>el.hidden=true);
    await boot.waitFor({state:'hidden'});
    assert.equal(await car.evaluate(el=>el.getAnimations().length),0);
+   await page.locator('#authUI').evaluate(el=>el.hidden=false);
+   assert.ok((await page.locator('#authUI').evaluate(el=>getComputedStyle(el,'::before').backgroundImage)).includes(brand+'-brand-512.png'));
+   const headerLogo=page.locator('.brand-logo');
+   assert.equal(await headerLogo.isVisible(),true);
+   assert.ok((await headerLogo.getAttribute('src')).includes(brand+'-brand-512.png'));
+   if(process.env.ARTIFACT_DIR)await page.screenshot({path:process.env.ARTIFACT_DIR+'/login-'+brand+'.png'});
    // Server deliberately doesn't serve modules: exercise the actual startup catch.
    await page.goto('http://127.0.0.1:'+server.address().port+path+'?startup-error=1');
    await boot.getByText('Unable to load. Check your connection and reload.').waitFor();

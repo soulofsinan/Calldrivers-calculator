@@ -29,6 +29,8 @@ const server=http.createServer((req,res)=>{
     for(const width of [320,390,1100]){
       await page.setViewportSize({width,height:840});
       await page.reload();
+      assert.equal(await page.locator('.brand img').evaluate(async img=>{await img.decode();return img.naturalWidth}),512);
+      assert.match(await page.locator('.brand img').getAttribute('src'),/calculator-brand-512\.png/);
       const full=page.getByRole('button',{name:'Show full',exact:true});
       await full.waitFor();
       await full.click();

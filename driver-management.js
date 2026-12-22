@@ -1,5 +1,5 @@
-import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.3';
-import {mountPhotoUpload} from './photo-upload.js?v=3.3.3';
+import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.3.4';
+import {mountPhotoUpload} from './photo-upload.js?v=3.3.4';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();

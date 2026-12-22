@@ -1,4 +1,4 @@
-Call Drivers v3.3.3
+Call Drivers v3.3.4
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -346,3 +346,10 @@ legacy sheets are retained; optional licence front/back and Aadhaar remain.
 
 v3.3.3 Corrected trip offer banner touch targeting above the calculator.
 Centered with inline margins instead of a transform; no trip or GPS logic changed.
+
+
+v3.3.4 App logos
+- Supplied CD artwork now used for the respective Admin (blue), Calculator
+  (yellow calculator) and Driver (yellow driver) icons, login, and loading.
+- Separate manifests retain their install identity. Re-add an existing home-screen
+  shortcut if its operating system does not refresh the cached icon.

@@ -17,6 +17,7 @@
   border:1px solid var(--boot-line);border-radius:25px;padding:clamp(1.25rem,6vw,2rem);
   background:var(--boot-card);box-shadow:0 20px 64px #0002
 }
+.cd-boot-logo{display:block;width:76px;height:76px;object-fit:contain;border-radius:20px;margin:0 auto .8rem}
 .cd-boot-kicker{display:inline-block;color:var(--boot-muted);font:800 .68rem/1.2 system-ui,sans-serif;letter-spacing:.18em}
 .cd-boot-card p{font-size:clamp(1rem,4.7vw,1.2rem);font-weight:750;line-height:1.35;margin:.9rem 0 .65rem}
 .cd-boot-scene{
