@@ -1,0 +1,300 @@
+/* Appearance shared by the authenticated apps. Native controls follow the saved mode. */
+html body.cd-app {
+  color-scheme:light;
+  --bg:#f2f2f7; --surface:#fff; --ink:#101014; --muted:#64646e;
+  --line:#dcdce2; --input-line:#d5d5dc; --fill:#e6e6ec; --pill:#e3e3e9;
+  --accent:#0067dc; --on-accent:#fff; --action:#0673ed; --danger:#c52526;
+  --card:#e5efff; --card-text:#005fc6; --card-line:#d8e6fa;
+  --good:#12783a; --good-fill:#dcf6e5; --amber:#a95800; --warn-fill:#fff0d9;
+  --glass:rgb(255 255 255 / .82); --rim:rgb(255 255 255 / .95);
+  --shadow:0 4px 20px #22274416,0 1px 3px #232c4510;
+  --yellow:#b7daff; --yellow-strong:#99caff; --green:var(--good);
+  background:var(--bg);font:16px/1.36 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent
+}
+html[data-theme=dark] body.cd-app {
+  color-scheme:dark;
+  --bg:#000; --surface:#1c1c1e; --ink:#f8f8fa; --muted:#b1b1ba;
+  --line:#38383b; --input-line:#49494e; --fill:#2c2c2e; --pill:#29292c;
+  --accent:#5eacff; --action:#006bee; --danger:#ff7871;
+  --card:#122d4e; --card-text:#8bc4ff; --card-line:#204168;
+  --good:#67e592; --good-fill:#103a25; --amber:#ffb956; --warn-fill:#402c19;
+  --glass:rgb(43 43 47 / .86); --rim:#ffffff26; --shadow:0 4px 22px #0006
+}
+body.cd-app :is(input,select,textarea,button){font-family:inherit;accent-color:var(--action)}
+body.cd-app :is(input,textarea){caret-color:var(--accent)}
+body.cd-app :is(button,a,summary){touch-action:manipulation}
+body.cd-app button:active:not(:disabled){opacity:.7}
+body.cd-app :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body.cd-app .small{color:var(--muted);line-height:1.42}
+body.cd-app :is(.error,#accountError,#adminCalcError){color:var(--danger)}
+body.cd-app .heading{font-size:19px;font-weight:720;letter-spacing:-.55px}
+body.cd-app .brand-logo{width:34px;height:34px;border-radius:10px}
+body.cd-app .brand{gap:9px}
+body.cd-app #openSettings{color:var(--accent);background:var(--glass);border:1px solid var(--rim);box-shadow:var(--shadow)}
+body.cd-app main>header{margin-bottom:14px;min-height:44px}
+body.cd-app .driver-dock-open:not(:has(#panel-ride:not([hidden]))) .brand{display:flex}
+body.cd-app .driver-dock-open .panel-title{margin:0 0 16px}
+body.cd-app :is(#dashboard,#driverWorkspace) :is(.panel-title,#adminChatPage>h2,#homeSummary h2,#report h2,#fleet h2,#driverDetails h2,#adminCalcTitle,#findPanel h2){
+  color:var(--ink);font-size:clamp(28px,8.6vw,34px);font-weight:750;line-height:1.08;letter-spacing:-1.15px
+}
+/* Sign in, registration, invitations and verification */
+.cd-app main:has(#authUI:not([hidden])){max-width:464px}
+body.cd-app main:has(#authUI:not([hidden])) #account{margin-top:clamp(16px,6vh,62px)}
+body.cd-app #authUI{background:none;border:0;box-shadow:none;padding:0 4px;overflow:visible;margin:0;color:var(--ink)}
+body.cd-app #authUI::before{display:none}
+body.cd-driver-app main:has(#authUI:not([hidden]))>header{position:relative;margin-top:26px}
+body.cd-driver-app main:has(#authUI:not([hidden])) #openSettings{position:absolute;right:0;top:0}
+body.cd-driver-app main:has(#authUI:not([hidden])) .brand-logo{width:76px;height:76px;border-radius:20px;box-shadow:var(--shadow)}
+body.cd-driver-app main:has(#authUI:not([hidden])) .brand{justify-content:center}
+body.cd-driver-app main:has(#authUI:not([hidden])) .heading{display:none}
+body.cd-driver-app main:has(#authUI:not([hidden])) #account{margin-top:24px}
+
+body.cd-app #authUI #loginTitle{text-align:left;font-size:clamp(32px,9.3vw,41px);line-height:1.06;letter-spacing:-1.4px;font-weight:750;margin-bottom:25px;max-width:11.5ch}
+body.cd-app #authUI #authForm{display:block}
+.login-fields{background:var(--surface);padding:0 16px;border-radius:19px}
+body.cd-app #authForm label{display:block;position:relative;color:var(--muted);font-size:13px;font-weight:500;margin:0;padding:13px 0 0 41px}
+body.cd-app #authForm label[for=password]{border-top:1px solid var(--line)}
+.login-fields label:before,.cd-app #stats .record:after,.cd-app #calculator .result:before{
+  content:"";position:absolute;left:0;top:17px;width:30px;height:30px;border-radius:9px;
+  background:var(--card) var(--glyph) center/19px no-repeat
+}
+.login-fields label:first-child{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%230078ff' fill='none' stroke-width='1.9'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M4 21v-2a8 6 0 0 1 16 0v2z'/%3E%3C/svg%3E")}
+.login-fields label[for=password]{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%236254dd' fill='none' stroke-width='2'%3E%3Crect x='5' y='10' width='14' height='11' rx='3'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3m-4 4v3'/%3E%3C/svg%3E")}
+.login-fields label[for=password]:before{background-color:#8974ff25}
+body.cd-app #authForm input{width:100%;background:none;color:var(--ink);height:39px;min-height:39px;border:0;padding:0 3px 8px 41px;border-radius:8px;font-size:17px}
+body.cd-app #authForm input:focus-visible{outline-color:var(--accent)}
+body.cd-app #authUI #authSubmit,body.cd-app :is(#verifyAgain,#guestApply,#applyDriver,#complete .primary,.driver-detail-save){
+  background:var(--action);color:#fff;border-radius:28px;min-height:50px;font-size:17px;font-weight:600;width:100%;margin:18px 0 12px
+}
+body.cd-app #authUI .small{font-size:13px;color:var(--muted);margin:14px 5px}
+body.cd-app #authUI :is(#forgot,#switchAuth,#adminAcceptInvite){
+  color:var(--accent);background:var(--surface);width:100%;font-size:16px;font-weight:500;text-align:left;
+  padding:12px 17px;min-height:50px;margin:0;border-radius:0;border:0
+}
+body.cd-app #authUI :is(#switchAuth,#forgot:first-of-type){border-radius:17px 17px 0 0;margin-top:12px}
+body.cd-app #authUI :is(#forgot:last-of-type,#adminAcceptInvite){border-radius:0 0 17px 17px;border-top:1px solid var(--line)}
+body.cd-app #authUI :is(#forgot,#switchAuth,#adminAcceptInvite):after{content:"›";float:right;color:var(--muted);font-size:21px;line-height:1}
+body.cd-app #authUI:has(#forgot[hidden]) :is(#switchAuth,#adminAcceptInvite){border-radius:17px}
+body.cd-app #account>#sessionUI,#guestWelcome{background:var(--surface);padding:18px;border-radius:20px}
+body.cd-app #logout{color:var(--danger)}
+/* Tab bar stays clear of the safe area. Chat moves this same dock into its own viewport. */
+.cd-app main.driver-dock-open,body.cd-admin-app{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+body.cd-app :is(#adminDock,#driverTabs){
+ width:min(calc(100% - 20px),600px);bottom:max(10px,env(safe-area-inset-bottom));padding:5px;
+ background:var(--glass);border:1px solid var(--rim);border-radius:34px;box-shadow:var(--shadow);
+ -webkit-backdrop-filter:saturate(175%) blur(24px);backdrop-filter:saturate(175%) blur(24px)
+}
+body.cd-app #adminDock a,body.cd-app #driverTabs button{
+ border-radius:30px;min-height:54px;gap:3px;font-size:11px;font-weight:550;min-width:0;overflow-wrap:normal
+}
+body.cd-app #adminDock a{font-size:clamp(9px,2.58vw,11px)}
+body.cd-app #adminDock a[aria-current=page],body.cd-app #driverTabs button[aria-selected=true]{background:var(--card);color:var(--accent);font-weight:650}
+body.cd-app :is(#adminDock,#driverTabs) svg{height:22px;width:22px;stroke-width:1.85}
+body.cd-app .driver-chat :is(#adminDock,#driverTabs){margin:3px auto max(7px,env(safe-area-inset-bottom));padding:3px;box-shadow:none}
+@media(max-width:370px){body.cd-app #adminDock a{font-size:9px;letter-spacing:-.22px}body.cd-app #adminDock{width:calc(100% - 8px);gap:0;padding-inline:2px}}
+@media(prefers-reduced-transparency:reduce){body.cd-app :is(#driverTabs,#adminDock){background:var(--surface)}}
+/* Driver profile and onboarding */
+html[data-theme] body.cd-app #panel-profile.driver-profile-shell{
+ --driver-profile-bg:var(--bg);--driver-profile-row:var(--surface);--driver-profile-line:var(--line);
+ --driver-profile-link:var(--accent);--dp-submit:var(--action);--dp-on-submit:#fff;--dp-field:var(--fill);--driver-profile-gutter:0px
+}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-cover{background:#d8f7df url(coast.webp) center/cover;border-radius:21px}
+body.cd-app #panel-profile #managedProfileV24 .profile-v25-header{background:var(--surface);border-radius:21px;margin-bottom:14px;padding-bottom:14px}
+body.cd-app #panel-profile #managedProfileV24 .profile-avatar-circle{border-color:var(--surface);background:var(--card);color:var(--accent)}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-icon,body.cd-app .admin-profile-card .profile-row-icon{
+ background:var(--card);color:var(--accent);border-radius:8px;padding:5px;box-sizing:border-box;width:30px;height:30px;flex:none
+}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-group{border-radius:18px}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-row{font-size:16px;font-weight:520}
+body.cd-app #panel-profile #managedProfileV24 .profile-v25-badge.is-approved{background:var(--good-fill);color:var(--good);border:0}
+body.cd-app #complete .driver-detail-section{border-radius:18px}
+body.cd-app #guestWelcome h3{font-size:27px;margin:0;letter-spacing:-1px}
+/* Receipt */
+body.cd-app #entryForm,body.cd-app #entries:not(:empty),body.cd-app #calculator .details{background:var(--surface);border-radius:18px;border:none}
+body.cd-app #entryForm{padding:12px}
+body.cd-app #entryForm label{left:25px;top:21px;pointer-events:none}
+body.cd-app #entryForm #amount{border:0;background:var(--bg);border-radius:13px}
+body.cd-app #entryForm .add{background:var(--action);color:white;border-radius:26px;height:46px}
+body.cd-app #entries{gap:0;margin-top:14px;padding-inline:14px}
+body.cd-app #entries .chip{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;background:none;margin:0}
+body.cd-app #entries .chip:last-child{border:0}
+body.cd-app #entries .chip button{background:var(--fill)}
+body.cd-app #calculator .result{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;mask:none;background:var(--surface);border:0;border-radius:19px;padding:14px;color:var(--ink);box-shadow:none}
+body.cd-app #calculator .result:before{position:static;display:inline-block;grid-area:1/1;--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%236d54e8' fill='none' stroke-width='2'%3E%3Cpath d='M5 21V3h14v18l-4-2-3 2-3-2zM8 8h8m-8 4h6'/%3E%3C/svg%3E");background-color:#8974ff28}
+body.cd-app #calculator .result:after{content:"Receipt";grid-area:1/1/2/-1;margin-left:40px;font-weight:650}
+body.cd-app #calculator .cost{grid-column:1/-1;font-size:16px;border-top:1px solid var(--line);padding:6px 0 0}
+body.cd-app #calculator .result label,body.cd-app #calculator #result{background:var(--card);color:var(--card-text);padding:12px 9px;border:0;font-size:16px;letter-spacing:-.35px;margin:0;font-weight:650;line-height:1.3;border-radius:12px}
+body.cd-app #calculator #result{overflow-wrap:anywhere;text-align:right;max-width:42vw}
+body.cd-app #calculator #sub{font-weight:450;color:var(--muted);background:none;padding:0 5px}
+body.cd-app #calculator .details{padding:5px 14px;margin:8px 0}
+body.cd-app #calculator summary{font-weight:550}
+body.cd-app #calculator .wa{background:var(--action);color:white;border-radius:26px;border:0}
+/* Driver availability and active trip sheets */
+html[data-theme=light] #road .streets{background:linear-gradient(#ffffff2b,#ffffff2b),url(streets.webp) center/cover;filter:invert(1) hue-rotate(180deg) saturate(.72)}
+html[data-theme=light] #road.launch .streets{animation-name:zoom-light}
+@keyframes zoom-light{
+  0%,12%,100%{transform:none;filter:invert(1) hue-rotate(180deg) saturate(.72)}
+  52%{transform:scale(1.68) translateY(12%);filter:invert(1) hue-rotate(180deg) saturate(.72) blur(2px)}
+}
+body.cd-app main.driver-dock-open:has(#panel-ride:not([hidden])){padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+body.cd-app #road{height:clamp(235px,calc(100dvh - 360px - env(safe-area-inset-bottom)),660px)}
+body.cd-app #roadBadge,body.cd-app .driver-dock-open:has(#panel-ride:not([hidden])) #openSettings{
+ background:var(--glass);color:var(--ink);backdrop-filter:blur(18px);border-color:var(--rim);box-shadow:var(--shadow)
+}
+body.cd-app #panel-ride .ride-sheet{border-radius:28px 28px 0 0;box-shadow:0 -5px 20px #0001}
+body.cd-app #panel-ride #duty{text-align:left}
+body.cd-app #panel-ride #dutyState{font-weight:730;text-align:left}
+body.cd-app #panel-ride #gps{text-align:left;font-size:15px}
+body.cd-app #panel-ride #duty #dutyToggle,body.cd-app .trip-actions button:first-child,body.cd-app #adminTrips .trip-form button,body.cd-app #tripOfferBanner{
+ background:var(--action);color:white;border:0;border-radius:28px;font-weight:600
+}
+body.cd-app #panel-ride #duty #dutyToggle[aria-pressed=true]{background:var(--surface);color:var(--accent)}
+body.cd-app .trip-workspace :is(.trip-create,.trip-card,.trip-filter){background:var(--surface);border-radius:18px;border:0;padding:15px;margin-bottom:14px}
+body.cd-app .trip-workspace .trip-form :is(input,textarea,select){background:var(--bg);border:none;min-height:44px;border-radius:12px}
+body.cd-app .trip-workspace .trip-form label{font-size:14px;font-weight:500;color:var(--muted)}
+body.cd-app .trip-workspace .trip-actions button+button{background:var(--bg);color:var(--danger)}
+body.cd-app .trip-card .dropoff:before{border-color:var(--danger)}
+body.cd-app .trip-card .pickup:before{border-color:var(--good)}
+body.cd-app .trip-workspace :is(.trip-call,.trip-times summary,.trip-filter summary,.trip-create summary){color:var(--accent)}
+body.cd-app .trip-form button:disabled,body.cd-app .trip-actions button:disabled{opacity:.55}
+/* Conversations and attachments */
+body.cd-app .driver-chat {
+ --chat-paper:var(--surface);--chat-in:var(--fill);--chat-out:#0673ed;--chat-muted:var(--muted);
+ --chat-text:var(--ink);--chat-border:var(--line);--chat-accent:var(--action);--chat-action-ink:white
+}
+body.cd-app .driver-chat .chat-transcript{background:var(--surface);max-height:none;padding:16px}
+body.cd-app .driver-chat :is(.chat-header,.chat-form,.chat-status){background:var(--bg);color:var(--muted);margin:0}
+body.cd-app .driver-chat .chat-title{color:var(--ink);letter-spacing:-.35px}
+body.cd-app .driver-chat :is(.chat-back,.chat-call,.chat-compose-icon){color:var(--accent);background:none}
+body.cd-app .driver-chat :is(.chat-avatar,.chat-compose-action,.chat-send){background:var(--action);color:white}
+body.cd-app .driver-chat .chat-compose-capsule{background:var(--surface);border:1px solid var(--line);border-radius:26px}
+body.cd-app .driver-chat .chat-compose-capsule .chat-input{background:none;color:var(--ink);border:0}
+body.cd-app .driver-chat .chat-input::placeholder{color:var(--muted)}
+body.cd-app .driver-chat .chat-message{border-radius:20px 20px 20px 5px;color:var(--ink);background:var(--fill)}
+body.cd-app .driver-chat .chat-message.chat-own{border-radius:20px 20px 5px 20px;color:white;background:var(--chat-out)}
+body.cd-app .chat-message.chat-own .chat-sender{color:#f0f7ff}
+body.cd-app .driver-chat .chat-media-stage{border-radius:20px;background:var(--bg);color:var(--ink)}
+body.cd-app .driver-chat .chat-attachment-button{background:var(--surface);color:var(--accent)}
+/* Admin overview */
+body.cd-app #dashboard #stats .record,body.cd-app #dashboard .collections,body.cd-app #dashboard #totals,body.cd-app #dashboard .active-trip{
+ border:0;box-shadow:none;background:var(--surface);border-radius:19px;padding:16px
+}
+body.cd-app #dashboard #stats .record{position:relative;display:flex;flex-direction:column;align-items:flex-start}
+body.cd-app #dashboard #stats strong{font-size:28px;line-height:1.1;margin-left:44px}
+body.cd-app #dashboard #stats p{font-size:14px;margin:9px 0 0;color:var(--ink)}
+body.cd-app #stats .record:after{left:15px;top:15px;background-color:var(--good-fill);--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2312a751' fill='none' stroke-width='1.8'%3E%3Cpath d='M3 18v-6l2-3 2-5h10l2 5 2 3v6H3zm2-9h14M6 18v3m12-3v3M6 14h3m6 0h3'/%3E%3C/svg%3E")}
+body.cd-app #stats .record:nth-child(2):after{background-color:var(--warn-fill);--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23ef8900' fill='none' stroke-width='2'%3E%3Cpath d='M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4'/%3E%3C/svg%3E")}
+body.cd-app #dashboard .collections h3,body.cd-app #homeSummary>h3{font-size:19px;font-weight:650;letter-spacing:-.45px}
+body.cd-app #dashboard :is(#dailyMoney,#totals) .record:first-child strong{color:var(--ink)}
+body.cd-app #dashboard #paidShare{height:8px;background:var(--fill)}
+body.cd-app #paidShare::-webkit-meter-bar{background:var(--fill);height:8px}
+body.cd-app #paidShare::-webkit-meter-optimum-value{background:#30be62}
+body.cd-app #paidShare::-moz-meter-bar{background:#30be62}
+body.cd-app #dashboard .shortcuts{gap:0;padding-left:15px;background:var(--surface);border-radius:19px}
+body.cd-app #dashboard .shortcuts :is(a,button){background:none;border-radius:0;border:0;border-bottom:1px solid var(--line);padding:11px 15px 11px 0;min-height:51px;font-size:16px;font-weight:530;color:var(--ink)}
+body.cd-app #dashboard .shortcuts :last-child{border-bottom:0}
+body.cd-app #dashboard .shortcuts :is(a,button):after{color:var(--muted);font-size:20px}
+body.cd-app #dashboard .shortcuts svg{padding:5px;border-radius:8px;width:30px;height:30px;background:var(--card)}
+body.cd-app #dashboard .shortcuts a svg{color:#8855ed;stroke:currentColor;background:#9471ff28}
+body.cd-app #dashboard .pills{display:flex;gap:2px;border:0;padding:3px;background:var(--pill);border-radius:13px;max-width:100%;flex-wrap:nowrap}
+body.cd-app #dashboard :is(.pills,#fleetModes) button{
+ flex:1 1 auto;min-width:0;background:transparent;color:var(--ink);padding:6px 5px;font-size:13px;min-height:36px;font-weight:530;line-height:1.15;border-radius:10px;border:0
+}
+body.cd-app #dashboard :is(.pills,#fleetModes) button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px #0002;font-weight:650}
+body.cd-app #dashboard .pills button:disabled{opacity:.45}
+body.cd-app #dashboard input[type=search]{background:var(--fill);border-radius:13px;padding:12px 14px}
+body.cd-app #dashboard :is(.chat-driver-ready,.finance-paid){color:var(--good)}
+body.cd-app #dashboard .badge{background:var(--good-fill);color:var(--good)}
+body.cd-app #dashboard .badge:is(.pending,.Awaiting){background:var(--warn-fill);color:var(--amber)}
+body.cd-app #dashboard .badge:is(.Off,.Blocked){background:var(--fill);color:var(--muted)}
+body.cd-app #dashboard :is(#drivers,.admin-chat-list,#contact,#identity:not(:empty),#mapSelection){border-radius:18px;background:var(--surface);padding:0 14px}
+body.cd-app #dashboard :is(#drivers,#contact,#identity) .record,body.cd-app #dashboard .admin-chat-row{background:transparent;box-shadow:none}
+body.cd-app #dashboard :is(#drivers,#contact) .record:last-child,body.cd-app #dashboard .admin-chat-list li:last-child button{border-bottom:0}
+body.cd-app #dashboard .record button,body.cd-app #dashboard #overviewNav button{color:var(--accent);background:var(--card);border:0;border-radius:23px}
+body.cd-app #dashboard :is(#approvalAction button,#identity>button,#mapSelection button:first-of-type,#export,.calc-primary){border:0;background:var(--action);color:white;border-radius:25px;min-height:48px}
+body.cd-app #dashboard #mapSelection{padding:15px;margin:10px 0}
+body.cd-app #dashboard .driver-avatar{background:var(--card);color:var(--accent)}
+body.cd-app #dashboard .row-actions summary{color:var(--accent)}
+body.cd-app #dashboard .back{color:var(--accent);font-size:16px;font-weight:500}
+body.cd-app #dashboard .admin-chat-row{font-weight:600}
+body.cd-app #dashboard .admin-chat-row .chat-driver-unread{color:white;background:var(--action)}
+/* Finance, calculation details and admin profile */
+html[data-theme] body.cd-app #report{
+ --history-bg:var(--bg);--history-card:var(--surface);--history-edge:var(--line);
+ --history-ink:var(--ink);--history-muted:var(--muted);--history-paid:var(--good)
+}
+body.cd-app #adminCalculator{--calc-gold:var(--accent);padding:0}
+body.cd-app #adminCalculator .calc-kicker{display:none}
+body.cd-app #adminCalculator :is(.calc-input-card,.calc-result-card){background:var(--surface);border:0;border-radius:20px;box-shadow:none}
+body.cd-app #adminCalculator .calc-result-card{background:var(--card)}
+body.cd-app #adminCalculator .calc-percent{color:var(--accent);opacity:.08}
+body.cd-app #adminCalculator :is(.calc-result-card h3,.calc-local){color:var(--card-text)}
+body.cd-app #adminCalculator #adminCalcAmounts{border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+body.cd-app #adminCalculator #adminCalcAmounts[aria-invalid=true]{border-color:var(--danger)}
+body.cd-app #dashboard #adminCalcClear{background:var(--fill);color:var(--accent);border-radius:24px}
+body.cd-app #adminCalcDetails{grid-template-columns:1fr;gap:0;background:var(--surface);border-radius:18px;padding:0 15px}
+body.cd-app #adminCalcDetails div{display:flex;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0;gap:12px}
+body.cd-app #adminCalcDetails :is(dt,dd){font-size:15px;margin:0}
+body.cd-app #adminCalcDetails div:last-child{border:0}
+html[data-theme] body.cd-app .admin-profile-layout{
+ --profile-bg:var(--bg);--profile-cover:var(--surface);--profile-row:var(--surface);--profile-line:var(--line);--profile-link:var(--accent)
+}
+body.cd-app .admin-profile-layout #adminProfileSession{background:var(--surface);border-radius:21px;padding-bottom:16px}
+body.cd-app .admin-profile-layout .admin-profile-cover{background:var(--surface)}
+body.cd-app .admin-profile-layout .admin-profile-avatar{background:var(--card);color:var(--accent);border-radius:50%}
+body.cd-app .admin-profile-layout :is(.admin-editor-group,.managed-driver-subsection){border-radius:17px}
+body.cd-app .admin-profile-layout :is(input,textarea,select):not([type=checkbox],[type=file]){
+ background:var(--bg);color:var(--ink);border:1px solid var(--line);font-size:16px;border-radius:12px
+}
+body.cd-app .admin-profile-layout form button[type=submit],body.cd-app .admin-profile-layout form button:not([type]){background:var(--action);color:white;border-radius:24px}
+html[data-theme] .cd-app dialog.cd-settings-page{
+ --cs-bg:var(--bg);--cs-fg:var(--ink);--cs-card:var(--surface);--cs-divider:var(--line);
+ --cs-secondary:var(--muted);--cs-action:var(--accent);--cs-knob-on:#34c759
+}
+body.cd-app .cd-settings-page .cd-settings-group{border-radius:18px}
+body.cd-app .cd-settings-page .cd-settings-header h2{font-size:32px;letter-spacing:-1px}
+body.cd-app .cd-settings-page .cd-danger{color:var(--danger)!important}
+body.cd-app .cd-settings-primary{background:var(--action);color:white}
+body.cd-app dialog::backdrop{background:#16192355;backdrop-filter:blur(5px)}
+body.cd-app .cd-description-toggle{color:var(--accent)}
+body.cd-app #dashboard .fleet-title{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:14px}
+body.cd-app #dashboard #homeAddDriver{background:var(--action);color:white;width:44px;flex:none;padding:0;font-size:29px;line-height:1;font-weight:400;border-radius:50%}
+body.cd-app #dashboard .shortcuts button{justify-content:flex-start;margin:0}
+body.cd-app #dashboard .shortcuts button svg{margin:0}
+body.cd-app #adminDock a{grid-template-rows:23px 16px;line-height:1;align-content:center}
+body.cd-app #adminDock a span{white-space:nowrap;font-size:clamp(8px,2.4vw,11px);letter-spacing:-.28px}
+body.cd-app #panel-profile #managedProfileV24 .profile-v25-badge{width:fit-content;margin:auto;padding:3px 9px}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-row{border-radius:0}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-icon svg{width:20px;height:20px}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-work .driver-profile-row:nth-child(2) .driver-profile-icon,body.cd-app #panel-profile #managedProfileV24 .driver-profile-links .driver-profile-row:nth-child(2) .driver-profile-icon{color:#9851db;background:#a55af620}
+body.cd-app #panel-profile #managedProfileV24 .driver-profile-work #profileRide .driver-profile-icon{color:var(--good);background:var(--good-fill)}
+body.cd-app .admin-profile-layout .admin-profile-cover{height:calc(var(--profile-avatar) * .5 + 24px)}
+body.cd-app #adminCalculator #adminCalcAmounts:focus{outline:2px solid var(--accent)}
+body.cd-app #panel-ride:has(.trip-card:is([data-status=offered],[data-status=accepted],[data-status=started])) #road{height:38dvh}
+body.cd-app .finance-history{display:flex;flex-direction:column}
+body.cd-app #past{order:-1}
+body.cd-app #calculator .details{margin:4px 0}
+body.cd-app #calculator .details summary{min-height:44px;padding:10px 0}
+body.cd-app .driver-dock-open #calculator #past{margin-top:0}
+body.cd-app #dashboard #homeAddDriver{font-size:0}
+body.cd-app #dashboard #homeAddDriver:after{content:"+";font-weight:400;font-size:28px}
+body.cd-app .admin-profile-layout #adminProfileSession{animation:none}
+body.cd-app .admin-profile-layout .admin-profile-avatar{width:104px;height:104px}
+body.cd-app .admin-profile-layout .admin-profile-avatar #adminHeroAvatar{width:104px;height:104px}
+body.cd-app #dashboard .record button.destructive{color:var(--danger);background:var(--fill)}
+body.cd-app #dashboard button.cd-description-toggle{color:var(--accent);background:none;padding-inline:0}
+body.cd-app #dashboard #identity:has(>button:only-child){padding:0;background:none}
+body.cd-app #dashboard #identity>button:only-child{width:100%;margin:12px 0}
+body.cd-app #dashboard .shortcuts :is(a,button){display:grid;grid-template-columns:30px 1fr 15px;text-align:left;gap:12px}
+body.cd-app #dashboard .shortcuts :is(a,button):after{margin:0}
+body.cd-app .chat-toast{background:var(--surface);border-color:var(--line);color:var(--ink);box-shadow:var(--shadow)}
+body.cd-app .chat-toast button{border:none;background:var(--action);color:white}
+body.cd-app .chat-toast button+button{background:var(--fill);color:var(--accent)}
+body.cd-app .chat-photo-bubble{background:var(--fill);color:var(--ink)}
+body.cd-app .chat-photo-pick-icon{color:white}
+body.cd-app #dashboard #report .finance-entry-who strong{color:var(--ink)}
+html[data-theme=dark] #dashboard .pills button[aria-pressed=true]{background:#57575e;color:white}
+body.cd-app #dashboard .trip-create summary,body.cd-app #dashboard .trip-filter summary{display:flex;align-items:center;justify-content:space-between}
+body.cd-app #dashboard .trip-workspace h2{font-size:32px;letter-spacing:-1px;margin-bottom:14px}
+body.cd-app #dashboard .trip-workspace .trip-form :is(input,textarea,select){background:var(--fill)}

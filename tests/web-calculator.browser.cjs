@@ -25,7 +25,13 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('[data-calc="gross"]').textContent(),'₹1030.00');
     assert.equal(await page.locator('[data-calc="deduction"]').textContent(),'₹100.00');
     assert.equal(await page.locator('[data-calc="net"]').textContent(),'₹930.00');
+    const theme=page.getByRole('switch',{name:'Night mode'});
+    assert.equal(await theme.getAttribute('aria-checked'),'true');
+    await theme.click();
     await context.setOffline(true);
+    await page.reload();
+    await page.waitForFunction(()=>document.documentElement.dataset.theme==='light' && document.querySelector('#appearance').getAttribute('aria-checked')==='false');
+    await theme.click();
     for(const width of [320,390,1100]){
       await page.setViewportSize({width,height:840});
       await page.reload();

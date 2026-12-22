@@ -34,7 +34,7 @@ export function locationSharing(db, auth) {
     if (session && !tripActive && $('road')?.dataset.phase==='starting') ready.textContent='Cancel';
     ready.setAttribute('aria-pressed', String(!!session));
     const shortcut=$('profileRide');
-    if(shortcut)shortcut.textContent=tripActive?'View trip':session?'View status':'Ready for trip';
+    if(shortcut)(shortcut.querySelector?.('span:last-child') || shortcut).textContent=tripActive?'View trip':session?'View status':'Ready for trip';
     ready.disabled = !!cleanup || !!tripFixPending || (tripActive && !!session?.gps);
   }
   function currentInterval() { return tripActive ? tripInterval : interval; }

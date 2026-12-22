@@ -38,6 +38,7 @@ export function action(parent, label, fn) {
   const b = element('button', label);
   b.onclick = () => attempt(b, fn);
   parent.append(b);
+  return b;
 }
 export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey, displaySessionName, openGuest, canOpen = (user)=>user.emailVerified, allowEmailReset = () => true }) {
   setupAppearance(themeKey);

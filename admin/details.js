@@ -112,7 +112,7 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
       action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
       if (approved(d)) action(item, 'Open private chat', () => openChat(uid));
       action(item, d.profileLocked?'Unlock profile edits':'Lock profile edits', async()=>{if(confirm((d.profileLocked?'Unlock':'Lock')+' profile editing for this driver?'))await setDriverProfileLock(db,{doc,collection,serverTimestamp,writeBatch},auth.currentUser?.uid,uid,!d.profileLocked);});
-      action(item, 'Delete driver', () => removeDriver(uid, d));
+      action(item, 'Delete driver', () => removeDriver(uid, d)).classList.add('destructive');
     }
     if (!modern) {
       $('identity').textContent = 'Private profiles require the v2.5 Firestore rules.';

@@ -15,10 +15,10 @@ const assert=require('node:assert/strict');
     page.on('pageerror',e=>errors.push(String(e)));
     await page.route('https://composer.test/**',async route=>{
       const pathname=new URL(route.request().url()).pathname.slice(1);
-      if(['chat.js','chat-media.js','styles.css','chat.css','interface.css'].includes(pathname)){
+      if(['chat.js','chat-media.js','styles.css','chat.css','interface.css','ios.css'].includes(pathname)){
         return route.fulfill({body:readFileSync(pathname,'utf8'),contentType:pathname.endsWith('.css')?'text/css':'application/javascript'});
       }
-      return route.fulfill({body:'<!doctype html><html data-theme="dark"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/chat.css"><link rel="stylesheet" href="/interface.css"><body class="cd-app"><div id="host"><section id="room"></section><nav id="driverTabs"><button>Profile</button></nav><nav id="adminDock"><a href="#home">Home</a></nav></div>',contentType:'text/html'});
+      return route.fulfill({body:'<!doctype html><html data-theme="dark"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/chat.css"><link rel="stylesheet" href="/interface.css"><link rel="stylesheet" href="/ios.css"><body class="cd-app"><div id="host"><section id="room"></section><nav id="driverTabs"><button>Profile</button></nav><nav id="adminDock"><a href="#home">Home</a></nav></div>',contentType:'text/html'});
     });
     await page.goto('https://composer.test/');
     for(const role of ['driver','admin']){
@@ -39,6 +39,7 @@ const assert=require('node:assert/strict');
       },role);
       for(const [width,height] of [[320,650],[390,740],[1100,840]]){
         await page.setViewportSize({width,height});
+        await page.waitForFunction(()=>Math.abs(document.querySelector('#room').getBoundingClientRect().width-visualViewport.width)<1);
         const capsule=await page.locator('.chat-compose-capsule').boundingBox();
         const entry=await page.getByRole('textbox',{name:'Message'}).boundingBox();
         const emoji=await page.getByRole('button',{name:'Choose emoji'}).boundingBox();

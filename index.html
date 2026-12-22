@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#111315" id="themeColor" />
+    <meta name="theme-color" content="#000000" id="themeColor" />
     <title>CD Drivers</title>
     <link rel="manifest" href="./manifest.webmanifest?v=3.3.7" />
     <link rel="apple-touch-icon" sizes="512x512" href="./driver-brand-512.png?v=3.3.7" />
@@ -29,17 +29,14 @@
     <link rel="stylesheet" href="./driver-management.css?v=3.3.7" />
     <script defer src="./read-more.js?v=3.3.7"></script>
   <link rel="stylesheet" href="./boot-screen.css?v=3.3.7" />
+  <link rel="stylesheet" href="./ios.css?v=1">
 </head>
   <body class="cd-app cd-driver-app">
     <main>
       <header>
         <div class="brand">
           <img class="brand-logo" src="./driver-brand-512.png?v=3.3.7" alt="CD Drivers logo" />
-          <h1 class="heading title-anim" aria-label="Call Drivers">
-            <span>C</span><span>a</span><span>l</span><span>l</span><span class="space"></span
-            ><span>D</span><span>r</span><span>i</span><span>v</span><span>e</span><span>r</span
-            ><span>s</span>
-          </h1>
+          <h1 class="heading">CD Drivers</h1>
         </div>
         <button class="reset" id="reset" hidden type="button">Reset</button>
         <button type="button" id="openSettings" class="cd-settings-open" aria-label="Settings"></button>
@@ -79,6 +76,7 @@
         <div id="authUI" hidden>
           <h2 id="loginTitle">Sign in to Call Drivers</h2>
           <form id="authForm">
+            <div class="login-fields">
             <label id="identifierLabel" for="email">Username or email</label>
             <input
               id="email" name="username"
@@ -95,7 +93,9 @@
               minlength="1"
               autocomplete="current-password"
               required
-            /><button class="primary" id="authSubmit">Sign in</button>
+            />
+            </div>
+            <button class="primary" id="authSubmit">Sign in</button>
           </form>
           <button class="flat" id="switchAuth">Create account</button
           ><button class="flat" id="forgot">Forgot password?</button>

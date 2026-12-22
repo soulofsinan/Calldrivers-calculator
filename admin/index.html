@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#111315" id="themeColor" />
+    <meta name="theme-color" content="#000000" id="themeColor" />
     <title>CD Admin</title>
     <link rel="manifest" href="./manifest.webmanifest?v=3.3.7" />
     <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png?v=3.3.7" />
@@ -42,6 +42,7 @@
     <link rel="stylesheet" href="../read-more.css?v=3.3.7">
     <script defer src="../read-more.js?v=3.3.7"></script>
   <link rel="stylesheet" href="../boot-screen.css?v=3.3.7" />
+  <link rel="stylesheet" href="../ios.css?v=1">
 </head>
   <body class="cd-app cd-admin-app">
     <main>
@@ -57,6 +58,7 @@
         <div id="authUI" hidden>
           <h2 id="loginTitle">Administrator login</h2>
           <form id="authForm">
+            <div class="login-fields">
             <label for="email">Email or username</label>
             <input id="email" name="username" type="text" autocomplete="username" autocapitalize="none" required /><label for="password"
               >Password</label
@@ -66,7 +68,9 @@
               minlength="1"
               autocomplete="current-password"
               required
-            /><button class="primary" id="authSubmit">Sign in</button>
+            />
+            </div>
+            <button class="primary" id="authSubmit">Sign in</button>
           </form>
           <p class="small">Stay signed in on this device until you sign out. Use email on a new device.</p><button class="flat" id="forgot">Forgot password?</button><button type="button" class="flat" id="adminAcceptInvite">Accept admin invitation</button>
         </div>
@@ -210,8 +214,9 @@
               <p id="mapStatus" class="small" role="status"></p>
             </section>
             <section class="panel" id="fleet">
-              <button type="button" id="homeAddDriver">Add driver account</button>
-              <h2>Manage drivers</h2>
+              <div class="fleet-title"><h2>Manage drivers</h2>
+                <button type="button" id="homeAddDriver" aria-label="Add driver account" title="Add driver account">Add driver account</button>
+              </div>
               <div class="fleet-filters">
                 <input id="search" type="search" aria-label="Find by name, username or mobile" placeholder="Search name, username or mobile">
                 <label>Driver status <select id="driverReadiness"><option value="all">All drivers</option><option value="pending">Pending review</option><option value="ready">Ready for trip</option><option value="on-trip">On trip</option><option value="offered">Trip offered</option><option value="offline">Off duty / offline</option><option value="blocked">Blocked</option></select></label>

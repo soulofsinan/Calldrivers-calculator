@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
   let b;
   try {
     b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] });
-    const page = await b.newPage();
+    const page = await b.newPage({colorScheme:'light'});
     const issues = [];
     page.on('pageerror', (e) => issues.push(e.message));
     for (const [width, height] of [[320, 568], [390, 844], [360, 800], [844, 390], [768, 1024], [1024, 768], [1440, 900]]) {
@@ -120,7 +120,8 @@ const server = http.createServer((req, res) => {
     const authUI = page.locator('#authUI');
     const computed = prop => authUI.evaluate((el, key) => getComputedStyle(el)[key], prop);
     await authUI.evaluate((el) => { el.hidden = false; el.dataset.authMode = 'signup'; });
-    assert.equal(await computed('backgroundColor'), 'rgb(18, 19, 22)');
+    assert.equal(await computed('backgroundColor'), 'rgba(0, 0, 0, 0)');
+    assert.equal(await page.locator('.login-fields').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(28, 28, 30)');
     assert.equal(await computed('borderRadius'), '24px');
     assert.ok((await authUI.boundingBox()).width < 390);
     assert.deepEqual(issues, []);
