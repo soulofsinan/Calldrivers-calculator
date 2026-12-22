@@ -42,6 +42,7 @@ const profile = onboarding(db, auth);
 const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
   $('tripOfferBanner').hidden=page==='ride'||!$('tab-ride').classList.contains('trip-unread');
   if (previous === 'chat') chat.close();
+  if (page) window.scrollTo(0,0);
   if (previous === 'profile') profile.onLeave();
   if (page === 'chat' && active) {
     previousChatPage = previous || 'finance';

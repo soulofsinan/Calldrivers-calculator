@@ -136,8 +136,8 @@ setup(auth, { open, close, beforeLogout:()=>push.close(), resolveEmail:adminEmai
 
 $('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('authUI').dataset.authMode=register?'signup':'login';$('forgot').hidden=register;};
 function dashboard(modern) {
-  const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},onTrack:uid=>{location.hash='#find/'+encodeURIComponent(uid);}});
-  if(modern)trips.open();
+  const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',onSummary:renderActive,sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},onTrack:uid=>{location.hash='#find/'+encodeURIComponent(uid);}});
+
   const cleanupAccount=adminAccount(db,auth);
   const cleanupTeam=adminTeam(db,auth);
   const avatars=new Map();
@@ -151,6 +151,7 @@ function dashboard(modern) {
     reportGeneration=0, reportTrusted=false, auditClose=null,
     rows = [],
     destroyed = false;
+  if(modern)trips.open();
   const chat = mountChat($('driverChat'), {db,auth,role:'admin',onBack:()=>{chatId='';location.hash='chat';},onRead:(uid,id)=>chatPage.markRead(uid,id),sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp,Bytes,getDocFromServer}});
   let chatId = '';
   const readyNow = (uid) => navigator.onLine && approved(profiles.get(uid)) && recent(availability.get(uid));
@@ -165,7 +166,7 @@ function dashboard(modern) {
     chat.open(uid, {name:displayName(d), ready:readyNow(uid)});
 
   };
-  const chatPage=mountAdminChatPage($('adminChatPage'),{adminUid:auth.currentUser.uid,displayName,isApproved:approved,isReady:readyNow,onOpen:openChat});
+  const chatPage=mountAdminChatPage($('adminChatPage'),{adminUid:auth.currentUser.uid,displayName,isApproved:approved,isReady:readyNow,portrait:(uid,name)=>avatarImage(avatars.get(uid),name),onOpen:openChat});
   const alerts=mountChatNotifications($('chatAlerts'),{db,auth,role:'admin',controlsParent:settings.chatControls,sdk:{collection,doc,onSnapshot},
     canNotify:uid=>approved(profiles.get(uid)),onOpen:openChat,onInbox:e=>chatPage.setInbox(e)});
   permissionAlerts=alerts;
@@ -179,6 +180,63 @@ function dashboard(modern) {
   const historyFor = (uid) => '#history/' + encodeURIComponent(uid);
   $('showHistory').onclick = () => (location.hash = 'history');
   $('showTrips').onclick=()=>{location.hash='trips';};
+  function renderActive(entries) {
+    const list=$('activeTrips');
+    list.replaceChildren();
+    for (const {trip} of entries.slice(0,3)) {
+      const name=displayName(profiles.get(trip.driverUid));
+      const link=element('a','','active-trip');
+      link.href='#trips';
+      const copy=element('div','');
+      copy.append(element('strong',name),element('p',trip.pickup+' → '+trip.dropoff,'small'));
+      link.append(avatarImage(avatars.get(trip.driverUid),name),copy,element('span',trip.status==='started'?'In progress':trip.status,'badge'));
+      list.append(link);
+    }
+    if(!entries.length)list.textContent='No active trips to show.';
+  }
+  let collectionDay;
+  function watchCollections() {
+    reportStop?.();
+    collectionDay=today();
+    const [start,end]=periodBounds(collectionDay,'day');
+    const generation=++reportGeneration;
+    const panel=$('dailyMoney'),meter=$('paidShare');
+    panel.textContent='Loading…';
+    meter.hidden=true;
+    reportStop=onSnapshot(query(collection(db,'calculations'),where('createdAt','>=',start),where('createdAt','<',end)),{includeMetadataChanges:true},snap=>{
+      if(destroyed||generation!==reportGeneration)return;
+      let paid=0,pending=0;
+      for(const doc of snap.docs){
+        const row=doc.data();
+        if(row.status==='paid')paid+=total(row.amounts);
+        else pending+=total(row.amounts);
+      }
+      panel.replaceChildren(card(money(paid),'Paid'),card(money(pending),'Pending'));
+      if(snap.metadata.fromCache)panel.append(element('small','Cached totals'));
+      meter.hidden=!(paid+pending);
+      meter.value=paid/(paid+pending||1);
+    },()=>{if(!destroyed&&generation===reportGeneration){panel.textContent='Collections unavailable';meter.hidden=true;}});
+  }
+  function markMode(id,value){
+    for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.mode===value));
+  }
+  let mapMode='all',mapUid='';
+  $('fleetModes').onclick=e=>{
+    if(!e.target.dataset.mode)return;
+    $('driverReadiness').value=e.target.dataset.mode;
+    draw();
+  };
+  $('mapModes').onclick=e=>{
+    if(!e.target.dataset.mode)return;
+    mapMode=e.target.dataset.mode;mapUid='';firstFix=true;draw();
+  };
+  for(const id of ['period','basis'])$(id+'Modes').onclick=e=>{
+    if(!e.target.dataset.mode)return;
+    $(id).value=e.target.dataset.mode;
+    if(id==='period'&&$(id).value==='day')$('date').value=today();
+    report();
+    if($(id).value==='custom')$('date').focus();
+  };
   function route() {
     if (!loaded) return;
     const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
@@ -194,8 +252,16 @@ function dashboard(modern) {
     show('overview', !historyOpen && !profileOpen && !chatOpen);
     show('adminChatPage',chatOpen);
     chatPage.render(profiles);
-    show('overviewNav', !selectedId);
-    $('overviewNav').querySelector('h2').textContent=findOpen?'Driver locations':location.hash==='#trips'?'Trip management':'Manage drivers';
+    $('basisModes').lastElementChild.disabled=!modern;
+    const home=!selectedId&&!historyOpen&&!profileOpen&&!chatOpen&&!findOpen&&!['#trips','#manage'].includes(location.hash);
+    show('homeSummary', home);
+    const shortcuts=home?$('homeSummary').querySelector('.shortcuts'):$('overviewNav');
+    shortcuts.append($('showHistory'),$('showTrips'));
+    show('overviewNav', !selectedId&&!home);
+    window.scrollTo(0,0);
+    mapMode='all';mapUid='';
+    $('mapSelection').replaceChildren();
+    $('dailyMoney').replaceChildren();
     show('report', historyOpen);
     reportStop?.();
     reportStop = null;
@@ -216,6 +282,7 @@ function dashboard(modern) {
       $('date').value = today();$('endDate').value=today();
       report();
     } else {
+      if(home)watchCollections();
       firstFix = true;
       map?.invalidateSize();
       draw();
@@ -279,6 +346,7 @@ function dashboard(modern) {
     location.hash = 'home';
   }
   function draw() {
+    const expanded=new Set([...$('drivers').querySelectorAll('details[open]')].map(el=>el.parentElement.querySelector('a').hash));
     trips.setDrivers([...profiles.entries()].filter(([uid,d])=>uid!==auth.currentUser?.uid&&approved(d)).map(([uid,d])=>({uid,name:displayName(d),ready:readyNow(uid)})));
     trips.setTracking([...positions.entries()].map(([uid,p])=>[uid,{...p,live:tripCurrent(uid)}]));
     if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; location.hash='chat'; }
@@ -290,9 +358,14 @@ function dashboard(modern) {
     const tripOpen=location.hash==='#trips',focus=focusedDriver();
     show('findPanel',findOpen);show('allDriverMap',!!focus);show('fleet',!findOpen&&!selectedId&&!tripOpen);show('tripPanel',tripOpen&&!selectedId);
     if(findOpen)map?.invalidateSize();
+    markMode('fleetModes',$('driverReadiness').value);
+    markMode('mapModes',mapMode);
+    $('mapModes').hidden=!!focus;
+    $('mapSelection').hidden=true;
+    if(focus)mapUid=focus;
     const active = [...profiles.keys()].filter(current);
     $('stats').replaceChildren(
-      card(profiles.size, 'Registered drivers'),
+
       card([...profiles.keys()].filter(readyNow).length, 'Ready for trip'),
       findOpen?card(active.length, 'Sharing location'):card([...profiles.values()].filter(d=>d.status==='pending').length,'Awaiting review'),
     );
@@ -302,7 +375,7 @@ function dashboard(modern) {
     markers?.clearLayers();
     const bounds = [];
     for (const [uid, d] of profiles) {
-      if(findOpen&&focus&&uid!==focus)continue;
+      if(findOpen&&((focus&&uid!==focus)||(!focus&&mapMode==='ready'&&!readyNow(uid))))continue;
       const filter=$('driverReadiness').value;
       if(!findOpen && !selectedId && ((filter==='ready'&&!readyNow(uid))||(filter==='offline'&&(!approved(d)||readyNow(uid)))||(filter==='pending'&&d.status!=='pending')||(filter==='blocked'&&d.status!=='blocked')))continue;
       if (!findOpen && (
@@ -353,6 +426,25 @@ function dashboard(modern) {
         const pin=L.marker(point,{icon:L.divIcon({className:'driver-pin',html:badge,iconSize:null})})
           .bindPopup(content)
           .addTo(markers);
+        const selectPin=()=>{
+          mapUid=uid;
+          const sheet=$('mapSelection');
+          sheet.hidden=false;
+          const info=card(displayName(d),label, (live?'GPS · ':'Last seen · ')+stamp(pos.updatedAt)+' IST');
+          info.prepend(avatarImage(avatars.get(uid),displayName(d)));
+          sheet.replaceChildren(info);
+          if(uid!==auth.currentUser.uid){
+            action(sheet,'Offer trip',()=>{
+              location.hash='trips';
+              const field=$('adminTrips').querySelector('select[name=driver]');
+              field.value=uid;
+              field.closest('details').open=true;
+            });
+            action(sheet,'Message',()=>openChat(uid));
+          }
+        };
+        pin.on('click',selectPin);
+        if(mapUid===uid)selectPin();
         action(item, 'Locate', () => {
           $('map').scrollIntoView({ block: 'center' });
           map.setView(point, 16);
@@ -360,6 +452,11 @@ function dashboard(modern) {
         });
       }
       if(pos && !blocked && approved(d) && !findOpen) action(item,'Find on map',()=>{location.hash='find';});
+      const more=element('details','','row-actions');
+      more.open=expanded.has(link.hash);
+      more.append(element('summary','Driver actions'));
+      more.append(...item.querySelectorAll('button'));
+      item.append(more);
       $('drivers').append(item);
     }
     if (!$('drivers').childElementCount) $('drivers').textContent = 'No matching drivers.';
@@ -391,6 +488,7 @@ function dashboard(modern) {
         [driver?.username && '@' + driver.username, reference(r.number)].filter(Boolean).join(' · '),
         ...(paid && r.paidAt ? ['Marked paid · ' + stamp(r.paidAt) + ' IST'] : []),
       );
+      item.prepend(avatarImage(avatars.get(r.uid),name));
       item.prepend(element('span', paid ? 'Paid' : 'Pending', 'badge ' + r.status));
       if (r.uid !== auth.currentUser.uid && reportTrusted && navigator.onLine)
         action(item, paid ? 'Mark pending' : 'Mark paid', () => {
@@ -431,6 +529,8 @@ function dashboard(modern) {
       date = $('date').value,
       uid = $('driver').value;
     const field = $('basis').value;
+    markMode('periodModes',period==='day'&&date!==today()?'':period);
+    markMode('basisModes',field);
     show('dateLabel', period !== 'all');show('endDateLabel',period==='custom');
     $('dateLabel').firstChild.textContent=period==='custom'?'From (IST)':period==='month'?'Month (IST)':'Date in India';
     $('export').textContent=uid?'Driver Excel (.xlsx)':'All drivers Excel (.xlsx)';
@@ -557,7 +657,10 @@ function dashboard(modern) {
   function connectionChanged(){draw();if(!$('report').hidden&&rows.length)drawReport();}
   window.addEventListener('online', connectionChanged);
   window.addEventListener('offline', connectionChanged);
-  const timer = setInterval(draw, 30000);
+  const timer = setInterval(()=>{
+    if(!$('homeSummary').hidden && today()!==collectionDay)watchCollections();
+    draw();
+  }, 30000);
   return () => {
     destroyed = true;auditClose?.();auditClose=null;
     driverStop();
@@ -579,6 +682,7 @@ function dashboard(modern) {
     window.removeEventListener('hashchange', route);
     page.clear();
     $('showHistory').onclick = null;
+    $('showTrips').onclick = null;
     show('report', false);
     show('overview', true);
     show('adminTeam',false);
@@ -586,7 +690,8 @@ function dashboard(modern) {
     window.removeEventListener('online', connectionChanged);
     window.removeEventListener('offline', connectionChanged);
     map?.remove();
-    for (const id of ['drivers', 'records', 'totals', 'stats', 'driver', 'map', 'mapStatus'])
+    for(const id of ['fleetModes','mapModes','periodModes','basisModes'])$(id).onclick=null;
+    for (const id of ['activeTrips','mapSelection','dailyMoney','drivers', 'records', 'totals', 'stats', 'driver', 'map', 'mapStatus'])
       $(id).replaceChildren();
     $('driver').add(new Option('All drivers', ''));
     $('search').value = '';

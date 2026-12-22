@@ -17,7 +17,7 @@ export function chatRows(profiles, { adminUid, displayName, isApproved, isReady,
     Number(b.ready)-Number(a.ready) || a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid));
 }
 
-export function mountAdminChatPage(container, { adminUid, displayName, isApproved, isReady, onOpen,
+export function mountAdminChatPage(container, { adminUid, displayName, isApproved, isReady, onOpen, portrait,
   storage = () => window.localStorage }) {
   const make = (tag, text, cls) => {
     const el=container.ownerDocument.createElement(tag);
@@ -30,13 +30,21 @@ export function mountAdminChatPage(container, { adminUid, displayName, isApprove
   const label=make('label','Find a driver');
   const filter=make('input');
   filter.type='search';
-  filter.placeholder='Name or username';
+  filter.placeholder='Search drivers';
   label.append(filter);
   const list=make('ul',null,'admin-chat-list');
   const empty=make('p',null,'small');
   empty.setAttribute('role','status');
   container.classList.add('admin-chat-page');
-  container.replaceChildren(title,tip,label,empty,list);
+  const modes=make('div',null,'pills');
+  let mode='All';
+  for(const name of ['All','Unread','Ready for trip']){
+    const button=make('button',name);
+    button.type='button';
+    button.onclick=()=>{mode=name;repaint();};
+    modes.append(button);
+  }
+  container.replaceChildren(title,label,modes,empty,list,tip);
   let profiles=new Map(), inbox=new Map();
   const listeners = new Map(), read=new Map();
   const key=(uid)=>'cd-chat-read:'+adminUid+':'+uid;
@@ -46,7 +54,8 @@ export function mountAdminChatPage(container, { adminUid, displayName, isApprove
   };
   function repaint() {
     if (container.hidden) return;
-    const rows=chatRows(profiles,{adminUid,displayName,isApproved,isReady,inbox,seen,search:filter.value||''});
+    for(const b of modes.children)b.setAttribute('aria-pressed',String(mode===b.textContent));
+    const rows=chatRows(profiles,{adminUid,displayName,isApproved,isReady,inbox,seen,search:filter.value||''}).filter(r=>mode==='All'||(mode==='Unread'?r.unread:r.ready));
     const focus=container.ownerDocument.activeElement;
     const active=[...listeners].find(([,button])=>button===focus)?.[0];
     listeners.clear();
@@ -60,7 +69,8 @@ export function mountAdminChatPage(container, { adminUid, displayName, isApprove
       const labels=make('span',null,'admin-chat-flags');
       labels.append(make('small',r.ready?'Ready':'Not ready',r.ready?'chat-driver-ready':'chat-driver-off'));
       if (r.unread) labels.append(make('small','New','chat-driver-unread'));
-      b.append(avatar,meta,labels);
+      if(r.last)labels.prepend(make('small',new Date(r.last).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})));
+      b.append(portrait?.(r.uid,r.name)||avatar,meta,labels);
       b.setAttribute('aria-label',r.name + (r.ready?', ready':', not ready') + (r.unread?', new message':''));
       b.onclick=()=>{
         if (r.uid!==adminUid && isApproved(profiles.get(r.uid))) onOpen(r.uid);
@@ -70,7 +80,7 @@ export function mountAdminChatPage(container, { adminUid, displayName, isApprove
       return li;
     }));
     if (active && listeners.has(active)) listeners.get(active).focus({preventScroll:true});
-    empty.textContent=rows.length?'':filter.value?'No matching approved drivers.':'No approved drivers to chat with.';
+    empty.textContent=rows.length?'':filter.value||mode!=='All'?'No matching approved drivers.':'No approved drivers to chat with.';
   }
   filter.addEventListener('input',repaint);
   return {

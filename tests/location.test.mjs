@@ -6,9 +6,9 @@ const source = await readFile(new URL('../location.js', import.meta.url), 'utf8'
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 async function build() {
   const data = new Map(), warnings = [], ticks = [], callbacks = {};
-  const controls = Object.fromEntries(['dutyToggle', 'duty', 'dutyState', 'gps', 'calculator'].map((id) => [id, {
+  const controls = Object.fromEntries(['road','roadBadge','dutyToggle', 'duty', 'dutyState', 'gps', 'calculator'].map((id) => [id, {
     hidden: false,
-    classList: { toggle() {} },
+    dataset: {}, querySelector:()=>({}), classList: { toggle() {},add(){},remove(){} },
     setAttribute() {},
   }]));
   const values = new Map();
@@ -47,10 +47,12 @@ const point = () => ({ coords: { latitude: 11.2, longitude: 75.7, accuracy: 12 }
 
 test('Ready invokes geolocation directly, shares only while on duty, and clears it', async () => {
   const {gps,data,controls,requests,ticks,document}=await build();
-  gps.open();assert.equal(requests.length,0);
+  gps.open();assert.equal(requests.length,0);assert.equal(controls.road.dataset.phase,'idle');
   controls.dutyToggle.onclick();assert.equal(requests.length,1);
-  await flush();assert.ok(data.has('availability/driver'));assert.ok(!data.has('locations/driver'));
+  assert.equal(controls.road.dataset.phase,'starting');
+  await flush();assert.equal(controls.roadBadge.textContent,'Connecting');assert.ok(data.has('availability/driver'));assert.ok(!data.has('locations/driver'));
   requests[0].success(point());await flush();assert.ok(data.has('locations/driver'));
+  assert.equal(controls.road.dataset.phase,'online');
   document.hidden=true;await ticks[0]();assert.equal(requests.length,1);
   document.hidden=false;controls.dutyToggle.onclick();await flush();assert.equal(data.size,0);
 });
@@ -58,6 +60,7 @@ test('denial keeps availability and next explicit Ready honors changed device se
  const {gps,data,controls,requests,ticks}=await build();
  gps.open();controls.dutyToggle.onclick();requests[0].error({code:1});await flush();
  assert.ok(data.has('availability/driver'));assert.ok(!data.has('locations/driver'));
+ assert.equal(controls.road.dataset.phase,'waiting');
  assert.match(controls.gps.textContent,/settings/i);await ticks[0]();assert.equal(requests.length,1);
  controls.dutyToggle.onclick();await flush();controls.dutyToggle.onclick();
  assert.equal(requests.length,2);requests[1].success(point());await flush();assert.ok(data.has('locations/driver'));

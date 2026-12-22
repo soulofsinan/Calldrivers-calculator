@@ -9,6 +9,18 @@ export function locationSharing(db, auth) {
   let opened, session, cleanup, pendingCleanup;
   let tripActive = false, tripFixPending, epoch = 0, provisionalSession;
   function status(title, detail, sharing = false) {
+    const road = $('road');
+    if (road) {
+      const connecting = !tripActive && (title === 'Going on duty…' || detail === 'Waiting for a GPS fix…');
+      const online = sharing && title === 'Ready for trip' && !tripActive;
+      const idle = title === 'Off duty';
+      road.dataset.phase = connecting ? 'starting' : online ? 'online' : idle ? 'idle' : 'waiting';
+      $('roadBadge').textContent = connecting ? 'Connecting' : online ? 'Online' : title;
+      if (idle || !session || tripActive || title === 'Offline' || title === 'Availability not confirmed') road.classList.remove('launch');
+      if (connecting) title = 'Going online…';
+      if (online) { title = 'You’re online'; detail = 'Waiting for trip offers. ' + detail; }
+      if (idle) title = 'You’re off duty';
+    }
     $('duty').classList.toggle('sharing', sharing);
     $('dutyState').textContent = tripActive&&title==='Ready for trip'?'Trip tracking':title;
     $('gps').textContent = detail;
@@ -16,7 +28,10 @@ export function locationSharing(db, auth) {
   }
   function syncReady() {
     ready.textContent = tripActive ? (session?.gps ? 'Trip GPS on' : 'Resume trip GPS') : session ? 'Go off duty' : 'Ready for trip';
+    if (session && !tripActive && $('road')?.dataset.phase==='starting') ready.textContent='Cancel';
     ready.setAttribute('aria-pressed', String(!!session));
+    const shortcut=$('profileRide');
+    if(shortcut)shortcut.textContent=tripActive?'View trip':session?'View status':'Ready for trip';
     ready.disabled = !!cleanup || !!tripFixPending || (tripActive && !!session?.gps);
   }
   function currentInterval() { return tripActive ? tripInterval : interval; }
@@ -182,6 +197,11 @@ export function locationSharing(db, auth) {
     // Request in the Ready click itself, before network checks; OS grants
     // are reused by the browser.
     s.fix = getFix();
+    const road=$('road');
+    if(road){
+      road.classList.add('launch');
+      road.querySelector('.sedan').onanimationend=()=>road.classList.remove('launch');
+    }
     marker(uid, true);
     status('Going on duty…', 'Allow location if your device asks. Availability works without GPS.');
     schedule(s);
@@ -268,7 +288,7 @@ export function locationSharing(db, auth) {
     if (!uid || opened === uid) return;
     opened = uid; epoch++;
     stop(uid)?.catch(() => message('Could not clear your previous duty status. Reconnect and try again.'));
-    status('Off duty', cleanup ? 'Clearing your previous duty status…' : 'Choose Ready for trip to tell admin you are available.');
+    status('Off duty', cleanup ? 'Clearing your previous duty status…' : 'Go online to receive trip offers.');
   }
   function end() {
     epoch++; tripActive=false; tripFixPending=null; provisionalSession=null;

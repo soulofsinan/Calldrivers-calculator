@@ -48,7 +48,7 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
       theme?.setAttribute('aria-pressed', String(dark));
       theme?.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode');
     }
-    $('themeColor').content = dark ? '#111315' : '#fffdf7';
+    $('themeColor').content = dark ? '#090c10' : '#ffffff';
     try {
       localStorage.setItem(themeKey, mode);
     } catch {}

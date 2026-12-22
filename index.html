@@ -25,6 +25,7 @@
     <link rel="stylesheet" href="./driver-management.css?v=3.2.0" />
     <link rel="stylesheet" href="./app-visual.css?v=3.2.0" />
   <link rel="stylesheet" href="trip.css?v=3.2.0">
+<link rel="stylesheet" href="interface.css?v=1">
 </head>
   <body class="cd-app">
     <main>
@@ -179,10 +180,10 @@
               <div class="entries" id="entries" aria-label="Added amounts"></div>
               <p id="error" class="error" role="alert"></p>
               <section class="result" aria-live="polite" aria-atomic="true">
-                <label>Final total · 13%</label>
+                <div class="cost">Subtotal <b id="gross"></b></div><div class="cost">Deductions <b id="ded"></b></div><label>Final total · 13%</label>
                 <div id="result" class="number">₹0.00</div>
-                <div class="sub" id="sub">₹50 deducted per amount</div>
               </section>
+              <div class="sub" id="sub">₹50 deducted per amount</div>
               <div class="actions" aria-label="Send calculation to WhatsApp">
                 <a
                   class="wa"
@@ -220,7 +221,7 @@
             </div>
             <div class="finance-history">
               <details id="past" class="details">
-                <summary>My calculation history</summary>
+                <summary>Calculation history</summary>
                 <div id="history"></div>
               </details>
             </div>
@@ -231,15 +232,33 @@
         </section>
         <button id="tripOfferBanner" type="button" class="trip-offer-banner" hidden>New trip offer · Open Ride</button>
         <section id="panel-ride" class="driver-panel" role="tabpanel" aria-labelledby="tab-ride" tabindex="0" hidden>
-          <h2 class="panel-title">Ride availability</h2>
-          <p id="rideHelp" class="small">Tap Ready for trip to request location access. Precise GPS is required to accept and start trips. Keep the app open during the trip for tracking.</p>
-          <section id="driverTrips" hidden></section>
+          <div id="road" aria-hidden="true">
+            <div class="streets"></div>
+            <span id="roadBadge">Off duty</span>
+            <div class="radar"><i></i><i></i><i></i></div>
+            <div class="sedan"><i></i>
+              <svg viewBox="0 0 100 204">
+                <defs>
+                  <linearGradient id="paint"><stop stop-color="#8796a4"/><stop offset=".14" stop-color="white"/><stop offset=".53" stop-color="#d2dce4"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#798893"/></linearGradient>
+                  <linearGradient id="glass" x2=".5" y2="1"><stop stop-color="#627787"/><stop offset=".62" stop-color="#17232f"/><stop offset="1" stop-color="#050b11"/></linearGradient>
+                </defs>
+                <path fill="url(#paint)" stroke="#63717d" d="M7 36Q8 2 30 2H70Q92 2 93 36V166Q93 201 74 201H26Q7 201 7 166Z"/>
+                <path fill="#fff" d="M10 26Q11 8 32 6L20 20ZM90 26Q89 8 68 6L80 20ZM9 60Q0 60 0 70L11 66ZM91 60Q100 60 100 70L89 66Z"/>
+                <path fill="url(#glass)" d="M13 53Q50 38 87 53L78 82Q50 75 22 82ZM12 62L19 86V144L12 159ZM88 62L81 86V144L88 159ZM22 149Q50 156 78 149L86 176Q50 190 14 176Z"/>
+                <rect x="26" y="86" width="48" height="38" rx="6" fill="url(#glass)"/>
+                <path fill="#ed303b" d="M10 179L17 190L40 195Q12 197 10 179M90 179L83 190L60 195Q88 197 90 179"/>
+              </svg>
+            </div>
+          </div>
+          <div class="ride-sheet">
           <section id="duty">
             <h2 id="dutyState">Off duty</h2>
             <p id="gps" role="status" class="small"></p>
             <button type="button" id="dutyToggle">Ready for trip</button>
-
           </section>
+          <p id="rideHelp" class="small">Precise GPS is required to accept and start trips. Keep the app open during the trip for tracking.</p>
+          <section id="driverTrips" hidden></section>
+          </div>
 
         </section>
         <div class="driver-dock" role="tablist" aria-label="Driver app pages" id="driverTabs" hidden>

@@ -23,6 +23,7 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
     $('identity').replaceChildren();
+    $('approvalAction').replaceChildren();
     $('contact').replaceChildren();
     $('latest').textContent = '';
   }
@@ -137,8 +138,9 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
         }
       });
     }
+    $('approvalAction').replaceChildren();
     if (hasDocuments && !approved(d) && !blocked && uid !== auth.currentUser.uid)
-      action(item, 'Approve driver', async () => {
+      action($('approvalAction'), 'Approve driver', async () => {
         if (!confirm('Approve '+displayName(d)+' after reviewing the current addresses and uploaded documents?')) return;
         const version=inspectedVersion, inspectGeneration=generation;
         try {

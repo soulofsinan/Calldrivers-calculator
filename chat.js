@@ -406,7 +406,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     reset();
     const messages = collection(db, 'driverChats', uid, 'messages');
     const thread = opened = { uid, self, ready, messages, verified: false, feedback: '', sending: false };
-    title.textContent = role === 'admin' ? 'Chat with ' + (name || 'driver') : 'Chat with Admin';
+    title.textContent = role === 'admin' ? 'Chat with ' + (name || 'driver') : 'Call Drivers';
     if (role === 'admin' && name.trim()) badge.textContent = Array.from(name.trim())[0].toUpperCase();
     about = copy.loading;
     container.hidden = false;

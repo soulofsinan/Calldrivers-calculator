@@ -190,7 +190,34 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   details.append(summary, help, status, form);
   panel.classList.add('profile-v24');
   editArea.append(editSummary, quota, avatarRow, avatarStatus, contact, usernameForm, details);
-  panel.replaceChildren(identityHeader, editArea, password, passwordStatus);
+  const rideLink = elem('button','Ready for trip','ride-link');
+  rideLink.type = 'button';
+  rideLink.id = 'profileRide';
+  rideLink.onclick = () => {
+    document.getElementById('tab-ride').click();
+    const duty=document.getElementById('dutyToggle');
+    if (!duty.disabled && duty.getAttribute('aria-pressed')==='false') duty.click();
+  };
+  const links = elem('div',null,'profile-links');
+  const documents = elem('button','Driver documents');
+  documents.type = 'button';
+  documents.onclick = () => {
+    editArea.open = details.open = true;
+    summary.focus();
+    summary.scrollIntoView({block:'start'});
+  };
+  links.append(documents);
+  for (const [name,selector] of [['Notifications','.cd-settings-permissions'],['Appearance','.cd-settings-group']]) {
+    const button=elem('button',name);
+    button.type='button';
+    button.onclick=()=>{
+      document.getElementById('openSettings').click();
+      document.querySelector('#appSettings '+selector)?.scrollIntoView({block:'start'});
+    };
+    links.append(button);
+  }
+  editArea.append(password,passwordStatus);
+  panel.replaceChildren(identityHeader, rideLink, editArea, links);
   for (const p of [status, avatarStatus, usernameStatus, passwordStatus, quota]) p.setAttribute('role','status');
 
   const ref = (id, ...extra) => doc(db, 'drivers', id, ...extra);
@@ -287,7 +314,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     heading.textContent = name;
     handle.textContent = data.username ? '@' + data.username : 'No username yet';
     const approved = data.status === 'approved' && data.profileComplete && typeof data.reviewedAt?.toMillis === 'function';
-    badge.textContent = approved ? '✓ CD Driver' : data.profileComplete ? 'Pending review' : 'Guest';
+    badge.textContent = approved ? '✓ Approved driver' : data.profileComplete ? 'Pending review' : 'Guest';
     badge.classList.toggle('is-approved', !!approved);
     details.hidden = !data.profileComplete;
     avatarInitial.textContent = (data.name || data.username || account.email || 'CD').trim().split(/\s+/u).slice(0,2)

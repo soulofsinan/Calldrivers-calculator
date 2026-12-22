@@ -48,7 +48,7 @@ export function sortedTrips(rows,filter='all',order='newest'){
  return rows.filter(({trip})=>filter==='all'||filter==='active'&&liveTrip(trip.status)||trip.status===filter)
   .sort((a,b)=>Number(liveTrip(b.trip.status))-Number(liveTrip(a.trip.status))||(order==='oldest'?time(a)-time(b):time(b)-time(a)));
 }
-export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState=()=>{},onTrack=()=>{},onOffer=()=>{},onMoveFailed=()=>{}}){
+export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState=()=>{},onTrack=()=>{},onSummary=()=>{},onOffer=()=>{},onMoveFailed=()=>{}}){
  const node=(tag,label,cls)=>{const el=root.ownerDocument.createElement(tag);if(label)el.textContent=label;if(cls)el.className=cls;return el;};
  root.classList.add('trip-workspace');
  const title=node('h2','Trips'),status=node('p','','trip-feedback'),list=node('ol','','trip-list');status.setAttribute('role','status');
@@ -93,19 +93,24 @@ export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState
   more.hidden=!hasMore||!sdk.getDocsFromServer||!sdk.startAfter;more.disabled=paging||!online;more.textContent=paging?'Loading…':'Load older trips';
   const combined=new Map(older);for(const r of rows)combined.set(r.id,r);for(const [id,trip] of pinned)combined.set(id,{id,trip});
   // The server-confirmed assignment pointer is authoritative for driver actions, not a cached history row.
+  if(role==='admin')onSummary(sortedTrips([...combined.values()],'active','newest'));
   const shown=sortedTrips([...combined.values()],filter.value,order.value);
+  if(role==='driver'&&selectedActive){
+    const current=combined.get(selectedActive);
+    if(current&&liveTrip(current.trip.status)&&!shown.includes(current))shown.unshift(current);
+  }
   if(!shown.length){list.replaceChildren(node('li','No matching trips.'));return;}
   list.replaceChildren(...shown.map(({id,trip})=>{
    const li=node('li','','trip-card');li.dataset.status=trip.status;
    const header=node('div','','trip-card-header');
-   header.append(node('h3',statusCopy[trip.status]||'Trip'),node('span',stamp(trip.updatedAt),'small'));li.append(header);
+   header.append(node('h3',role==='driver'&&trip.status==='offered'?'New trip offer':statusCopy[trip.status]||'Trip'),node('span',stamp(trip.updatedAt),'small'));li.append(header);
    if(role==='admin')li.append(node('p','Driver: '+(drivers.find(d=>d.uid===trip.driverUid)?.name||'Driver')));
    if(trip.customerPhone){const contact=node('a',trip.customerPhone,'trip-call');contact.href='tel:'+trip.customerPhone;const p=node('p','Customer: ');p.append(contact);li.append(p);}
-   li.append(node('p','Pickup: '+trip.pickup),node('p','Drop-off: '+trip.dropoff));
-   if(Number.isInteger(trip.amountPaise))li.append(node('p','Amount: ₹'+(trip.amountPaise/100).toFixed(2)));
+   li.append(node('p','Pickup: '+trip.pickup,'pickup'),node('p','Drop-off: '+trip.dropoff,'dropoff'));
+   if(Number.isInteger(trip.amountPaise))header.append(node('strong','₹'+(trip.amountPaise/100).toFixed(2),'fare'));
    if(trip.amountNotes)li.append(node('p','Amount notes: '+trip.amountNotes));
    if(trip.notes)li.append(node('p','Notes: '+trip.notes));
-   const times=node('details','','trip-times');times.open=true;times.append(node('summary','Activity history'));
+   const times=node('details','','trip-times');times.open=role==='admin';times.append(node('summary','Activity history'));
    for(const [key,actor,name] of [['createdAt','createdBy','Offered'],['acceptedAt','acceptedBy','Accepted'],['startedAt','startedBy','Started'],['endedAt','endedBy',trip.status==='rejected'?'Rejected':trip.status==='cancelled'?'Cancelled':'Ended']]){
     if(trip[key]){const by=trip[actor]?(trip[actor]===trip.driverUid?'Driver':'Admin'):'';const line=node('p',name+': '+stamp(trip[key])+' IST','small');if(by)line.append(node('span',' · '+by));times.append(line);}
    }
@@ -133,7 +138,7 @@ export function mountTrips(root,{db,auth,sdk,role,ensureTripLocation,onTripState
       await changeTrip(db,sdk,uid,role,id,next,guard);
      },'Trip updated.',needsGPS);
     };actions.append(btn);
-   }li.append(actions);return li;
+   }li.append(actions);if(role==='driver')li.append(times);return li;
   }));
  }
  async function run(action,ok,needsGPS=false){

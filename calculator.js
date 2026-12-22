@@ -41,6 +41,8 @@ import { money, total } from './model.js?v=3.2.0';
       void result.offsetWidth;
       result.classList.add('changed');
     }
+    $('gross').textContent = money(gross);
+    $('ded').textContent = '−' + money(ded);
     $('sub').textContent =
       '₹50 deducted per amount' +
       (v.length ? ' · ' + v.length + (v.length === 1 ? ' entry' : ' entries') : '') +
@@ -84,6 +86,9 @@ import { money, total } from './model.js?v=3.2.0';
       chip.className = 'chip';
       const text = document.createElement('span');
       text.textContent = money(p);
+      const name = document.createElement('strong');
+      name.textContent = 'Trip ' + (i + 1);
+      chip.append(name);
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = '×';
