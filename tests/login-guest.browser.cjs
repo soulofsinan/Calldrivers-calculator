@@ -7,6 +7,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  const p=await b.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(9000);
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  const firebase=`
+ export const EmailAuthProvider={credential:()=>{}},reauthenticateWithCredential=()=>{},verifyBeforeUpdateEmail=()=>{};
  export const doc=(_,...p)=>p.join('/'),serverTimestamp=()=>1,deleteField=()=>null,Bytes={fromUint8Array:x=>({toUint8Array:()=>x})};
  export const auth={currentUser:null};let listen,driver={status:'guest',email:'guest@example.test'};
  const user=(verified=false)=>({uid:'guest',email:'guest@example.test',emailVerified:verified,getIdToken:async()=>{}});

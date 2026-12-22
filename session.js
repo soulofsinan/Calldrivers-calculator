@@ -5,7 +5,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=3.2.4';
+} from './firebase.js?v=3.2.6';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);
@@ -38,7 +38,7 @@ export function action(parent, label, fn) {
   b.onclick = () => attempt(b, fn);
   parent.append(b);
 }
-export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey, displaySessionName, openGuest }) {
+export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey, displaySessionName, openGuest, canOpen = (user)=>user.emailVerified, allowEmailReset = () => true }) {
   const root = document.documentElement,
     theme = $('theme');
   function applyTheme(mode) {
@@ -71,13 +71,14 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
       return;
     }
     $('sessionName').textContent = displaySessionName?.(user) ?? user.email;
-    show('verifyAgain', !user.emailVerified);
+    const canEnter=canOpen(user);
+    show('verifyAgain', !canEnter);
     show('refreshAccount', true);
-    $('accountState').textContent = user.emailVerified
+    $('accountState').textContent = canEnter
       ? 'Checking account…'
       : 'Check your email to verify your address, then refresh here.';
     $('password').value = '';
-    if (user.emailVerified) open(user);
+    if (canEnter) open(user);
     else if (openGuest) openGuest(user);
   }
   onAuthStateChanged(auth, (user) => {
@@ -89,7 +90,7 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
       const email = $('email').value.trim(),
         pw = $('password').value;
       if (!register || $('email').type !== 'email') {
-        await signInWithEmailAndPassword(auth, resolveEmail ? resolveEmail(email) : email, pw);
+        await signInWithEmailAndPassword(auth, resolveEmail ? await resolveEmail(email) : email, pw);
         $('password').value = '';
         return;
       }
@@ -107,11 +108,14 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
     attempt($('forgot'), async () => {
       if (!$('email').reportValidity()) return;
       const id = $('email').value.trim();
-      await sendPasswordResetEmail(auth, resolveEmail ? resolveEmail(id) : id);
+      const address=resolveEmail ? await resolveEmail(id) : id;
+      if(!allowEmailReset(address))throw Error('This account is managed by Call Drivers. Ask your administrator if you forgot the password.');
+      await sendPasswordResetEmail(auth,address);
       message('If the email is registered, check its inbox for a reset link.');
     });
   $('verifyAgain').onclick = () =>
     attempt($('verifyAgain'), async () => {
+      if(!auth.currentUser || canOpen(auth.currentUser))return;
       await sendEmailVerification(auth.currentUser);
       message('Verification email requested.');
     });
@@ -121,13 +125,13 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
       await reload(user);
       await user.getIdToken(true);
       if (user === auth.currentUser) {
-        if(openGuest&&!user.emailVerified) { if(!$('verifyAgain').hidden)message('Email not verified yet. Open the link in your inbox, then return.'); }
+        if(openGuest&&!canOpen(user)) { if(!$('verifyAgain').hidden)message('Email not verified yet. Open the link in your inbox, then return.'); }
         else render(user);
       }
     });
   // Refresh the ID token on return from the email link, even on mobile.
   const refreshVerification = () => {
-    if (!document.hidden && auth.currentUser && !auth.currentUser.emailVerified && !creating && !$('refreshAccount').disabled)
+    if (!document.hidden && auth.currentUser && !canOpen(auth.currentUser) && !creating && !$('refreshAccount').disabled)
       $('refreshAccount').click();
   };
   document.addEventListener('visibilitychange',refreshVerification);

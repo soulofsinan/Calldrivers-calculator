@@ -1,5 +1,5 @@
-import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=3.2.4';
-import { $, message } from './session.js?v=3.2.4';
+import { doc, runTransaction, serverTimestamp, writeBatch } from './firebase.js?v=3.2.6';
+import { $, message } from './session.js?v=3.2.6';
 
 const interval = 120000;
 const tripInterval = 60000, proofAge = 30000;

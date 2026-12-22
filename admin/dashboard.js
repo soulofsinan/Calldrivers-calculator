@@ -1,18 +1,19 @@
-import {mountAdminCalculator} from './calculator.js?v=3.2.4';
-import {mountManualBackup} from './manual-backup.js?v=3.2.4';
-import {mountPushSettings} from '../push-settings.js?v=3.2.4';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.4';
-import {mountTrips} from '../trip.js?v=3.2.4';
-import {mountDataReset} from './reset.js?v=3.2.4';
-import {downloadCustomerCsv} from './customer-export.js?v=3.2.4';
-import {mountAdminChatPage} from './chat-page.js?v=3.2.4';
-import {mountAppSettings} from '../app-settings.js?v=3.2.4';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.2.4';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.2.4';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.4';
-import { mountChat } from '../chat.js?v=3.2.4';
-import { workbook } from './excel.js?v=3.2.4';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.4';
+import {mountProvisionDriver} from './provision-driver.js?v=3.2.6';
+import {mountAdminCalculator} from './calculator.js?v=3.2.6';
+import {mountManualBackup} from './manual-backup.js?v=3.2.6';
+import {mountPushSettings} from '../push-settings.js?v=3.2.6';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.6';
+import {mountTrips} from '../trip.js?v=3.2.6';
+import {mountDataReset} from './reset.js?v=3.2.6';
+import {downloadCustomerCsv} from './customer-export.js?v=3.2.6';
+import {mountAdminChatPage} from './chat-page.js?v=3.2.6';
+import {mountAppSettings} from '../app-settings.js?v=3.2.6';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.2.6';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.2.6';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.6';
+import { mountChat } from '../chat.js?v=3.2.6';
+import { workbook } from './excel.js?v=3.2.6';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.6';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -29,8 +30,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.2.4';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.4';
+} from '../firebase.js?v=3.2.6';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.6';
 import {
   money,
   total,
@@ -41,7 +42,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.2.4';
+} from '../model.js?v=3.2.6';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
@@ -141,6 +142,15 @@ function dashboard(modern) {
   const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',onSummary:renderActive,sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},onTrack:uid=>{location.hash='#find/'+encodeURIComponent(uid);}});
 
   const cleanupAccount=adminAccount(db,auth);
+  const closeProvisioning=mountProvisionDriver($('adminProvisionDriver'),{db,auth,rotateForm:$('adminRotateDriver')});
+  $('homeAddDriver').onclick=()=>{
+    location.hash='profile';
+    $('adminManagedDrivers').open=true;
+    requestAnimationFrame(()=>{
+      $('adminManagedDrivers').scrollIntoView({block:'start'});
+      $('adminProvisionDriver').elements.namedItem('username').focus({preventScroll:true});
+    });
+  };
   const cleanupTeam=adminTeam(db,auth);
   const avatars=new Map();
   const profiles = new Map(),
@@ -248,7 +258,7 @@ function dashboard(modern) {
     const chatUid=[...profiles.keys()].find(uid=>approved(profiles.get(uid))&&location.hash==='#chat/'+encodeURIComponent(uid));
     const calculatorOpen=location.hash==='#calculator';
     const chatOpen=location.hash==='#chat'||location.hash.startsWith('#chat/');
-    show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);
+    show('adminManagedDrivers',profileOpen);show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);
     if(profileOpen) $('adminAccountSettings').open=true;
     for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':chatOpen?'#chat':calculatorOpen?'#calculator':'#home';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
@@ -347,6 +357,7 @@ function dashboard(modern) {
     if (prompt('Type DELETE to confirm profile removal.') !== 'DELETE') return;
     const batch = writeBatch(db);
     batch.set(doc(db, 'drivers', uid), { status:'deleted', deletedAt:serverTimestamp() });
+    if(driver.adminProvisioned===true && driver.username)batch.delete(doc(db,'provisionedLogins',driver.username));
     batch.delete(doc(db, 'drivers', uid, 'private', 'identity'));
     batch.delete(doc(db, 'drivers', uid, 'private', 'supplemental'));
     batch.delete(doc(db, 'driverAvatars', uid));
@@ -686,6 +697,9 @@ function dashboard(modern) {
     chat.dispose();chatPage.dispose();
     alerts.dispose();permissionAlerts=null;
     cleanupAccount();
+    closeProvisioning();
+    $('homeAddDriver').onclick=null;
+    show('adminManagedDrivers',false);
     show('contactExports',false);$('contactsStatus').textContent='';$('contactsVcf').onclick=$('contactsCsv').onclick=null;
     cleanupTeam();
     $('driverReadiness').onchange=null;

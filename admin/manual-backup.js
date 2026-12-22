@@ -35,6 +35,7 @@ export async function manualArchive(db,uid,project,sdk,stillCurrent,progress=()=
   };
   const driverIds=await scan(['drivers']);
   for(const name of ['driverAvatars','calculations','paymentAudit','trips','tripAssignments','chatInbox'])await scan([name]);
+  await scan(['provisionedLogins']);
   await scan(['usernames'],s=>/^[a-z][a-z0-9_]{2,23}$/.test(s.id));
   for(const id of driverIds){
    guard();for(const name of ['identity','supplemental'])add(await getDocFromServer(doc(db,'drivers',id,'private',name)));

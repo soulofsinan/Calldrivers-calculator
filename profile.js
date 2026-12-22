@@ -1,9 +1,10 @@
-import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.4';
-import { $, show, attempt, message } from './session.js?v=3.2.4';
-import { enabled, approved } from './model.js?v=3.2.4';
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.4';
+import {isProvisionedAlias} from './provisioned-login.js?v=3.2.6';
+import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, verifyBeforeUpdateEmail, reload } from './firebase.js?v=3.2.6';
+import { $, show, attempt, message } from './session.js?v=3.2.6';
+import { enabled, approved } from './model.js?v=3.2.6';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.6';
 
-import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.4';
+import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.6';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {
@@ -62,7 +63,7 @@ export function onboarding(db, auth) {
   const panel = $('managedProfileV24');
   const manager = mountDriverManagement(panel, {
     db, auth, photo: jpeg, contact: $('manage'),
-    sdk: { doc, getDocFromServer, runTransaction, serverTimestamp, deleteField, sendPasswordResetEmail },
+    sdk: { doc, getDocFromServer, runTransaction, serverTimestamp, deleteField, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, verifyBeforeUpdateEmail, reload },
   });
   const homeField = $('address');
   const photos = ['portrait', 'front', 'back'];
@@ -181,12 +182,12 @@ export function onboarding(db, auth) {
       }
       if (canManage) manager.render(d,user);
       else manager.close();
-      if (d?.username) {
+      if (d?.username && !d.adminProvisioned) {
         if (previous?.username && previous.username !== d.username) forgetAlias(previous.username,user.email);
         if (!rememberAlias(d.username,user.email))
           message('This browser cannot remember your username. Use email to sign in.');
       }
-      $('sessionName').textContent = canManage ? user.email : d?.name || user.email;
+      $('sessionName').textContent = isProvisionedAlias(user.email) ? (d?.username?'@'+d.username:'Managed driver') : canManage ? user.email : d?.name || user.email;
       $('accountState').textContent = d?.status === 'deleted'
         ? 'Driver profile removed. Contact Call Drivers if you need help.'
         : blocked ? 'Account blocked. Contact Call Drivers.'

@@ -2,14 +2,14 @@
 // Backup is for operational records, not credentials, admin privileges,
 // ephemeral location/push subscriptions, or maintenance locks.
 const crypto=require('node:crypto');
-const roots=new Set(['drivers','usernames','driverAvatars','calculations','paymentAudit','trips','tripAssignments','chatInbox']);
+const roots=new Set(['drivers','usernames','provisionedLogins','driverAvatars','calculations','paymentAudit','trips','tripAssignments','chatInbox']);
 const SAFE_ID=/^[^/\x00-\x1f]{1,256}$/;
 const MAX_DOCS=25000,MAX_BYTES=64*1024*1024;
 function scope(path){
  if(typeof path!=='string')return false;
  const p=path.split('/');
  if(p.some(x=>!SAFE_ID.test(x)||x==='.'||x==='..'))return false;
- if(p.length===2)return roots.has(p[0])&&(p[0]!=='usernames'||/^[a-z][a-z0-9_]{2,23}$/.test(p[1]));
+ if(p.length===2)return roots.has(p[0])&&(!['usernames','provisionedLogins'].includes(p[0])||/^[a-z][a-z0-9_]{2,23}$/.test(p[1]));
  return p.length===4&&((p[0]==='drivers'&&p[2]==='private'&&['identity','supplemental'].includes(p[3]))||(p[0]==='driverChats'&&['messages','media'].includes(p[2])));
 }
 // Explicit typed tree, rather than JSON stringify on SDK classes; exact bytes

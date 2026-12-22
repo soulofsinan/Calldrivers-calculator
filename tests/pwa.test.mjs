@@ -32,7 +32,7 @@ for (const [path, name] of [
     }
     check(new URL('index.html', app));
     check(new URL('sw.js', app));
-    assert.ok(seen.has(new URL('firebase.js?v=3.2.4', root).href));
+    assert.ok(seen.has(new URL('firebase.js?v=3.2.6', root).href));
   });
 }
 test('three install identities and home screen icons are distinct; public calculator has no Firebase import',()=>{

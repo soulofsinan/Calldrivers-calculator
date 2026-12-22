@@ -10,6 +10,7 @@ const assert=require('node:assert/strict');
     const errors=[];
     p.on('pageerror',error=>errors.push(String(error)));
     const firebase=`
+ export const EmailAuthProvider={credential:()=>{}},reauthenticateWithCredential=()=>{},verifyBeforeUpdateEmail=()=>{};
       export const Bytes={fromUint8Array:bytes=>({toUint8Array:()=>bytes})};
       export const doc=(_,...parts)=>parts.join('/');
       export const getDocFromServer=async path=>({data:()=>path.startsWith('adminProfiles/')?{username:'operator'}:undefined});

@@ -320,3 +320,10 @@ select {
 
 /* Retain recognizable driver marker without a solid card over the map. */
 .map-driver{background:transparent;border:0;border-radius:0;padding:.15rem;color:#202020;text-shadow:0 1px 2px white,0 -1px 2px white,1px 0 2px white,-1px 0 2px white}.map-driver .driver-avatar{box-shadow:0 1px 4px #0008}.finance-controls{border-top:1px solid #8885;margin-top:1.5rem;padding-top:1rem}
+
+#adminManagedDrivers form { display:grid; gap:.65rem; width:min(100%,560px); margin:12px 0; }
+#adminManagedDrivers form label { display:grid; gap:.3rem; }
+#adminManagedDrivers form .managed-driver-check { display:flex; align-items:flex-start; gap:.55rem; }
+#adminManagedDrivers .managed-driver-check input { width:20px; min-width:20px; height:20px; flex:0 0 20px; padding:0; margin:.25rem 0 0; accent-color:var(--yellow); }
+#adminManagedDrivers textarea { width:100%; box-sizing:border-box; font:inherit; border-radius:.65rem; padding:.65rem; background:var(--surface); color:inherit; border:1px solid var(--line); }
+#adminManagedDrivers button[type="submit"] { min-height:44px; }

@@ -1,8 +1,14 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
   initializeAuth,
   browserLocalPersistence,
   indexedDBLocalPersistence,
+  inMemoryPersistence,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updatePassword,
+  deleteUser,
+  signOut,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   getFirestore,
@@ -25,6 +31,20 @@ export function connect(name) {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence],
   });
   return { app, auth, db: getFirestore(app) };
+}
+
+// The secondary Auth app is in memory and never replaces the administrator's
+// signed-in session. It is disposed after every attempt.
+export function createProvisioningAuth() {
+  const app=initializeApp(config,'CD Provisioning '+crypto.randomUUID());
+  const auth=initializeAuth(app,{persistence:inMemoryPersistence});
+  return {
+    async create(email,password){return (await createUserWithEmailAndPassword(auth,email,password)).user;},
+    async signIn(email,password){return (await signInWithEmailAndPassword(auth,email,password)).user;},
+    rotate:updatePassword,
+    remove:deleteUser,
+    async close(){try{await signOut(auth);}catch{}try{await deleteApp(app);}catch{}},
+  };
 }
 
 // Empty capability marker: do not open Driver access against older rules.

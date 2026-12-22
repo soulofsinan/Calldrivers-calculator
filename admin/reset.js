@@ -6,7 +6,7 @@ export const resetPhrase=mode=>modes[mode];
 export const resetCopy={
  customers:'Permanently delete all customer trips, including offered, accepted, in-progress and completed trips, their assignments, calculation records and payment audit. Driver and admin accounts, profiles, IDs, chats, shared locations and the reference counter remain. Do not proceed while a driver is serving a customer.',
  transactions:'Permanently delete calculation and payment audit history. Keep driver profiles, licence documents, contacts, messages, GPS and admin accounts. Reference numbering continues to avoid duplicate receipts.',
- all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, trips, locations, availability and transactions. Admin accounts and the reference counter remain. Firebase sign-in accounts are not deleted and can reapply as guests.',
+ all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, trips, locations, availability and transactions. Admin accounts and the reference counter remain. Firebase sign-in records are not deleted. Email-based drivers can reapply; managed drivers need a new administrator-provisioned login.',
 };
 export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stillOwner=()=>true}={}){
  if(!modes[mode]||!uid)throw Error('Invalid reset');
@@ -71,6 +71,7 @@ export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stil
   for(const name of ['driverAvatars','locations','availability','chatInbox'])await purge([name]);
   // Username reservation IDs are the only docs in this collection permitted
   // by its original create rule. Protect internal capability marker names.
+  await purge(['provisionedLogins']);
   await purge(['usernames'],d=>/^[a-z][a-z0-9_]{2,23}$/.test(d.id));
  }
  guard();

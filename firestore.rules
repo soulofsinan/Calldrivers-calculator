@@ -11,6 +11,43 @@ service cloud.firestore {
       return verified() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function syntheticLogin(email) {
+      return email is string && email.matches('^d-[a-f0-9]{32}@drivers[.]calldrivers[.]invalid$');
+    }
+    function reservedLoginDomain(email) {
+      return email is string && email.lower().matches('^.*@drivers[.]calldrivers[.]invalid$');
+    }
+    function normalDriverAuth() {
+      return verified() && !reservedLoginDomain(request.auth.token.get('email',''));
+    }
+    function provisionedOwner(uid) {
+      let d = get(/databases/$(database)/documents/drivers/$(uid)).data;
+      return own(uid) && syntheticLogin(request.auth.token.get('email','')) &&
+        d.get('adminProvisioned',false) == true && d.get('email','') == request.auth.token.email;
+    }
+    function driverCredential(uid) {
+      return own(uid) && (normalDriverAuth() || provisionedOwner(uid));
+    }
+    function driverAuth() {
+      return request.auth != null && driverCredential(request.auth.uid);
+    }
+    function provisionedCreate(uid,d) {
+      let login = /databases/$(database)/documents/provisionedLogins/$(d.username);
+      return !own(uid) && d.keys().hasOnly(['username','name','phone','email','adminProvisioned',
+        'provisionedBy','status','profileComplete','createdAt','reviewedAt']) &&
+        d.adminProvisioned == true && d.provisionedBy == request.auth.uid &&
+        syntheticLogin(d.email) && validContact(d) && approved(d) &&
+        d.createdAt == request.time && d.reviewedAt == request.time && reserved(uid,d) &&
+        !exists(login) && getAfter(login).data.alias == d.email &&
+        getAfter(/databases/$(database)/documents/drivers/$(uid)/private/identity).data.submittedAt == request.time &&
+        getAfter(/databases/$(database)/documents/drivers/$(uid)/private/supplemental).data.updatedAt == request.time;
+    }
+    function provisioningPrivate(uid) {
+      let path = /databases/$(database)/documents/drivers/$(uid);
+      let d = getAfter(path).data;
+      return admin() && !fullReset() && !own(uid) && !exists(path) &&
+        d.adminProvisioned == true && d.provisionedBy == request.auth.uid && d.createdAt == request.time;
+    }
     // Only the original admin, freshly authenticated, may start or resume a reset.
     // A reset marker pauses new writes while the owner removes data in small batches.
     function originalAdmin() {
@@ -154,7 +191,8 @@ service cloud.firestore {
         validEdit(resource.data,d) && pendingAfter(uid) && changedDocuments(uid);
     }
     function renameDriver(uid,d) {
-      return d.diff(resource.data).affectedKeys().hasOnly(['username','editCount','editWindowAt']) &&
+      return !resource.data.get('adminProvisioned',false) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['username','editCount','editWindowAt']) &&
         d.username != resource.data.get('username','') && reserved(uid,d) &&
         validEdit(resource.data,d) &&
         (!('username' in resource.data) ||
@@ -254,8 +292,13 @@ service cloud.firestore {
     // Only an atomic username + profile write can reserve a name.
     // No public directory or readable mapping of usernames to email addresses.
     match /usernames/{name} {
-      allow get: if verified() && name in ['_schema','_review_v23','_review_v24','_review_v25'];
-      allow create: if verified() && !fullReset() && validUsername(name) &&
+      allow get: if (driverAuth() && name in ['_schema','_review_v23','_review_v24','_review_v25','_managed_v33']) ||
+        (admin() && validUsername(name));
+      allow create: if admin() && !fullReset() && validUsername(name) &&
+        request.resource.data.keys().hasOnly(['uid']) && !own(request.resource.data.uid) &&
+        provisioningPrivate(request.resource.data.uid) &&
+        getAfter(/databases/$(database)/documents/drivers/$(request.resource.data.uid)).data.username == name;
+      allow create: if normalDriverAuth() && !fullReset() && validUsername(name) &&
         request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username == name;
       allow list: if fullResetOwner();
@@ -263,6 +306,50 @@ service cloud.firestore {
       allow delete: if verified() && !fullReset() && own(resource.data.uid) &&
         active(getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username != name;
+    }
+    // Exact lookup is intentionally public for sign-in anywhere. The single
+    // value is a random non-deliverable alias, not a password or personal data.
+    match /provisionedLogins/{name} {
+      allow get: if validUsername(name);
+      allow list: if fullResetOwner() || originalAdmin();
+      allow create: if admin() && !fullReset() && validUsername(name) &&
+        request.resource.data.keys().hasOnly(['alias']) && syntheticLogin(request.resource.data.alias) &&
+        validProvisionedAlias(name,request.resource.data.alias);
+      allow delete: if fullResetDeleting() || (admin() && !fullReset() && removedManagedDriver(name));
+      allow delete: if normalDriverAuth() && !fullReset() && convertingManagedAlias(name,resource.data.alias);
+    }
+    function validProvisionedAlias(name,alias) {
+      let uid = getAfter(/databases/$(database)/documents/usernames/$(name)).data.uid;
+      let d = getAfter(/databases/$(database)/documents/drivers/$(uid)).data;
+      return provisioningPrivate(uid) && d.username == name && d.email == alias;
+    }
+    function convertingManagedAlias(name,alias) {
+      let path = /databases/$(database)/documents/drivers/$(request.auth.uid);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return before.get('adminProvisioned',false) == true && before.username == name &&
+        before.email == alias && syntheticLogin(alias) &&
+        after.email == request.auth.token.email && after.username == name &&
+        !('adminProvisioned' in after) && !('provisionedBy' in after) &&
+        after.diff(before).affectedKeys().hasOnly(['email','adminProvisioned','provisionedBy']) &&
+        get(/databases/$(database)/documents/usernames/$(name)).data.uid == request.auth.uid;
+    }
+    function finishManagedConversion(uid,d) {
+      let before = resource.data;
+      let login = /databases/$(database)/documents/provisionedLogins/$(before.username);
+      return normalDriverAuth() && own(uid) && before.get('adminProvisioned',false) &&
+        syntheticLogin(before.email) && before.status != 'deleted' &&
+        d.email == request.auth.token.email && validContact(d) &&
+        !('adminProvisioned' in d) && !('provisionedBy' in d) &&
+        d.diff(before).affectedKeys().hasOnly(['email','adminProvisioned','provisionedBy']) &&
+        get(login).data.alias == before.email && !existsAfter(login) && reserved(uid,d);
+    }
+    function removedManagedDriver(name) {
+      let uid = get(/databases/$(database)/documents/usernames/$(name)).data.uid;
+      let before = get(/databases/$(database)/documents/drivers/$(uid)).data;
+      let after = getAfter(/databases/$(database)/documents/drivers/$(uid)).data;
+      return before.get('adminProvisioned',false) && before.username == name &&
+        after.status == 'deleted' && after.deletedAt == request.time;
     }
     match /adminProfiles/{uid} {
       allow get: if admin();
@@ -289,17 +376,19 @@ service cloud.firestore {
         revoking(resource.data.uid));
     }
     match /drivers/{uid} {
-      allow get: if (verified() && own(uid)) || admin();
+      allow get: if driverCredential(uid) || admin();
       allow list: if admin();
       allow delete: if fullResetDeleting();
-      allow create: if verified() && !fullReset() && own(uid) &&
+      allow create: if admin() && !fullReset() && provisionedCreate(uid,request.resource.data);
+      allow create: if normalDriverAuth() && !fullReset() && own(uid) &&
         request.resource.data.keys().hasOnly(['username','email','status','createdAt']) &&
         request.resource.data.email == request.auth.token.email &&
         request.resource.data.email is string && request.resource.data.email.size() <= 254 &&
         request.resource.data.createdAt == request.time &&
         ((request.resource.data.status == 'guest' && !('username' in request.resource.data)) ||
           (request.resource.data.status in ['guest','pending'] && reserved(uid,request.resource.data)));
-      allow update: if verified() && !fullReset() && own(uid) && active(resource.data) && (
+      allow update: if !fullReset() && finishManagedConversion(uid,request.resource.data);
+      allow update: if driverCredential(uid) && !fullReset() && active(resource.data) && (
         finishProfile(uid,request.resource.data) || renameDriver(uid,request.resource.data) ||
         reviseDocuments(uid,request.resource.data) ||
         (validContact(request.resource.data) && validEdit(resource.data,request.resource.data) &&
@@ -327,24 +416,28 @@ service cloud.firestore {
           cleanupDuty(uid) && !existsAfter(/databases/$(database)/documents/tripAssignments/$(uid)) &&
           !existsAfter(/databases/$(database)/documents/drivers/$(uid)/private/identity) &&
           !existsAfter(/databases/$(database)/documents/drivers/$(uid)/private/supplemental) &&
-          !existsAfter(/databases/$(database)/documents/driverAvatars/$(uid)))
+          !existsAfter(/databases/$(database)/documents/driverAvatars/$(uid)) &&
+          (!resource.data.get('adminProvisioned',false) ||
+            !existsAfter(/databases/$(database)/documents/provisionedLogins/$(resource.data.username))))
       );
       match /private/identity {
-        allow get: if admin() || (verified() && own(uid) &&
+        allow create: if provisioningPrivate(uid) && validIdentity(request.resource.data);
+        allow get: if admin() || (driverCredential(uid) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data));
         allow delete: if fullResetDeleting();
         allow delete: if admin() && !own(uid) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
-        allow create: if verified() && !fullReset() && own(uid) && validIdentity(request.resource.data) &&
+        allow create: if driverCredential(uid) && !fullReset() && validIdentity(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.profileComplete == true && applying(uid);
-        allow update: if verified() && !fullReset() && own(uid) && validIdentity(request.resource.data) &&
+        allow update: if driverCredential(uid) && !fullReset() && validIdentity(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid) && driverEdit(uid);
       }
       match /private/supplemental {
-        allow get: if admin() || (verified() && own(uid) &&
+        allow create: if provisioningPrivate(uid) && validSupplemental(request.resource.data);
+        allow get: if admin() || (driverCredential(uid) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data));
-        allow create, update: if verified() && !fullReset() && own(uid) && validSupplemental(request.resource.data) &&
+        allow create, update: if driverCredential(uid) && !fullReset() && validSupplemental(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid) && (applying(uid) || driverEdit(uid));
         allow delete: if fullResetDeleting();
         allow delete: if admin() && !own(uid) &&
@@ -352,15 +445,15 @@ service cloud.firestore {
       }
     }
     match /driverAvatars/{uid} {
-      allow get: if admin() || (verified() && own(uid) &&
+      allow get: if admin() || (driverCredential(uid) &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data));
       allow list: if admin();
-      allow create, update: if verified() && !fullReset() && own(uid) &&
+      allow create, update: if driverCredential(uid) && !fullReset() &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
         request.resource.data.keys().hasOnly(['photo','updatedAt']) &&
         validAvatar(request.resource.data) && request.resource.data.updatedAt == request.time && driverEdit(uid);
       allow delete: if fullResetDeleting();
-      allow delete: if (verified() && own(uid) &&
+      allow delete: if (driverCredential(uid) &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data) && driverEdit(uid)) ||
         (admin() && !own(uid) && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted');
     }
@@ -376,8 +469,8 @@ service cloud.firestore {
       return !exists(path) && getAfter(path).data.number == n;
     }
     match /counters/calculations {
-      allow get: if fullResetOwner() || (verified() && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
-      allow create, update: if verified() && !resetting() && request.resource.data.keys().hasOnly(['number']) &&
+      allow get: if fullResetOwner() || (driverAuth() && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
+      allow create, update: if driverAuth() && !resetting() && request.resource.data.keys().hasOnly(['number']) &&
         nextNumber(request.resource.data.number) && pairedCalculation(request.resource.data.number);
     }
     function amountPart(a,i) { return a.size() > i ? a[i] - 5000 : 0; }
@@ -411,9 +504,9 @@ service cloud.firestore {
       allow delete: if resetDeleting();
     }
     match /calculations/{id} {
-      allow read: if admin() || (verified() && own(resource.data.uid) && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
+      allow read: if admin() || (driverCredential(resource.data.uid) && approved(get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data));
       allow delete: if resetDeleting();
-      allow create: if verified() && !resetting() && own(request.resource.data.uid) &&
+      allow create: if driverCredential(request.resource.data.uid) && !resetting() &&
         enabled(request.auth.uid) &&
         request.resource.data.keys().hasOnly(['uid','amounts','status','createdAt','number']) &&
         nextNumber(request.resource.data.number) &&
@@ -441,7 +534,7 @@ service cloud.firestore {
         (d.amountPaise == null || (d.amountPaise is int && d.amountPaise >= 0 && d.amountPaise <= 999999999)) &&
         d.amountNotes is string && d.amountNotes.size() <= 300;
     }
-    function driverTripAccess(uid) { return verified() && own(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data); }
+    function driverTripAccess(uid) { return driverCredential(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data); }
     function tripGPS(uid) {
       let p = get(/databases/$(database)/documents/locations/$(uid)).data;
       let duty = get(/databases/$(database)/documents/availability/$(uid)).data;
@@ -495,26 +588,26 @@ service cloud.firestore {
          isTerminalTrip(getAfter(tripPath(resource.data.tripId)).data.status));
     }
     match /locations/{uid} {
-      allow get: if admin() || (verified() && own(uid));
+      allow get: if admin() || (driverCredential(uid));
       allow list: if admin();
-      allow create, update: if verified() && !fullReset() && own(uid) &&
+      allow create, update: if driverCredential(uid) && !fullReset() &&
         enabled(uid) && getAfter(/databases/$(database)/documents/availability/$(uid)).data.updatedAt == request.time &&
         validLocation(request.resource.data);
       // Permit cleanup even after a block or a verification change.
       allow delete: if own(uid) || (admin() && !fullReset()) || fullResetDeleting();
     }
     match /availability/{uid} {
-      allow get: if admin() || (verified() && own(uid));
+      allow get: if admin() || (driverCredential(uid));
       allow list: if admin();
-      allow create, update: if verified() && !fullReset() && own(uid) && enabled(uid) &&
+      allow create, update: if driverCredential(uid) && !fullReset() && enabled(uid) &&
         request.resource.data.keys().hasOnly(['updatedAt']) &&
         request.resource.data.updatedAt == request.time;
       allow delete: if own(uid) || (admin() && !fullReset()) || fullResetDeleting();
     }
     match /chatInbox/{uid} {
-      allow get: if admin() || (verified() && own(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data));
+      allow get: if admin() || (driverCredential(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data));
       allow list: if admin();
-      allow create, update: if verified() && !fullReset() && enabled(uid) &&
+      allow create, update: if (admin() || driverCredential(uid)) && !fullReset() && enabled(uid) &&
         request.resource.data.keys().hasOnly(['messageId','senderRole','updatedAt']) &&
         request.resource.data.messageId is string && request.resource.data.messageId.matches('^[A-Za-z0-9]{20}$') &&
         request.resource.data.updatedAt == request.time &&
@@ -544,9 +637,9 @@ service cloud.firestore {
     }
     match /driverChats/{uid}/media/{id} {
       allow get: if fullResetOwner() || (approved(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
-        (admin() || (verified() && own(uid))));
+        (admin() || (driverCredential(uid))));
       allow list: if fullResetOwner();
-      allow create: if verified() && !fullReset() && enabled(uid) && validMedia(request.resource.data) &&
+      allow create: if (admin() || driverCredential(uid)) && !fullReset() && enabled(uid) && validMedia(request.resource.data) &&
         !exists(chatMessagePath(uid,id)) &&
         getAfter(chatMessagePath(uid,id)).data.senderUid==request.auth.uid &&
         getAfter(chatMessagePath(uid,id)).data.kind==request.resource.data.kind &&
@@ -555,10 +648,10 @@ service cloud.firestore {
     }
     match /driverChats/{uid}/messages/{id} {
       allow read: if approved(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
-        (admin() || (verified() && own(uid)));
+        (admin() || (driverCredential(uid)));
       allow list: if fullResetOwner();
       allow delete: if fullResetDeleting();
-      allow create: if verified() && !fullReset() && enabled(uid) &&
+      allow create: if (admin() || driverCredential(uid)) && !fullReset() && enabled(uid) &&
         request.resource.data.keys().hasOnly(['senderUid','role','text','createdAt','kind']) && pairedMedia(uid,id,request.resource.data) &&
         request.resource.data.senderUid == request.auth.uid &&
         request.resource.data.text is string &&
@@ -571,7 +664,7 @@ service cloud.firestore {
           (!own(uid) && admin() && ready(uid) && request.resource.data.role == 'admin'));
     }
     match /pushDevices/{uid}/tokens/{tokenId} {
-      allow create, update: if verified() && own(uid) && !resetting() &&
+      allow create, update: if own(uid) && (admin() || driverCredential(uid)) && !resetting() &&
         request.resource.data.keys().hasOnly(['role','token','bindingId','updatedAt']) &&
         request.resource.data.role in ['driver','admin'] &&
         tokenId.matches('^'+request.resource.data.role+'-[a-f0-9]{64}$') &&

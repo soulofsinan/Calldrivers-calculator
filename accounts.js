@@ -1,11 +1,11 @@
-import {mountPushSettings} from './push-settings.js?v=3.2.4';
-import {mountTrips} from './trip.js?v=3.2.4';
-import { driverNavigation } from './navigation.js?v=3.2.4';
-import { mountAppSettings } from './app-settings.js?v=3.2.4';
-import { mountChatNotifications } from './chat-notifications.js?v=3.2.4';
-import { mountChat } from './chat.js?v=3.2.4';
-import { saveNumbered } from './numbered.js?v=3.2.4';
-import './calculator.js?v=3.2.4';
+import {mountPushSettings} from './push-settings.js?v=3.2.6';
+import {mountTrips} from './trip.js?v=3.2.6';
+import { driverNavigation } from './navigation.js?v=3.2.6';
+import { mountAppSettings } from './app-settings.js?v=3.2.6';
+import { mountChatNotifications } from './chat-notifications.js?v=3.2.6';
+import { mountChat } from './chat.js?v=3.2.6';
+import { saveNumbered } from './numbered.js?v=3.2.6';
+import './calculator.js?v=3.2.6';
 import {
   connect,
   supportsProfiles,
@@ -20,12 +20,14 @@ import {
   orderBy,
   where,
   onSnapshot, getDocsFromServer, startAfter,
-  serverTimestamp, setDoc, deleteDoc, Bytes,
-} from './firebase.js?v=3.2.4';
-import { $, show, setup, message, attempt, card } from './session.js?v=3.2.4';
-import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.2.4';
-import { locationSharing } from './location.js?v=3.2.4';
-import { onboarding, resolveEmail } from './profile.js?v=3.2.4';
+  serverTimestamp,
+  deleteField, setDoc, deleteDoc, Bytes,
+} from './firebase.js?v=3.2.6';
+import { $, show, setup, message, attempt, card } from './session.js?v=3.2.6';
+import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.2.6';
+import { locationSharing } from './location.js?v=3.2.6';
+import { onboarding, resolveEmail } from './profile.js?v=3.2.6';
+import {driverMayOpen,isProvisionedAlias,isReservedProvisionedEmail,resolveDriverLogin,finishVerifiedDriverEmail} from './provisioned-login.js?v=3.2.6';
 
 const { app, auth, db } = connect('CD Drivers');
 const settings = mountAppSettings({app:'driver', hasLocation:false,
@@ -80,6 +82,7 @@ $('switchAuth').onclick = () => mode($('email').type !== 'email');
 async function register(email, password) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254)
     throw Error('Enter a valid email address.');
+  if(isReservedProvisionedEmail(email))throw Error('This email domain is reserved for Call Drivers managed accounts.');
   const { user } = await createUserWithEmailAndPassword(auth, email, password);
   await sendEmailVerification(user);
 }
@@ -180,14 +183,22 @@ async function open(user) {
   try {
     modern = await supportsProfiles(db);
   } catch {
-    if (check === versionCheck) message('Reconnect and refresh to load your account.');
+    if (check === versionCheck) message(isProvisionedAlias(user.email)?
+      'This managed account could not be confirmed. Reconnect or contact Call Drivers.':
+      'Reconnect and refresh to load your account.');
     return;
   }
   if (check !== versionCheck || user !== auth.currentUser) return;
   if (modern) {
     try {
       const ref = doc(db, 'drivers', user.uid);
-      const exists = (await getDocFromServer(ref)).exists();
+      const snap=await getDocFromServer(ref),exists=snap.exists();
+      if(exists && snap.data()?.adminProvisioned===true && user.emailVerified && !isReservedProvisionedEmail(user.email)){
+        await user.getIdToken(true);
+        await finishVerifiedDriverEmail({db,doc,runTransaction,deleteField},user,
+          ()=>check===versionCheck&&auth.currentUser===user);
+      }
+      if(!exists && isProvisionedAlias(user.email))throw Error('No managed profile.');
       if (!exists && check === versionCheck && user === auth.currentUser) {
         await runTransaction(db, async (tx) => {
           const snap = await tx.get(ref);
@@ -229,7 +240,7 @@ function applyDriverState(data,user,modern){
   access(profile.render(data,user,modern),modern&&!!data&&(data.status==='guest'||enabled(data.status)));
 }
 async function refreshAccess(denied=false){
-  if(!auth.currentUser?.emailVerified||!currentModern)return;
+  if(!driverMayOpen(auth.currentUser)||!currentModern)return;
   const user=auth.currentUser,check=versionCheck,seq=++refreshSeq;
   if(denied){access(false);message('Checking updated account access…');}
   try{
@@ -242,7 +253,7 @@ async function refreshAccess(denied=false){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAccess()});
 // Recheck the authoritative profile while open: a delayed Firestore watch or
 // individual subscription failure must not leave stale unlocked screens.
-setInterval(()=>{if(!document.hidden&&navigator.onLine&&auth.currentUser?.emailVerified&&currentModern) void refreshAccess()},30000);
+setInterval(()=>{if(!document.hidden&&navigator.onLine&&driverMayOpen(auth.currentUser)&&currentModern) void refreshAccess()},30000);
 function openGuest(user){
   if(user!==auth.currentUser)return;
   navigation.show('pending');
@@ -258,7 +269,10 @@ setup(auth, {
   open,openGuest,
   close,
   register,
-  resolveEmail,
+  resolveEmail:(name)=>resolveDriverLogin(name,{db,doc,getDocFromServer,existing:resolveEmail}),
+  canOpen:driverMayOpen,
+  allowEmailReset:(address)=>!isReservedProvisionedEmail(address),
+  displaySessionName:(user)=>isProvisionedAlias(user.email)?'Managed driver':user.email,
   beforeLogout:()=>Promise.allSettled([gps.logout(),push.close()]),
   themeKey: 'calculator-theme',
 });

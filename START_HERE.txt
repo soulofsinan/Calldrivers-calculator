@@ -1,4 +1,4 @@
-Call Drivers v3.2.5
+Call Drivers v3.2.6
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -297,3 +297,24 @@ v3.2.3 — Shared WhatsApp-style chat composer
 
 
 v3.2.5: Restored the original Call Drivers oval identity in three distinct app icons. Admin Calculator gets a responsive modern layout; calculation and privacy behavior unchanged.
+
+Managed drivers (no email required)
+- CD Admin → Home → Add driver account. Choose a username (3–24 letters,
+  numbers or underscores, starts with a letter), an initial password (at
+  least 6 characters; use 8+ if practical), driver name, mobile and address.
+  Confirm identity review. Share the username/password privately; neither
+  the app nor its Firestore backups store a plaintext password.
+- A managed driver can sign in by username from a new device. Only a
+  non-deliverable Firebase login alias is looked up; no personal email or
+  profile is shared before authentication. Email self-signups still verify.
+- Admin → Profile → Managed driver accounts can change a managed password
+  when the current password is known. The managed Driver UI has no password
+  change or email reset control. On the free Firebase plan this is not an
+  Auth-level admin-only policy: Firebase Email/Password allows password
+  changes by the signed-in user, and an unknown password cannot be reset by
+  this app without a securely privileged backend.
+- To take over an account, a managed driver may enter their own email and
+  current password in Driver Profile, verify the email from their inbox, then
+  sign in with the new email. The existing Firebase UID and profile, trips,
+  receipts and messages remain. The managed username lookup is retired and
+  normal username changes and email password recovery become available.

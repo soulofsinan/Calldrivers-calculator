@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.2.4" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.2.4" />
+    <link rel="stylesheet" href="../styles.css?v=3.2.6" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.2.6" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,12 +32,12 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.2.4" />
-    <link rel="stylesheet" href="./calculator.css?v=3.2.5" />
-    <link rel="stylesheet" href="../chat.css?v=3.2.4" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.2.4" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.2.4" />
-  <link rel="stylesheet" href="../trip.css?v=3.2.4">
+    <link rel="stylesheet" href="./admin.css?v=3.2.6" />
+    <link rel="stylesheet" href="./calculator.css?v=3.2.6" />
+    <link rel="stylesheet" href="../chat.css?v=3.2.6" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.2.6" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.2.6" />
+  <link rel="stylesheet" href="../trip.css?v=3.2.6">
 <link rel="stylesheet" href="../interface.css?v=2">
 </head>
   <body class="cd-app">
@@ -82,6 +82,30 @@
 <form id="adminUsernameForm"><label for="adminUsername">Username</label><input id="adminUsername" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"/><button type="submit">Save username</button></form>
 <p class="small">Use your email and strong password on a new device. This browser remembers your username.</p>
 <button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p></details>
+<details id="adminManagedDrivers" class="account" hidden>
+  <summary>Managed driver accounts</summary>
+  <p class="small">Create a driver login without email. Review the driver's identity first. They can sign in with their username on any device.</p>
+  <form id="adminProvisionDriver">
+    <label>Username<input name="username" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="e.g. driver07"></label>
+    <label>Initial password<input name="password" type="password" required minlength="6" maxlength="128" autocomplete="new-password" placeholder="6 characters minimum"></label>
+    <p class="small">Use 8+ characters when possible. Share the password privately; this form does not save a copy.</p>
+    <label>Driver name<input name="name" required maxlength="80" autocomplete="off"></label>
+    <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="off"></label>
+    <label>Address<textarea name="home" required minlength="5" maxlength="400" rows="2"></textarea></label>
+    <label class="managed-driver-check"><input type="checkbox" name="reviewed" value="yes" required> I reviewed the driver's identity and approve their access.</label>
+    <button type="submit">Create approved driver</button>
+    <p class="small" role="status"></p>
+  </form>
+  <details><summary>Change a managed driver's password</summary>
+  <form id="adminRotateDriver">
+    <label>Driver username<input name="username" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"></label>
+    <label>Current password<input name="current" type="password" required autocomplete="current-password"></label>
+    <label>New password<input name="password" type="password" required minlength="6" maxlength="128" autocomplete="new-password"></label>
+    <p class="small">You need the current password. Email reset does not apply to these accounts.</p>
+    <button type="submit">Change driver password</button>
+    <p class="small" role="status"></p>
+  </form></details>
+</details>
 <section class="cd-settings-group" id="contactExports" hidden><h3>Export driver contacts</h3><p class="small">Downloads supplied driver names and numbers only. Save the file somewhere private.</p><button id="contactsVcf" class="cd-settings-action" type="button">Download vCard</button> <button id="contactsCsv" class="cd-settings-action" type="button">Download CSV</button><p id="contactsStatus" role="status"></p></section>
 <section id="adminTeam" class="account" hidden><h2>Admin team</h2><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></section>
 <div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Home</span></a>
@@ -130,6 +154,7 @@
               <p id="mapStatus" class="small" role="status"></p>
             </section>
             <section class="panel" id="fleet">
+              <button type="button" id="homeAddDriver">Add driver account</button>
               <h2>Manage drivers</h2>
               <div class="pills" id="fleetModes"><button data-mode="all">All</button><button data-mode="ready">Ready</button><button data-mode="pending">Awaiting review</button></div>
               <input
@@ -213,10 +238,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.2.5</footer>
+      <footer class="version-footer">v3.2.6</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.2.4').catch(
+      import('./dashboard.js?v=3.2.6').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

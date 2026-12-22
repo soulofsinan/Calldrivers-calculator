@@ -1,4 +1,5 @@
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.4';
+import {isProvisionedAlias,isReservedProvisionedEmail} from './provisioned-login.js?v=3.2.6';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.6';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -134,6 +135,32 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   const password = elem('button','Email me a password reset link');
   password.type = 'button';
   const passwordStatus = elem('p','', 'profile-v24-status');
+  const managedSignIn=elem('p','Call Drivers manages this username. Contact your administrator to change the password.','profile-v24-hint');
+  managedSignIn.hidden=true;
+  const emailLink=elem('details',null,'profile-v24-review');
+  emailLink.hidden=true;
+  const emailHead=elem('summary','Add and verify my own email');
+  const emailInfo=elem('p','After you verify your email, sign in with that email and the same password. Your profile, trips and history stay on this account.');
+  const emailForm=elem('form');
+  const emailLabel=elem('label','Your email');
+  const ownEmail=elem('input');
+  ownEmail.type='email';ownEmail.required=true;ownEmail.maxLength=254;ownEmail.autocomplete='email';
+  emailLabel.append(ownEmail);
+  const passLabel=elem('label','Current driver password');
+  const ownPass=elem('input');
+  ownPass.type='password';ownPass.required=true;ownPass.autocomplete='current-password';
+  passLabel.append(ownPass);
+  const requestLink=elem('button','Send verification link');
+  requestLink.type='submit';
+  const checkLink=elem('button','I verified my email');
+  checkLink.type='button';
+  checkLink.hidden=true;
+  const emailStatus=elem('p','','profile-v24-status');
+  emailStatus.setAttribute('role','status');
+  emailForm.append(emailLabel,passLabel,requestLink,checkLink,emailStatus);
+  emailLink.append(emailHead,emailInfo,emailForm);
+  let linking=false;
+
 
   const details = elem('details', null, 'profile-v24-review');
   const summary = elem('summary','Address and optional documents');
@@ -214,7 +241,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     links.append(button);
   }
   editArea.append(password,passwordStatus);
-  panel.replaceChildren(identityHeader, rideLink, editArea, links);
+  panel.replaceChildren(identityHeader, rideLink, editArea, links, managedSignIn, emailLink);
   for (const p of [status, avatarStatus, usernameStatus, passwordStatus, quota]) p.setAttribute('role','status');
 
   const ref = (id, ...extra) => doc(db, 'drivers', id, ...extra);
@@ -238,8 +265,9 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       : 'No edits left. You can edit again after ' + new Date(resetsAt).toLocaleString() + '.';
     contactName.disabled = contactPhone.disabled = !canEdit;
     contactSave.disabled = !canEdit || contactBusy;
-    username.disabled = !canEdit;
-    usernameButton.disabled = !canEdit || usernameBusy;
+    username.disabled = !canEdit || driver.adminProvisioned===true;
+    usernameButton.disabled = username.disabled || usernameBusy;
+    usernameButton.hidden=driver.adminProvisioned===true;
     avatarInput.disabled = removeAvatar.disabled = saveAvatar.disabled = !canEdit || avatarBusy;
     home.disabled = masked.disabled = !canEdit;
     for (const field of [...Object.values(photoInputs), ...Object.values(removeFlags)]) field.disabled = !canEdit;
@@ -293,10 +321,12 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     for (const el of [status, avatarStatus, usernameStatus, passwordStatus, contactStatus]) el.textContent = '';
     avatarBusy = usernameBusy = reviewBusy = passwordBusy = contactBusy = false;
     password.disabled = false;
+    ownPass.value=ownEmail.value=emailStatus.textContent='';
+    emailLink.open=false;emailLink.hidden=true;checkLink.hidden=true;linking=false;
     panel.hidden = true;
   }
   function render(data, account) {
-    if (!account?.emailVerified || !canEditStatus(data?.status)) {
+    if ((!account?.emailVerified && !(isProvisionedAlias(account?.email) && data?.adminProvisioned===true && data.email===account.email)) || !canEditStatus(data?.status)) {
       if (user) close();
       return;
     }
@@ -304,6 +334,9 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     if (newly) close();
     const before = driver;
     user = account; driver = data;
+    password.hidden=isProvisionedAlias(account.email);
+    managedSignIn.hidden=!data.adminProvisioned;
+    emailLink.hidden=!data.adminProvisioned || !isProvisionedAlias(account.email);
     panel.hidden = contact.hidden = false;
     if (before?.username && before.username !== data.username) forgetAlias(before.username, account.email);
     if (!before || before.username !== data.username) username.value = data.username || '';
@@ -510,9 +543,44 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       avatarCard.clearSelection(true);
     }
   });
+  emailForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const ticket=generation,account=user,email=ownEmail.value.trim(),password=ownPass.value;
+    ownPass.value='';
+    if(linking||!active(ticket,account)||!isProvisionedAlias(account.email)||!driver.adminProvisioned)return;
+    if(isReservedProvisionedEmail(email)){emailStatus.textContent='Enter your own real email address.';return;}
+    linking=true;requestLink.disabled=checkLink.disabled=true;
+    emailStatus.textContent='Confirming your current password…';
+    try{
+      await sdk.reauthenticateWithCredential(account,sdk.EmailAuthProvider.credential(account.email,password));
+      if(!active(ticket,account))return;
+      await sdk.verifyBeforeUpdateEmail(account,email);
+      if(active(ticket,account)){
+        checkLink.hidden=false;
+        emailStatus.textContent='Verification link sent. Open it, then sign in using your new email and current password.';
+      }
+    }catch(error){
+      if(active(ticket,account))emailStatus.textContent=error?.code==='auth/email-already-in-use'
+        ?'That email is already in use. Use an email that is not linked to another account.'
+        : 'Could not send the verification link. Check your email and current password.';
+    }finally{if(active(ticket,account)){linking=false;requestLink.disabled=checkLink.disabled=false;}}
+  });
+  checkLink.addEventListener('click',async ()=>{
+    const ticket=generation,account=user;
+    if(linking||!active(ticket,account))return;
+    linking=true;requestLink.disabled=checkLink.disabled=true;
+    try{
+      await sdk.reload(account);
+      await account.getIdToken(true);
+      if(!active(ticket,account))return;
+      if(account.emailVerified && !isReservedProvisionedEmail(account.email))window.location.reload();
+      else emailStatus.textContent='Email not verified yet. Open the link in your inbox.';
+    }catch{if(active(ticket,account))emailStatus.textContent='Sign out and sign in with your new verified email and current password.';}
+    finally{if(active(ticket,account)){linking=false;requestLink.disabled=checkLink.disabled=false;}}
+  });
   password.addEventListener('click', async () => {
     const ticket = generation, account = user;
-    if (!active(ticket,account) || passwordBusy) return;
+    if (!active(ticket,account) || passwordBusy || isProvisionedAlias(account.email)) return;
     password.disabled = passwordBusy = true;
     passwordStatus.textContent = '';
     try {

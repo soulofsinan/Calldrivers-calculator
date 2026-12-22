@@ -76,10 +76,26 @@ async function applyArchive(uid,id,bytes,svc){
  let restored=0,skipped=0;const conflicts=new Set();
  try {
  const profiles=records.filter(r=>r.path.startsWith('drivers/')&&r.path.split('/').length===2);
+ const managedByName=new Map(profiles.filter(r=>r.value.adminProvisioned===true).map(r=>[r.value.username,r]));
+ const incomingAliases=new Map(records.filter(r=>r.path.startsWith('provisionedLogins/')).map(r=>[r.path.split('/')[1],r]));
  // Existing auth accounts are not restored or recreated; reject aliases owned
  // by a different user before reviving a profile.
- for(let i=0;i<profiles.length;i+=100){const part=profiles.slice(i,i+100),uids=part.map(r=>r.path.split('/')[1]);const found=await auth.getUsers(uids.map(uid=>({uid})));const valid=new Set(found.users.filter(u=>!u.disabled).map(u=>u.uid));
-  for(const row of part){const id=row.path.split('/')[1];if(!valid.has(id)){conflicts.add(id);continue;}if(row.value.username){const alias=await db.doc('usernames/'+row.value.username).get();if(alias.exists&&alias.data()?.uid!==id)conflicts.add(id);}}
+ for(let i=0;i<profiles.length;i+=100){const part=profiles.slice(i,i+100),uids=part.map(r=>r.path.split('/')[1]);const found=await auth.getUsers(uids.map(uid=>({uid})));const valid=new Map(found.users.filter(u=>!u.disabled).map(u=>[u.uid,u]));
+  for(const row of part){
+   const id=row.path.split('/')[1], user=valid.get(id), name=row.value.username;
+   if(!user){conflicts.add(id);continue;}
+   if(name){
+    const reservation=await db.doc('usernames/'+name).get();
+    if(reservation.exists&&reservation.data()?.uid!==id)conflicts.add(id);
+   }
+   if(row.value.adminProvisioned===true){
+    const source=incomingAliases.get(name)?.value, live=(await db.doc('provisionedLogins/'+name).get()).data();
+    const alias=row.value.email;
+    if(!/^[a-z][a-z0-9_]{2,23}$/.test(name||'') || !/^d-[0-9a-f]{32}@drivers[.]calldrivers[.]invalid$/.test(alias||'') ||
+       user.email!==alias || !source || Object.keys(source).length!==1 || source.alias!==alias ||
+       (live && live.alias!==alias))conflicts.add(id);
+   }
+  }
  }
   // Restore primary driver records first; if a current driver conflicts, do
   // not graft their old identity/contact details or alias onto that profile.
@@ -95,7 +111,10 @@ async function applyArchive(uid,id,bytes,svc){
      const r=page[j],p=r.path.split('/');if(snaps[j].exists){
       if(p[0]==='drivers'&&p.length===2&&JSON.stringify(C.encode(snaps[j].data(),sdk))!==JSON.stringify(C.encode(r.value,sdk)))collision.push(p[1]);ignored++;continue;
      }
-     const parent=p[0]==='drivers'||p[0]==='driverAvatars'||p[0]==='driverChats'||p[0]==='chatInbox'?p[1]:p[0]==='usernames'?r.value.uid:null;
+     const managedParent=p[0]==='provisionedLogins'?managedByName.get(p[1]):null;
+     if(p[0]==='provisionedLogins'&&(!managedParent||managedParent.value.email!==r.value.alias)){ignored++;continue;}
+     const parent=managedParent?managedParent.path.split('/')[1]:
+       p[0]==='drivers'||p[0]==='driverAvatars'||p[0]==='driverChats'||p[0]==='chatInbox'?p[1]:p[0]==='usernames'?r.value.uid:null;
      if(parent&&(conflicts.has(parent)||collision.includes(parent))){ignored++;continue;}
      tx.create(snaps[j].ref,r.value);created++;
     }

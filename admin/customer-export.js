@@ -1,4 +1,4 @@
-import { total, reference } from '../model.js?v=3.2.4';
+import { total, reference } from '../model.js?v=3.2.6';
 
 const HEADER=['Record type','Record ID','Driver UID','Trip ID','Calculation ID','CD reference','Customer phone','Amount INR','Status','Previous status','Created at UTC','Updated at UTC','Created by UID','Accepted at UTC','Accepted by UID','Started at UTC','Started by UID','Ended or changed at UTC','Ended or changed by UID','Paid at UTC','Pickup','Dropoff','Fare notes','Trip notes','Calculation entries INR','Payment audit note'];
 const time=t=>{const d=t?.toDate?.()??t;return d instanceof Date&&Number.isFinite(+d)?d.toISOString():'';};

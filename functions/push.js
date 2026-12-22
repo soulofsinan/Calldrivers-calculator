@@ -23,7 +23,11 @@ function createPushHandlers({ db, messaging, auth, clock=Date.now }) {
     let account;
     try { account=await auth.getUser(uid); }
     catch(e){if(e?.code==='auth/user-not-found')return false;throw e;}
-    return account.emailVerified===true && account.disabled!==true;
+    const d=role==='driver'?q.data():null;
+    const ordinary=account.emailVerified===true && !/@drivers[.]calldrivers[.]invalid$/i.test(account.email||'');
+    const managed=d?.adminProvisioned===true && account.email===d.email &&
+      /^d-[0-9a-f]{32}@drivers[.]calldrivers[.]invalid$/.test(d.email||'');
+    return account.disabled!==true && (role==='admin'?account.emailVerified===true:ordinary||managed);
   }
   async function paused(){return (await db.doc('maintenance/dataReset').get()).exists;}
   async function sendTo(uid,role,kind){

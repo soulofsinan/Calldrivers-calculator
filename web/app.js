@@ -1,4 +1,4 @@
-import { mountAdminCalculator } from '../admin/calculator.js?v=3.2.4';
+import { mountAdminCalculator } from '../admin/calculator.js?v=3.2.6';
 mountAdminCalculator(document.getElementById('calculator'));
 const status = document.getElementById('offlineStatus');
 if ('serviceWorker' in navigator) {
