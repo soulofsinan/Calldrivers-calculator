@@ -1,4 +1,4 @@
-Call Drivers v3.2.1
+Call Drivers v3.2.2
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -6,8 +6,7 @@ Release checklist
   reset controls. Existing profiles and transactions are preserved during
   deployment. Test on the isolated emulator; never test deletion on production.
 - Prepare existing drivers for a review: profiles with uploaded photos still
-  need inspection and approval in CD Admin; incomplete profiles need all three
-  photos first. Existing waivers no longer unlock the calculator. Roll the web
+  need inspection and approval in CD Admin; incomplete profiles need name, phone, username and one address first; photos are optional. Existing waivers no longer unlock the calculator. Roll the web
   release and Firebase rules out together, since the newer client deliberately
   keeps driver features closed on older rules. Reopen both apps after release.
 - Preserve Firebase Auth users, the default Firestore database, admins/{uid}
@@ -60,10 +59,10 @@ v3.1 Trip management
   Spark limits still apply. No fake read receipts or push are displayed.
 
 Driver workflow and privacy
-- Verify email, claim a username, then submit name, phone, address, portrait,
-  licence front and licence back. Photos are re-encoded locally and metadata is
+- Verify email, then submit username, name, phone and one address. Portrait and
+  licence front/back are optional. Photos are re-encoded locally and metadata is
   stripped. The registered user sees Awaiting admin inspection until approved.
-- Admin selects the driver > Inspect licence and profile, verifies each document,
+- Admin selects the driver > Review driver profile, reviews the submitted contact and address,
   then clicks Approve driver. Calculator, profile editing, duty, and private chat
   unlock. Drivers can update name and mobile number without editing the licence.
 - Ready for trip directly asks the device for permission. Drivers can remain
@@ -75,7 +74,7 @@ Driver workflow and privacy
   while off duty. No broadcasts or WhatsApp chat integration. Foreground alerts
   work; closed-app push is not enabled on Spark.
 - Block removes active duty/GPS and revokes access. Unblock restores a previous
-  review only if one exists. Delete Driver removes the profile and the three
+  review only if one exists. Delete Driver removes the profile and any uploaded
   photos, clears duty/GPS, and leaves a disabled UID tombstone. It does not
   delete the Firebase Auth login record, reserved username, historical chat
   records, or accounting history. The app denies chat access for removed users.
@@ -83,7 +82,7 @@ Driver workflow and privacy
 
 Where data lives
 - Firebase Authentication: credentials and verified email.
-- Cloud Firestore: drivers/{uid} is the managed profile; the address and three
+- Cloud Firestore: drivers/{uid} is the managed profile; the address and any optional
   private JPEGs are in drivers/{uid}/private/identity (max 280 KiB each).
   Access is restricted to the verified owner and authorized admins.
 - availability/{uid} is the last Ready check-in; locations/{uid} is only the
@@ -111,7 +110,7 @@ v2.4 Driver and Admin account update
   On approved profiles tap the bottom tabs. Pending drivers have Profile only.
   Switching tabs does not stop on-duty GPS; go off duty to explicitly stop.
 - Driver avatars are small separately-uploaded circular photos, not the licence
-  portrait. Profile editing supports a permanent address, current address,
+  portrait. Profile editing supports one address, optional
   licence front/back, optional additional licence sheet, and optional masked
   Aadhaar image. Do not upload an unmasked ID or QR code. A masked Aadhaar
   is optional; never deny service for leaving it blank. Only the owner and
@@ -130,7 +129,7 @@ v2.4 Driver and Admin account update
 - Change password sends a secure Firebase reset link to the signed-in user's
   verified email. Do not use a four-digit account password to protect ID,
   location, conversations and transaction history.
-- Storage: current address and optional images in drivers/{uid}/private/supplemental,
+- Storage: optional images (legacy secondary address retained but not displayed or collected) in drivers/{uid}/private/supplemental,
   avatar in driverAvatars/{uid}. Profile and contact fields remain in drivers/{uid}.
   Admin preferences/aliases are restricted to adminProfiles and adminUsernames.
   Driver removal also deletes supplemental docs and avatar. No Aadhaar/identity
@@ -142,7 +141,7 @@ v2.4 Driver and Admin account update
 v2.5 Guest accounts, alerts and account management
 - Email verification creates a Guest account, no licence required. Guests can
   set a username and edit their profile. Use Apply to be a driver to submit
-  the licence, portrait and addresses. Approval changes the badge to CD Driver
+  name, phone, username and one address. Licence and portrait are optional. Approval changes the badge to CD Driver
   and unlocks the Calculator, Chat and Ride tabs. Pending accounts can view
   and edit their Profile only.
 - Profile edits count toward three changes per ten-day window, beginning at
@@ -268,9 +267,20 @@ v3.2.1 — Security and sign-in maintenance
   or browser storage requires its own sign-in. Never store raw passwords.
 - After registration/sign-in, a not-yet-verified user sees a guest profile immediately;
   verification is necessary before submitting private driver documents or using privileged
-  features. Apply to be a driver collects username, contact, addresses and three photos
+  features. Apply to be a driver collects username, contact, one address and optional photos
   together. A previously selected username is preserved. Approval is server-enforced.
 - Cancel/complete an active trip before blocking/deleting a driver or resubmitting
   identity documents; the rules prevent orphaned live trips. Original admin's
   backup/reset lock excludes admin-team changes. Admin reviews verify driver profile and
   documents together; finance export verifies the live admin role.
+
+
+v3.2.2 — Simpler driver approval and admin-only calculator
+- Email/password sign-in opens a guest account. Driver application collects only username,
+  full name, mobile and address. Portrait and licence uploads are optional and collapsed.
+  Admin reviews the address and any provided documents before granting app access.
+  App approval is not a verification of legal driving eligibility.
+- Profile display and edits use one address; legacy secondary addresses are kept private
+  and unchanged rather than silently erased. No new secondary address is collected.
+- Admin has six tabs, including Calculator, using the same shared 13% formula after
+  deducting ₹50 from each amount. The local calculator does not save/send any data.

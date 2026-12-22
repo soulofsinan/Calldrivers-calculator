@@ -1,4 +1,4 @@
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.1';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.2';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -21,31 +21,28 @@ export function rememberAlias(name, email, storage = localStorage) {
   }
 }
 
-const names = { portrait: 'Driver portrait', front: 'Licence front', back: 'Licence back',
+const names = { portrait: 'Driver portrait (optional)', front: 'Licence front (optional)', back: 'Licence back (optional)',
   licenceSheet: 'Licence sheet (optional)', aadhaarMasked: 'Masked Aadhaar (optional)' };
 
-export function buildReview({ identity, supplemental, home, current, photos = {}, remove = {} }) {
+export function buildReview({ identity, supplemental, home, photos = {}, remove = {} }) {
   home = normalizeAddress(home);
-  current = normalizeAddress(current);
-  if (!validAddress(home) || !validAddress(current)) throw Error('Enter both full addresses (5–400 characters).');
-  for (const id of ['portrait', 'front', 'back'])
-    if (!(photos[id] || identity?.[id])) throw Error('Add the ' + names[id].toLowerCase() + ' photo.');
-  const nextIdentity = {
-    address: home,
-    portrait: photos.portrait || identity.portrait,
-    front: photos.front || identity.front,
-    back: photos.back || identity.back,
-  };
-  const nextSupplemental = { currentAddress: current };
-  for (const id of ['licenceSheet','aadhaarMasked']) {
-    const photo = photos[id] || (!remove[id] && supplemental?.[id]);
-    if (photo) nextSupplemental[id] = photo;
+  if (!validAddress(home)) throw Error('Enter your full address (5–400 characters).');
+  const nextIdentity = { address:home };
+  const nextSupplemental = {};
+  // Legacy secondary addresses remain private and unchanged; no new secondary address is collected.
+  if(typeof supplemental?.currentAddress==='string' && validAddress(supplemental.currentAddress))
+    nextSupplemental.currentAddress=supplemental.currentAddress;
+  for (const id of ['portrait','front','back']) {
+    const photo=photos[id]||(!remove[id]&&identity?.[id]);
+    if(photo) nextIdentity[id]=photo;
   }
-  const changed = home !== identity?.address ||
-    current !== supplemental?.currentAddress ||
-    Object.values(photos).some(Boolean) ||
-    ['licenceSheet','aadhaarMasked'].some((k) => remove[k] && supplemental?.[k]);
-  return { nextIdentity, nextSupplemental, changed };
+  for(const id of ['licenceSheet','aadhaarMasked']){
+    const photo=photos[id]||(!remove[id]&&supplemental?.[id]);
+    if(photo)nextSupplemental[id]=photo;
+  }
+  const changed=home!==identity?.address||Object.values(photos).some(Boolean)||
+    Object.keys(names).some(k=>remove[k]&&(identity?.[k]||supplemental?.[k]));
+  return {nextIdentity,nextSupplemental,changed};
 }
 
 export const EDIT_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
@@ -139,14 +136,13 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   const passwordStatus = elem('p','', 'profile-v24-status');
 
   const details = elem('details', null, 'profile-v24-review');
-  const summary = elem('summary','Addresses and licence documents');
+  const summary = elem('summary','Address and optional documents');
   const help = elem('p','Submitting changes sends your profile back to admin for review. Calculator, chat and duty access pause until you’re approved again.');
   const privacy = elem('p','Optional masked Aadhaar image only. Hide the first eight digits and any QR code before upload. Do not enter an Aadhaar number. Only you and authorized Call Drivers admins can view it. You can remove it here.');
   const form = elem('form');
-  const home = elem('textarea'); const current = elem('textarea');
-  const homeLabel = elem('label','Home / permanent address');
-  const currentLabel = elem('label','Current address');
-  for (const [label, field] of [[homeLabel,home],[currentLabel,current]]) {
+  const home = elem('textarea');
+  const homeLabel = elem('label','Address');
+  for (const [label, field] of [[homeLabel,home]]) {
     field.required = true; field.minLength = 5; field.maxLength = 400; field.rows = 2;
     label.append(field);
     form.append(label);
@@ -171,7 +167,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
         if(file && removeFlags[id])removeFlags[id].checked=false;
       },
     });
-    if (id === 'licenceSheet' || id === 'aadhaarMasked') {
+    {
       const rm = elem('label','Remove saved ' + labelText.replace(' (optional)','').toLowerCase());
       rm.className = 'profile-remove';
       removeFlags[id] = elem('input');
@@ -245,7 +241,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     username.disabled = !canEdit;
     usernameButton.disabled = !canEdit || usernameBusy;
     avatarInput.disabled = removeAvatar.disabled = saveAvatar.disabled = !canEdit || avatarBusy;
-    home.disabled = current.disabled = masked.disabled = !canEdit;
+    home.disabled = masked.disabled = !canEdit;
     for (const field of [...Object.values(photoInputs), ...Object.values(removeFlags)]) field.disabled = !canEdit;
     avatarCard.refresh();
     for(const card of Object.values(docCards))card.refresh();
@@ -258,7 +254,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   function clearReview() {
     baseline = null;
     form.reset();
-    home.value = ''; current.value = '';
+    home.value = '';
     for(const card of Object.values(docCards))card.clear();
     masked.required = false; maskedLabel.hidden = true;
     form.hidden = true;
@@ -341,8 +337,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       ]);
       if (!active(ticket, account) || read !== load || !details.open) return;
       baseline = { identity: id.data(), supplemental: supplemental.data() };
-      home.value = baseline.identity?.address || '';
-      current.value = baseline.supplemental?.currentAddress || '';
+      home.value = baseline.identity?.address || baseline.supplemental?.currentAddress || '';
       for (const id of Object.keys(names)) {
         const bytes = baseline.identity?.[id] || baseline.supplemental?.[id];
         docCards[id].showSaved(bytes?new Blob([bytes.toUint8Array()],{type:'image/jpeg'}):null);
@@ -365,7 +360,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     try {
       if (notOnline()) throw Error('Reconnect to submit your documents.');
       const files = Object.fromEntries(Object.entries(photoInputs).map(([key,input]) => [key,input.files?.[0]]));
-      const addresses = { home: home.value, current: current.value };
+      const addresses = { home: home.value };
       const remove = Object.fromEntries(Object.entries(removeFlags).map(([key,input]) => [key,input.checked]));
       if (files.aadhaarMasked && !masked.checked) throw Error('Confirm the Aadhaar copy is masked.');
       const photos = {};

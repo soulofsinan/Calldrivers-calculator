@@ -44,12 +44,13 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.reload();await p.locator('#guestWelcome').waitFor();assert.equal(await p.locator('#authForm').isVisible(),false);
  await p.click('#guestApply');await p.locator('#verifyAgain').waitFor();await p.evaluate(()=>localStorage.setItem('test-auth','verified'));await p.click('#refreshAccount');
  await p.locator('#applyDriver').waitFor();assert.equal(await p.locator('#complete').isVisible(),false);await p.click('#applyDriver');
- await p.locator('#applicationUsername').waitFor();await p.fill('#applicationUsername','guestname');await p.fill('#profileName','Guest Example');await p.fill('#profilePhone','9876543210');await p.fill('#address','Test permanent address');await p.fill('#onboardingCurrentAddress','Test current address');
- for(const k of ['portrait','front','back'])await p.setInputFiles('#'+k,'icon-512.png');
+ await p.locator('#applicationUsername').waitFor();await p.fill('#applicationUsername','guestname');await p.fill('#profileName','Guest Example');await p.fill('#profilePhone','9876543210');await p.fill('#address','Test permanent address');
+ assert.equal(await p.locator('#optionalDocs').evaluate(el=>el.open),false);
  await p.locator('#complete button.primary').click();await p.waitForFunction(()=>window.writes?.length>0);const writes=await p.evaluate(()=>window.writes);
  assert.ok(writes.find(w=>w.path==='usernames/guestname'));assert.ok(writes.find(w=>w.path==='drivers/guest'&&w.username==='guestname'));
+ const identity=writes.find(w=>w.path==='drivers/guest/private/identity');assert.deepEqual(identity.keys.sort(),['address','submittedAt']);assert.ok(!writes.some(w=>w.path==='drivers/guest/private/supplemental'));
  await p.goto('https://login-cd.test/admin/');await p.locator('#dashboard').waitFor();assert.equal(await p.locator('#authForm').isVisible(),false);await p.reload();await p.locator('#dashboard').waitFor();assert.equal(await p.locator('#authForm').isVisible(),false);
  assert.deepEqual(errors,[]);
- console.log('Guest enters without documents, explicit application collects username/photos in one form, session restoration UI and reload tested at 390px (mock auth).');
+ console.log('Guest enters without documents, explicit application collects username and address without photos, session restoration UI and reload tested at 390px (mock auth).');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

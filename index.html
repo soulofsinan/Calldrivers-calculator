@@ -18,13 +18,13 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=3.2.1" />
-    <link rel="stylesheet" href="./photo-upload.css?v=3.2.1" />
-    <link rel="stylesheet" href="./chat.css?v=3.2.1" />
-    <link rel="stylesheet" href="./app-settings.css?v=3.2.1" />
-    <link rel="stylesheet" href="./driver-management.css?v=3.2.1" />
-    <link rel="stylesheet" href="./app-visual.css?v=3.2.1" />
-  <link rel="stylesheet" href="trip.css?v=3.2.1">
+    <link rel="stylesheet" href="./styles.css?v=3.2.2" />
+    <link rel="stylesheet" href="./photo-upload.css?v=3.2.2" />
+    <link rel="stylesheet" href="./chat.css?v=3.2.2" />
+    <link rel="stylesheet" href="./app-settings.css?v=3.2.2" />
+    <link rel="stylesheet" href="./driver-management.css?v=3.2.2" />
+    <link rel="stylesheet" href="./app-visual.css?v=3.2.2" />
+  <link rel="stylesheet" href="trip.css?v=3.2.2">
 <link rel="stylesheet" href="interface.css?v=1">
 </head>
   <body class="cd-app">
@@ -124,28 +124,27 @@
             <h2>Apply to be a driver</h2>
             <p class="small" id="contactEmail"></p>
             <label for="applicationUsername">Choose username</label><input id="applicationUsername" required minlength="3" maxlength="24" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none" autocomplete="off" />
-            <label for="profileName">Full name as shown on your licence</label>
+            <label for="profileName">Full name</label>
             <input id="profileName" required maxlength="80" autocomplete="name" />
             <label for="profilePhone">Mobile number</label>
             <input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" />
             <div id="verification">
-              <label for="address">Home / permanent address</label>
+              <label for="address">Address</label>
               <input id="address" autocomplete="street-address" minlength="5" maxlength="400" required />
-              <h3>Photos</h3>
-              <p class="small">
-                Choose clear photos with all four corners of each licence side visible. These are stored in
-                your private profile for identity checks by Call Drivers administrators.
-              </p>
-              <div class="cd-photo-grid">
-                <input id="portrait" type="file" required />
-                <input id="front" type="file" required />
-                <input id="back" type="file" required />
-              </div>
+              <details id="optionalDocs" class="details">
+                <summary>Optional licence &amp; photos</summary>
+                <p class="small">You can apply without these uploads. If supplied, they are visible only to you and authorized administrators.</p>
+                <div class="cd-photo-grid">
+                  <input id="portrait" type="file" />
+                  <input id="front" type="file" />
+                  <input id="back" type="file" />
+                </div>
+              </details>
             </div>
             <button class="primary">Submit for approval</button>
             <button id="cancelApplication" class="flat" type="button">Cancel application</button>
             <p id="uploadStatus" class="small" role="status"></p>
-            <p class="small">The calculator and private chat unlock after an admin inspects all three photos and approves you.</p>
+            <p class="small">Calculator, private chat and trips unlock after admin approval.</p>
           </form>
 
           <details id="manage" class="details" hidden>
@@ -282,10 +281,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v3.2.1</footer>
+      <footer class="version-footer">v3.2.2</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=3.2.1').catch(
+      import('./accounts.js?v=3.2.2').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

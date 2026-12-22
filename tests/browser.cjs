@@ -143,7 +143,7 @@ async function main() {
     await p.fill('#profileName', 'Dia Thomas');
     await p.fill('#profilePhone', '9876543210');
     await p.fill('#address', '123 Sample Street, Kochi');
-    await p.fill('#onboardingCurrentAddress', '456 Current Street, Kozhikode');
+    await p.locator('#optionalDocs summary').click();
     for (const key of ['portrait', 'front', 'back']) await p.setInputFiles('#' + key, 'icon-512.png');
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/onboarding.png', fullPage: true });
@@ -181,7 +181,7 @@ async function main() {
     a.on('dialog', (d) => d.type() === 'prompt' ? d.accept(d.message().includes('reversing')?'Corrected duplicate':'DELETE') : d.accept());
     await a.fill('#search', username);
     await a.locator('#drivers .driverLink').click();
-    await a.getByRole('button',{name:'Inspect licence and profile'}).click();
+    await a.getByRole('button',{name:'Review driver profile'}).click();
     await a.waitForSelector('#identity img');
     assert.equal(await a.locator('#identity img').count(),3);
     await a.getByRole('button',{name:'Approve driver',exact:true}).click();
@@ -334,7 +334,7 @@ async function main() {
     if (process.env.CD_TEST_CACHE)
       await a.screenshot({ path: process.env.CD_TEST_CACHE + '/admin.png', fullPage: true });
     await a.locator('#drivers .driverLink').click();
-    await a.getByRole('button',{name:'Inspect licence and profile'}).click();
+    await a.getByRole('button',{name:'Review driver profile'}).click();
     await a.waitForSelector('#identity img');
     assert.equal(await a.locator('#identity img').count(), 3);
     assert.ok(a.url().includes('#driver/'));

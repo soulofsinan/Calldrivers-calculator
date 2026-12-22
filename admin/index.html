@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.2.1" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.2.1" />
+    <link rel="stylesheet" href="../styles.css?v=3.2.2" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.2.2" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,11 +32,12 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.2.1" />
-    <link rel="stylesheet" href="../chat.css?v=3.2.1" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.2.1" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.2.1" />
-  <link rel="stylesheet" href="../trip.css?v=3.2.1">
+    <link rel="stylesheet" href="./admin.css?v=3.2.2" />
+    <link rel="stylesheet" href="./calculator.css?v=3.2.2" />
+    <link rel="stylesheet" href="../chat.css?v=3.2.2" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.2.2" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.2.2" />
+  <link rel="stylesheet" href="../trip.css?v=3.2.2">
 <link rel="stylesheet" href="../interface.css?v=1">
 </head>
   <body class="cd-app">
@@ -87,6 +88,7 @@
 <a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Find Drivers</span></a>
 <a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8m-8 5h8m-8 5h4"/></svg><span>Finance</span></a>
 <a href="#chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.4a8.5 8.5 0 0 1-8.8 8.6 9.7 9.7 0 0 1-3.7-.8L3 21l1.6-4.8A8.3 8.3 0 0 1 3 11.4 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.4Z"/><path d="M8 11h8m-8 3h5"/></svg><span>Chats</span></a>
+<a href="#calculator"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-8 5h1m3 0h1m3 0h1M8 16h1m3 0h1m3 0h1"/></svg><span>Calculator</span></a>
 <a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Profile</span></a></nav>
         <div id="overview">
           <section id="homeSummary" hidden>
@@ -142,6 +144,19 @@
           </div>
         </div>
         <section id="adminChatPage" class="panel" hidden></section>
+        <section class="panel" id="adminCalculator" aria-labelledby="adminCalcTitle" hidden>
+          <h2 id="adminCalcTitle">Calculator</h2>
+          <p class="small">₹50 is deducted from each amount, then 13% is applied to the combined remainder. Nothing is saved or sent.</p>
+          <form>
+            <label for="adminCalcAmounts">Amounts (₹)</label>
+            <textarea id="adminCalcAmounts" inputmode="decimal" autocomplete="off" aria-describedby="adminCalcHint adminCalcError" placeholder="730 + 300"></textarea>
+            <p class="small" id="adminCalcHint">Separate amounts with +, commas or new lines.</p>
+            <p class="small" id="adminCalcError" role="alert"></p>
+            <div class="calc-actions"><button type="submit">Calculate</button><button class="flat" id="adminCalcClear" type="button">Clear</button></div>
+          </form>
+          <h3>Total</h3><output for="adminCalcAmounts" aria-live="polite">—</output>
+          <dl id="adminCalcDetails" hidden><div><dt>Gross amount</dt><dd data-calc="gross"></dd></div><div><dt>Deduction</dt><dd data-calc="deduction"></dd></div><div><dt>After deduction</dt><dd data-calc="net"></dd></div></dl>
+        </section>
         <section class="panel" id="report" hidden>
           <a class="back" id="backHistory" href="#home">‹ Home</a>
           <div class="section-title">
@@ -189,10 +204,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.2.1</footer>
+      <footer class="version-footer">v3.2.2</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.2.1').catch(
+      import('./dashboard.js?v=3.2.2').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

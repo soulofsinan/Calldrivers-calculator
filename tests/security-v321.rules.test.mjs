@@ -13,8 +13,8 @@ test('guest application, protected identity and active-trip access',async t=>{
  await deny(setDoc(d(unverified),{email:'guest@example.test',status:'guest',createdAt:serverTimestamp()}));
  await allow(setDoc(d(guest),{email:'guest@example.test',status:'guest',createdAt:serverTimestamp()}));
  await deny(getDoc(d(unverified)));await deny(getDoc(d(other)));await deny(getDoc(i(other)));
- function apply(a,user='guestname',withAlias=true){const b=writeBatch(a);if(withAlias)b.set(doc(a,'usernames',user),{uid:'guest'});b.set(i(a),identity);b.set(s(a),extra);b.update(d(a),{username:user,name:'Example Guest',phone:'+919876543210',profileComplete:true,status:'pending'});b.delete(loc(a));b.delete(duty(a));return b.commit();}
- await deny(apply(unverified));await deny(apply(guest,'guestname',false));await allow(apply(guest));await deny(updateDoc(d(guest),{status:'approved',reviewedAt:serverTimestamp()}));
+ function apply(a,user='guestname',withAlias=true){const b=writeBatch(a);if(withAlias)b.set(doc(a,'usernames',user),{uid:'guest'});b.set(i(a),{address:'Example street',submittedAt:serverTimestamp()});b.update(d(a),{username:user,name:'Example Guest',phone:'+919876543210',profileComplete:true,status:'pending'});b.delete(loc(a));b.delete(duty(a));return b.commit();}
+ await deny(apply(unverified));await deny(apply(guest,'guestname',false));await allow(apply(guest));const submitted=(await getDoc(i(guest))).data();if('front' in submitted||'back' in submitted||'portrait' in submitted)throw Error('Unexpected photo');await deny(updateDoc(d(guest),{status:'approved',reviewedAt:serverTimestamp()}));
  await allow(updateDoc(d(ops),{status:'approved',reviewedAt:serverTimestamp()}));
  await env.withSecurityRulesDisabled(c=>setDoc(pointer(c.firestore()),{tripId:'ongoing'}));
  const block=()=>{const b=writeBatch(ops);b.update(d(ops),{status:'blocked'});b.delete(loc(ops));b.delete(duty(ops));return b.commit();};

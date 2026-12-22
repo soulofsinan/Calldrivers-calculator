@@ -1,17 +1,18 @@
-import {mountManualBackup} from './manual-backup.js?v=3.2.1';
-import {mountPushSettings} from '../push-settings.js?v=3.2.1';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.1';
-import {mountTrips} from '../trip.js?v=3.2.1';
-import {mountDataReset} from './reset.js?v=3.2.1';
-import {downloadCustomerCsv} from './customer-export.js?v=3.2.1';
-import {mountAdminChatPage} from './chat-page.js?v=3.2.1';
-import {mountAppSettings} from '../app-settings.js?v=3.2.1';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.2.1';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.2.1';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.1';
-import { mountChat } from '../chat.js?v=3.2.1';
-import { workbook } from './excel.js?v=3.2.1';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.1';
+import {mountAdminCalculator} from './calculator.js?v=3.2.2';
+import {mountManualBackup} from './manual-backup.js?v=3.2.2';
+import {mountPushSettings} from '../push-settings.js?v=3.2.2';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.2';
+import {mountTrips} from '../trip.js?v=3.2.2';
+import {mountDataReset} from './reset.js?v=3.2.2';
+import {downloadCustomerCsv} from './customer-export.js?v=3.2.2';
+import {mountAdminChatPage} from './chat-page.js?v=3.2.2';
+import {mountAppSettings} from '../app-settings.js?v=3.2.2';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.2.2';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.2.2';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.2';
+import { mountChat } from '../chat.js?v=3.2.2';
+import { workbook } from './excel.js?v=3.2.2';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.2';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -28,8 +29,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.2.1';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.1';
+} from '../firebase.js?v=3.2.2';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.2';
 import {
   money,
   total,
@@ -40,7 +41,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.2.1';
+} from '../model.js?v=3.2.2';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
@@ -136,6 +137,7 @@ setup(auth, { open, close, beforeLogout:()=>push.close(), resolveEmail:adminEmai
 
 $('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('authUI').dataset.authMode=register?'signup':'login';$('forgot').hidden=register;};
 function dashboard(modern) {
+  const disposeCalculator=mountAdminCalculator($('adminCalculator'));
   const trips=mountTrips($('adminTrips'),{db,auth,role:'admin',onSummary:renderActive,sdk:{collection,doc,onSnapshot,orderBy,query,where,limit,runTransaction,serverTimestamp,getDocsFromServer,startAfter},onTrack:uid=>{location.hash='#find/'+encodeURIComponent(uid);}});
 
   const cleanupAccount=adminAccount(db,auth);
@@ -244,17 +246,19 @@ function dashboard(modern) {
     const historyOpen = location.hash === '#history' || !!historyUid;
     const profileOpen=location.hash==='#profile', findOpen=isFind();
     const chatUid=[...profiles.keys()].find(uid=>approved(profiles.get(uid))&&location.hash==='#chat/'+encodeURIComponent(uid));
+    const calculatorOpen=location.hash==='#calculator';
     const chatOpen=location.hash==='#chat'||location.hash.startsWith('#chat/');
     show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);
     if(profileOpen) $('adminAccountSettings').open=true;
-    for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':chatOpen?'#chat':'#home';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+    for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':chatOpen?'#chat':calculatorOpen?'#calculator':'#home';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
     if (chatId && chatId !== chatUid) { chatId = ''; chat.close(); }
-    show('overview', !historyOpen && !profileOpen && !chatOpen);
+    show('overview', !historyOpen && !profileOpen && !chatOpen && !calculatorOpen);
+    show('adminCalculator',calculatorOpen);
     show('adminChatPage',chatOpen);
     chatPage.render(profiles);
     $('basisModes').lastElementChild.disabled=!modern;
-    const home=!selectedId&&!historyOpen&&!profileOpen&&!chatOpen&&!findOpen&&!['#trips','#manage'].includes(location.hash);
+    const home=!selectedId&&!historyOpen&&!profileOpen&&!chatOpen&&!calculatorOpen&&!findOpen&&!['#trips','#manage'].includes(location.hash);
     show('homeSummary', home);
     const shortcuts=home?$('homeSummary').querySelector('.shortcuts'):$('overviewNav');
     shortcuts.append($('showHistory'),$('showTrips'));
@@ -270,7 +274,7 @@ function dashboard(modern) {
     rows = [];
     $('records').replaceChildren();
     $('totals').replaceChildren();
-    if(profileOpen||chatOpen){page.clear();$('dashboard').classList.remove('personal');}
+    if(profileOpen||chatOpen||calculatorOpen){page.clear();$('dashboard').classList.remove('personal');}
     if(chatOpen&&chatUid)openChat(chatUid);
     if (historyOpen) {
       page.clear();
@@ -359,7 +363,7 @@ function dashboard(modern) {
     if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; location.hash='chat'; }
     if (chatId) chat.setReady(readyNow(chatId));
     chatPage.render(profiles);
-    if (!$('report').hidden || location.hash==='#profile'||location.hash.startsWith('#chat')) return;
+    if (!$('report').hidden || location.hash==='#profile'||location.hash==='#calculator'||location.hash.startsWith('#chat')) return;
     page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId), readyNow(selectedId),avatars.get(selectedId));
     const findOpen=isFind();
     const tripOpen=location.hash==='#trips',focus=focusedDriver();
@@ -674,7 +678,7 @@ function dashboard(modern) {
     draw();
   }, 30000);
   return () => {
-    destroyed = true;auditClose?.();auditClose=null;
+    destroyed = true;disposeCalculator();show('adminCalculator',false);auditClose?.();auditClose=null;
     driverStop();
     trips.close();
     locationStop();

@@ -4,7 +4,7 @@ import { buildReview, forgetAlias, rememberAlias, normalizedUsername, normalizeA
 
 const identity = { address: '12 Home Road', portrait: 'portrait', front: 'front', back: 'back' };
 const supplemental = { currentAddress: '4 Current Lane', licenceSheet: 'sheet', aadhaarMasked: 'masked' };
-const args = { identity, supplemental, home: identity.address, current: supplemental.currentAddress };
+const args = { identity, supplemental, home: identity.address };
 
 test('no document revision is created for unchanged values', () => {
   const r = buildReview(args);
@@ -13,18 +13,23 @@ test('no document revision is created for unchanged values', () => {
   assert.deepEqual(r.nextSupplemental,supplemental);
 });
 test('a driver can replace licence images and remove the optional masked copy', () => {
-  const r = buildReview({ ...args, current: '  12   Next\n Road  ', photos: { front: 'new front' },
+  const r = buildReview({ ...args, home: '  12   Next\n Road  ', photos: { front: 'new front' },
     remove: { aadhaarMasked: true } });
   assert.equal(r.changed,true);
   assert.equal(r.nextIdentity.front,'new front');
   assert.equal(r.nextIdentity.back,'back');
-  assert.deepEqual(r.nextSupplemental,{ currentAddress:'12 Next Road', licenceSheet:'sheet' });
+  assert.equal(r.nextIdentity.address,'12 Next Road');
+  assert.deepEqual(r.nextSupplemental,{ currentAddress:'4 Current Lane', licenceSheet:'sheet' });
 });
-test('all required driver images must exist; supplemental documents remain optional', () => {
-  assert.throws(() => buildReview({ ...args, identity: { ...identity, back: null } }), /licence back/);
-  assert.throws(() => buildReview({ ...args, current:'   ' }), /both full addresses/);
-  const r = buildReview({ ...args, supplemental: undefined });
-  assert.deepEqual(r.nextSupplemental,{ currentAddress:'4 Current Lane' });
+test('one address is required, images may be omitted or removed', () => {
+  assert.throws(() => buildReview({ ...args, home:'   ' }), /full address/);
+  const empty=buildReview({identity:{address:'12 Home Road'},home:'12 Home Road'});
+  assert.equal(empty.changed,false);
+  assert.deepEqual(empty.nextIdentity,{address:'12 Home Road'});
+  assert.deepEqual(empty.nextSupplemental,{});
+  const r=buildReview({...args,remove:{portrait:true,front:true,back:true}});
+  assert.deepEqual(r.nextIdentity,{address:identity.address});
+  assert.equal(r.changed,true);
   assert.equal(normalizeAddress('  A\r\n B  '),'A B');
   assert.equal(validAddress('     '),false);
   assert.equal(normalizedUsername('  Test_Driver '),'test_driver');

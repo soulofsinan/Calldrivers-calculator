@@ -1,9 +1,9 @@
-import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.1';
-import { $, show, attempt, message } from './session.js?v=3.2.1';
-import { enabled, approved } from './model.js?v=3.2.1';
-import {mountPhotoUpload} from './photo-upload.js?v=3.2.1';
+import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.2';
+import { $, show, attempt, message } from './session.js?v=3.2.2';
+import { enabled, approved } from './model.js?v=3.2.2';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.2';
 
-import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.1';
+import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.2.2';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {
@@ -65,25 +65,18 @@ export function onboarding(db, auth) {
     sdk: { doc, getDocFromServer, runTransaction, serverTimestamp, deleteField, sendPasswordResetEmail },
   });
   const homeField = $('address');
-  const currentLabel = document.createElement('label');
-  currentLabel.textContent = 'Current address';
-  const currentAddress = document.createElement('textarea');
-  currentAddress.id = 'onboardingCurrentAddress';
-  currentAddress.required = true; currentAddress.minLength = 5;
-  currentAddress.maxLength = 400; currentAddress.rows = 2;
-  currentLabel.append(currentAddress);
-  homeField.after(currentLabel);
   const photos = ['portrait', 'front', 'back'];
   const cards=[
-    ['portrait','Portrait','Face the camera in good light.'],
-    ['front','Licence front','Keep all four corners in view.'],
-    ['back','Licence back','Make sure the text is readable.'],
+    ['portrait','Portrait (optional)','Face the camera in good light.'],
+    ['front','Licence front (optional)','Keep all four corners in view.'],
+    ['back','Licence back (optional)','Make sure the text is readable.'],
   ].map(([id,title,hint])=>mountPhotoUpload($(id),{title,hint}));
   let profile, applying = false;
   function resetApplication() {
     applying = false;
     for(const card of cards)card.clear();
     $('complete').reset();
+    $('optionalDocs').open=false;
     $('uploadStatus').textContent = '';
     $('contactEmail').textContent = '';
     show('complete', false);
@@ -122,10 +115,9 @@ export function onboarding(db, auth) {
       if(!/^[a-z][a-z0-9_]{2,23}$/.test(username))throw Error('Choose a username with 3–24 lowercase letters, numbers or underscores.');
       const name = $('profileName').value.trim(),
         phone = $('profilePhone').value.replace(/[\s-]/g, ''),
-        address = normalizeAddress(homeField.value),
-        current = normalizeAddress(currentAddress.value);
-      if (!name || !validAddress(address) || !validAddress(current) || !/^\+?[0-9]{10,15}$/.test(phone))
-        throw Error('Check your name, both addresses and mobile number (10–15 digits).');
+        address = normalizeAddress(homeField.value);
+      if (!name || !validAddress(address) || !/^\+?[0-9]{10,15}$/.test(phone))
+        throw Error('Check your name, address and mobile number (10–15 digits).');
       if (!navigator.onLine) throw Error('Reconnect to submit your application.');
       const files = photos.map((id) => $(id).files[0]);
       const data = { address, submittedAt: serverTimestamp() };
@@ -133,7 +125,8 @@ export function onboarding(db, auth) {
       try {
         for (const [index, id] of photos.entries()) {
           if (!same()) return;
-          $('uploadStatus').textContent = 'Preparing photo ' + (index + 1) + ' of 3…';
+          if(!files[index])continue;
+          $('uploadStatus').textContent = 'Preparing selected photo…';
           data[id] = await jpeg(files[index]);
         }
         if (!same()) return;
@@ -144,9 +137,6 @@ export function onboarding(db, auth) {
           if (!same() || !eligible(live) || live.profileLocked || (live.username&&live.username!==username))
             throw Error('Your profile changed. Reopen the application and try again.');
           tx.set(doc(db, 'drivers', user.uid, 'private', 'identity'), data);
-          tx.set(doc(db, 'drivers', user.uid, 'private', 'supplemental'), {
-            currentAddress: current, updatedAt: serverTimestamp(),
-          });
           if(!live.username)tx.set(doc(db,'usernames',username),{uid:user.uid});
           tx.update(ref, { username,name, phone, profileComplete: true, status: 'pending' });
           tx.delete(doc(db, 'availability', user.uid));

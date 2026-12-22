@@ -1,0 +1,12 @@
+#adminDock{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,630px)}
+#adminDock a[href="#calculator"]{overflow-wrap:normal}
+@media(max-width:375px){#adminDock a{font-size:.62rem;padding-inline:1px}}
+#adminCalculator{max-width:680px;margin-inline:auto}
+#adminCalculator label{display:block;margin:1rem 0 .3rem;font-weight:700}
+#adminCalcAmounts{box-sizing:border-box;width:100%;min-height:78px;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:12px;padding:.8rem;font:inherit}
+#adminCalculator .calc-actions{display:flex;gap:.5rem;margin-top:.7rem}
+#adminCalculator output{display:block;color:var(--yellow);font-size:clamp(1.8rem,8vw,3rem);font-weight:800;overflow-wrap:anywhere}
+#adminCalcDetails{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.6rem}
+#adminCalcDetails[hidden]{display:none}
+#adminCalcDetails div{border:1px solid var(--line);border-radius:12px;padding:.7rem;overflow-wrap:anywhere}
+#adminCalcDetails dd{margin:.3rem 0 0;font-weight:700}

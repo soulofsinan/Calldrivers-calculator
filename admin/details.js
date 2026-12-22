@@ -1,6 +1,6 @@
-import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.2.1';
-import { $, element, action, card, show } from '../session.js?v=3.2.1';
-import { enabled, approved, stamp, recent } from '../model.js?v=3.2.1';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=3.2.2';
+import { $, element, action, card, show } from '../session.js?v=3.2.2';
+import { enabled, approved, stamp, recent } from '../model.js?v=3.2.2';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}
@@ -56,7 +56,8 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
         figure.append(element('figcaption', title), photo);
         grid.append(figure);
       }
-      container.replaceChildren(card('Permanent address', data.address),card('Current address', supplemental?.currentAddress || 'Not supplied'), grid);
+      container.replaceChildren(card('Address', data.address || supplemental?.currentAddress || 'Not supplied'));
+      if(grid.childElementCount)container.append(grid);else container.append(element('p','No optional documents uploaded.','small'));
       return true;
     } catch {
       if (id === generation)
@@ -117,10 +118,10 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
     }
     const container = $('identity');
     if (!d.profileComplete) {
-      container.textContent = 'Waiting for the portrait and both sides of the driving licence.';
+      container.textContent = 'Waiting for driver application details.';
     } else if (!hasDocuments && !loading && !container.querySelector('button')) {
       container.replaceChildren();
-      action(container, 'Inspect licence and profile', async () => {
+      action(container, 'Review driver profile', async () => {
         if (current !== uid) return;
         loading = true;
         const inspectRequest = generation;
@@ -141,7 +142,7 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
     $('approvalAction').replaceChildren();
     if (hasDocuments && !approved(d) && !blocked && uid !== auth.currentUser.uid)
       action($('approvalAction'), 'Approve driver', async () => {
-        if (!confirm('Approve '+displayName(d)+' after reviewing the current addresses and uploaded documents?')) return;
+        if (!confirm('Approve '+displayName(d)+' after reviewing the submitted address and available optional documents? This approves app access, not verification of eligibility to drive.')) return;
         const version=inspectedVersion, inspectGeneration=generation;
         try {
           await runTransaction(db,async tx=>{

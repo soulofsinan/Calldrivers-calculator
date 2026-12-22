@@ -88,8 +88,7 @@ service cloud.firestore {
     function reviewReady(uid,d) {
       let identity = get(/databases/$(database)/documents/drivers/$(uid)/private/identity).data;
       return d.get('profileComplete',false) == true && validUsername(d.get('username','')) &&
-        validContact(d) && validPhoto(identity.portrait) && validPhoto(identity.front) &&
-        validPhoto(identity.back);
+        validContact(d) && validIdentityData(identity);
     }
     function cleanupDuty(uid) {
       return !existsAfter(/databases/$(database)/documents/availability/$(uid)) &&
@@ -110,12 +109,19 @@ service cloud.firestore {
     function validPhoto(photo) {
       return photo is bytes && photo.size() >= 1024 && photo.size() <= 286720;
     }
-    function validIdentity(d) {
+    function validAddressField(value) {
+      return value is string && value.size() >= 5 && value.size() <= 400 &&
+        value.matches('.*[^\\s].*');
+    }
+    function validIdentityData(d) {
       return d.keys().hasOnly(['portrait','front','back','address','submittedAt']) &&
-        d.address is string && d.address.size() <= 400 &&
-        d.address.matches('^.{5,400}$') && d.address.matches('.*[^\\s].*') &&
-        d.submittedAt == request.time &&
-        validPhoto(d.portrait) && validPhoto(d.front) && validPhoto(d.back);
+        validAddressField(d.address) && d.submittedAt is timestamp &&
+        (!('portrait' in d) || validPhoto(d.portrait)) &&
+        (!('front' in d) || validPhoto(d.front)) &&
+        (!('back' in d) || validPhoto(d.back));
+    }
+    function validIdentity(d) {
+      return validIdentityData(d) && d.submittedAt == request.time;
     }
     function finishProfile(uid,d) {
       return !resource.data.get('profileComplete',false) &&
@@ -126,8 +132,7 @@ service cloud.firestore {
     }
     function validSupplemental(d) {
       return d.keys().hasOnly(['currentAddress','updatedAt','aadhaarMasked','licenceSheet']) &&
-        d.currentAddress is string && d.currentAddress.size() >= 5 && d.currentAddress.size() <= 400 &&
-        d.currentAddress.matches('.*[^\\s].*') && d.updatedAt == request.time &&
+        (!('currentAddress' in d) || validAddressField(d.currentAddress)) && d.updatedAt == request.time &&
         (!('aadhaarMasked' in d) || validPhoto(d.aadhaarMasked)) &&
         (!('licenceSheet' in d) || validPhoto(d.licenceSheet));
     }

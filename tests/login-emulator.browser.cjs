@@ -126,8 +126,8 @@ async function main() {
     assert.equal(await p.isVisible('#complete'),false);await p.click('#applyDriver');
     await p.fill('#applicationUsername','dia'+run);
     await p.fill('#profileName','Dia Thomas');await p.fill('#profilePhone','9876543210');
-    await p.fill('#address','123 Sample Street, Kochi');await p.fill('#onboardingCurrentAddress','456 Current Street, Kozhikode');
-    for(const k of ['portrait','front','back'])await p.setInputFiles('#'+k,'icon-512.png');
+    await p.fill('#address','123 Sample Street, Kochi');
+    assert.equal(await p.locator('#optionalDocs').evaluate(el=>el.open),false);
     await p.locator('#complete button.primary').click();await p.getByText(/Awaiting admin approval/).waitFor();
     await p.reload();await p.getByText(/Awaiting admin approval/).waitFor();assert.equal(await p.isVisible('#authForm'),false);
     const acct=await request(endpoint+'signUp?key=fake',{email:ops,password,emailVerified:true,returnSecureToken:true});
