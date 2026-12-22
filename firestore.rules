@@ -19,7 +19,7 @@ service cloud.firestore {
         d.email.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$');
     }
     function active(d) {
-      return d.status in ['active', 'approved', 'pending'];
+      return d.status in ['active', 'approved', 'pending', 'guest'];
     }
     function enabled(uid) {
       let d = getAfter(/databases/$(database)/documents/drivers/$(uid)).data;
@@ -64,7 +64,7 @@ service cloud.firestore {
     function finishProfile(uid,d) {
       return !resource.data.get('profileComplete',false) &&
         d.diff(resource.data).affectedKeys().hasOnly(['name','phone','profileComplete','status']) &&
-        d.profileComplete == true && d.status == 'pending' && validContact(d) && validUsername(d.username) &&
+        d.profileComplete == true && d.status == 'pending' && validContact(d) && reserved(uid,d) && !resource.data.get('profileLocked',false) &&
         getAfter(/databases/$(database)/documents/drivers/$(uid)/private/identity).data.submittedAt == request.time;
     }
     function validSupplemental(d) {
@@ -87,14 +87,65 @@ service cloud.firestore {
     }
     function reviseDocuments(uid,d) {
       return resource.data.get('profileComplete',false) == true &&
-        d.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt']) &&
-        pendingAfter(uid) && changedDocuments(uid);
+        d.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','editCount','editWindowAt']) &&
+        validEdit(resource.data,d) && pendingAfter(uid) && changedDocuments(uid);
     }
     function renameDriver(uid,d) {
-      return validUsername(resource.data.get('username','')) &&
-        d.diff(resource.data).affectedKeys().hasOnly(['username']) &&
-        d.username != resource.data.username && reserved(uid,d) &&
-        !existsAfter(/databases/$(database)/documents/usernames/$(resource.data.username));
+      return d.diff(resource.data).affectedKeys().hasOnly(['username','editCount','editWindowAt']) &&
+        d.username != resource.data.get('username','') && reserved(uid,d) &&
+        validEdit(resource.data,d) &&
+        (!('username' in resource.data) ||
+          !existsAfter(/databases/$(database)/documents/usernames/$(resource.data.username)));
+    }
+    function validEdit(before,after) {
+      let start = before.get('editWindowAt',null);
+      let count = before.get('editCount',0);
+      return !before.get('profileLocked',false) &&
+        after.editCount is int && after.editWindowAt is timestamp &&
+        ((!(start is timestamp) || request.time >= start + duration.value(10,'d')) ?
+          (after.editCount == 1 && after.editWindowAt == request.time) :
+          (count is int && count >= 0 && count < 3 && after.editCount == count + 1 &&
+            after.editWindowAt == start));
+    }
+    function driverEdit(uid) {
+      return validEdit(get(/databases/$(database)/documents/drivers/$(uid)).data,
+        getAfter(/databases/$(database)/documents/drivers/$(uid)).data);
+    }
+    function applying(uid) {
+      return !get(/databases/$(database)/documents/drivers/$(uid)).data.get('profileComplete',false) &&
+        !get(/databases/$(database)/documents/drivers/$(uid)).data.get('profileLocked',false) &&
+        pendingAfter(uid);
+    }
+    function changedAvatar(uid) {
+      let path = /databases/$(database)/documents/driverAvatars/$(uid);
+      return (existsAfter(path) && getAfter(path).data.updatedAt == request.time) ||
+        (exists(path) && !existsAfter(path));
+    }
+    function validAvatar(d) {
+      return d.photo is bytes && d.photo.size() >= 1024 && d.photo.size() <= 65536;
+    }
+    function invitePath() {
+      return /databases/$(database)/documents/adminInvites/$(request.auth.token.email.lower());
+    }
+    function canAcceptInvite(uid) {
+      let invite = get(invitePath()).data;
+      return verified() && own(uid) && exists(invitePath()) &&
+        invite.email == request.auth.token.email.lower() &&
+        invite.createdAt is timestamp && request.time < invite.createdAt + duration.value(7,'d') &&
+        exists(/databases/$(database)/documents/admins/$(invite.invitedBy)) &&
+        !exists(/databases/$(database)/documents/admins/$(uid)) &&
+        !existsAfter(invitePath()) &&
+        getAfter(/databases/$(database)/documents/adminProfiles/$(uid)).data.username == invite.username &&
+        getAfter(/databases/$(database)/documents/adminUsernames/$(invite.username)).data.uid == uid;
+    }
+    function adminJoining(uid) {
+      return canAcceptInvite(uid) &&
+        getAfter(/databases/$(database)/documents/admins/$(uid)).data.managed == true;
+    }
+    function revoking(uid) {
+      return admin() && !own(uid) &&
+        get(/databases/$(database)/documents/admins/$(uid)).data.get('managed',false) == true &&
+        !existsAfter(/databases/$(database)/documents/admins/$(uid));
     }
     function validAt(a, i) {
       return a.size() <= i || (a[i] is int && a[i] >= 5000 && a[i] <= 100000000000);
@@ -116,12 +167,31 @@ service cloud.firestore {
     }
 
     match /admins/{uid} {
-      allow get: if verified() && own(uid);
+      allow get: if verified() && (own(uid) || admin());
+      allow list: if admin();
+      allow create: if verified() && own(uid) && canAcceptInvite(uid) &&
+        request.resource.data.keys().hasOnly(['managed','email','createdAt']) &&
+        request.resource.data.managed == true &&
+        request.resource.data.email == request.auth.token.email.lower() &&
+        request.resource.data.createdAt == request.time;
+      allow delete: if admin() && !own(uid) && resource.data.get('managed',false) == true;
+    }
+    match /adminInvites/{email} {
+      allow get: if admin() || (verified() && request.auth.token.email.lower() == email);
+      allow list: if admin();
+      allow create: if admin() && request.resource.data.keys().hasOnly(['email','username','invitedBy','createdAt']) &&
+        request.resource.data.email == email && email == email.lower() && email.size() <= 254 &&
+        email.matches('^[^@/]+@[^@/]+[.][^@/]+$') &&
+        validUsername(request.resource.data.username) &&
+        !exists(/databases/$(database)/documents/adminUsernames/$(request.resource.data.username)) &&
+        request.resource.data.invitedBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow delete: if admin() || (verified() && request.auth.token.email.lower() == email &&
+        adminJoining(request.auth.uid));
     }
     // Only an atomic username + profile write can reserve a name.
     // No public directory or readable mapping of usernames to email addresses.
     match /usernames/{name} {
-      allow get: if verified() && name in ['_schema','_review_v23','_review_v24'];
+      allow get: if verified() && name in ['_schema','_review_v23','_review_v24','_review_v25'];
       allow create: if verified() && validUsername(name) &&
         request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username == name;
@@ -130,42 +200,51 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.username != name;
     }
     match /adminProfiles/{uid} {
-      allow get: if admin() && own(uid);
-      allow create, update: if admin() && own(uid) &&
-        request.resource.data.keys().hasOnly(['username']) &&
+      allow get: if admin();
+      allow list: if admin();
+      allow create, update: if (admin() && own(uid) || adminJoining(uid)) &&
+        request.resource.data.keys().hasOnly(['username','photo','updatedAt']) &&
         validUsername(request.resource.data.username) &&
         getAfter(/databases/$(database)/documents/adminUsernames/$(request.resource.data.username)).data.uid == uid &&
+        (!('photo' in request.resource.data) || validAvatar(request.resource.data)) &&
+        (!('updatedAt' in request.resource.data) ||
+          request.resource.data.updatedAt == request.time ||
+          (exists(/databases/$(database)/documents/adminProfiles/$(uid)) && request.resource.data.updatedAt == resource.data.get('updatedAt',null))) &&
         (!exists(/databases/$(database)/documents/adminProfiles/$(uid)) ||
           resource.data.username == request.resource.data.username ||
           !existsAfter(/databases/$(database)/documents/adminUsernames/$(resource.data.username)));
+      allow delete: if revoking(uid);
     }
     match /adminUsernames/{name} {
-      allow create: if admin() && validUsername(name) &&
+      allow create: if verified() && (admin() || adminJoining(request.auth.uid)) && validUsername(name) &&
         request.resource.data.keys().hasOnly(['uid']) && own(request.resource.data.uid) &&
         getAfter(/databases/$(database)/documents/adminProfiles/$(request.auth.uid)).data.username == name;
-      allow delete: if admin() && own(resource.data.uid) &&
-        getAfter(/databases/$(database)/documents/adminProfiles/$(request.auth.uid)).data.username != name;
+      allow delete: if (admin() && own(resource.data.uid) &&
+        getAfter(/databases/$(database)/documents/adminProfiles/$(request.auth.uid)).data.username != name) ||
+        revoking(resource.data.uid);
     }
     match /drivers/{uid} {
       allow get: if own(uid) || admin();
       allow list: if admin();
       allow create: if verified() && own(uid) &&
         request.resource.data.keys().hasOnly(['username','email','status','createdAt']) &&
-        reserved(uid,request.resource.data) &&
         request.resource.data.email == request.auth.token.email &&
         request.resource.data.email is string && request.resource.data.email.size() <= 254 &&
-        request.resource.data.status == 'pending' &&
-        request.resource.data.createdAt == request.time;
+        request.resource.data.createdAt == request.time &&
+        ((request.resource.data.status == 'guest' && !('username' in request.resource.data)) ||
+          (request.resource.data.status in ['guest','pending'] && reserved(uid,request.resource.data)));
       allow update: if verified() && own(uid) && active(resource.data) && (
-        (!('username' in resource.data) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username']) &&
-          reserved(uid,request.resource.data)) ||
         finishProfile(uid,request.resource.data) || renameDriver(uid,request.resource.data) ||
         reviseDocuments(uid,request.resource.data) ||
-        (resource.data.get('profileComplete',false) == true && validContact(request.resource.data) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone']))
+        (validContact(request.resource.data) && validEdit(resource.data,request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','editCount','editWindowAt'])) ||
+        (validEdit(resource.data,request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['editCount','editWindowAt']) &&
+          changedAvatar(uid))
       );
       allow update: if admin() && !own(uid) && resource.data.status != 'deleted' && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileLocked']) &&
+          request.resource.data.profileLocked is bool) ||
         (active(resource.data) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt']) &&
           request.resource.data.status == 'approved' && request.resource.data.reviewedAt == request.time &&
@@ -189,15 +268,15 @@ service cloud.firestore {
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
         allow create: if verified() && own(uid) && validIdentity(request.resource.data) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
-          getAfter(/databases/$(database)/documents/drivers/$(uid)).data.profileComplete == true;
+          getAfter(/databases/$(database)/documents/drivers/$(uid)).data.profileComplete == true && applying(uid);
         allow update: if verified() && own(uid) && validIdentity(request.resource.data) &&
-          active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid);
+          active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid) && driverEdit(uid);
       }
       match /private/supplemental {
         allow get: if admin() || (verified() && own(uid) &&
           active(get(/databases/$(database)/documents/drivers/$(uid)).data));
         allow create, update: if verified() && own(uid) && validSupplemental(request.resource.data) &&
-          active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid);
+          active(get(/databases/$(database)/documents/drivers/$(uid)).data) && pendingAfter(uid) && (applying(uid) || driverEdit(uid));
         allow delete: if admin() && !own(uid) &&
           getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
       }
@@ -208,12 +287,10 @@ service cloud.firestore {
       allow list: if admin();
       allow create, update: if verified() && own(uid) &&
         active(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
-        get(/databases/$(database)/documents/drivers/$(uid)).data.get('profileComplete',false) == true &&
         request.resource.data.keys().hasOnly(['photo','updatedAt']) &&
-        request.resource.data.photo is bytes && request.resource.data.photo.size() >= 1024 &&
-        request.resource.data.photo.size() <= 65536 && request.resource.data.updatedAt == request.time;
+        validAvatar(request.resource.data) && request.resource.data.updatedAt == request.time && driverEdit(uid);
       allow delete: if (verified() && own(uid) &&
-        active(get(/databases/$(database)/documents/drivers/$(uid)).data)) ||
+        active(get(/databases/$(database)/documents/drivers/$(uid)).data) && driverEdit(uid)) ||
         (admin() && !own(uid) && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted');
     }
     // A number and its matching calculation must be created in one commit.
@@ -267,6 +344,19 @@ service cloud.firestore {
         request.resource.data.updatedAt == request.time;
       allow delete: if own(uid) || admin();
     }
+    match /chatInbox/{uid} {
+      allow get: if admin() || (verified() && own(uid) && approved(get(/databases/$(database)/documents/drivers/$(uid)).data));
+      allow list: if admin();
+      allow create, update: if verified() && enabled(uid) &&
+        request.resource.data.keys().hasOnly(['messageId','senderRole','updatedAt']) &&
+        request.resource.data.messageId is string && request.resource.data.messageId.matches('^[A-Za-z0-9]{20}$') &&
+        request.resource.data.updatedAt == request.time &&
+        !exists(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)) &&
+        getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.senderUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.role == request.resource.data.senderRole &&
+        getAfter(/databases/$(database)/documents/driverChats/$(uid)/messages/$(request.resource.data.messageId)).data.createdAt == request.time;
+      allow delete: if admin() && getAfter(/databases/$(database)/documents/drivers/$(uid)).data.status == 'deleted';
+    }
     match /driverChats/{uid}/messages/{id} {
       allow read: if approved(get(/databases/$(database)/documents/drivers/$(uid)).data) &&
         (admin() || (verified() && own(uid)));
@@ -276,6 +366,9 @@ service cloud.firestore {
         request.resource.data.text is string &&
         request.resource.data.text.matches('(?s).*[^\\s].*') && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000 &&
         request.resource.data.createdAt == request.time &&
+        getAfter(/databases/$(database)/documents/chatInbox/$(uid)).data.messageId == id &&
+        getAfter(/databases/$(database)/documents/chatInbox/$(uid)).data.senderRole == request.resource.data.role &&
+        getAfter(/databases/$(database)/documents/chatInbox/$(uid)).data.updatedAt == request.time &&
         ((own(uid) && request.resource.data.role == 'driver') ||
           (!own(uid) && admin() && ready(uid) && request.resource.data.role == 'admin'));
     }

@@ -47,9 +47,30 @@ export function buildReview({ identity, supplemental, home, current, photos = {}
   return { nextIdentity, nextSupplemental, changed };
 }
 
-export function persistAvatar(db, sdk, ref, bytes, stillActive) {
+export const EDIT_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
+const canEditStatus = (status) => ['guest','pending','active','approved'].includes(status);
+
+export function editAllowance(data, now = Date.now()) {
+  const start = data?.editWindowAt?.toMillis?.();
+  const resetsAt = Number.isFinite(start) ? start + EDIT_WINDOW_MS : null;
+  const inWindow = resetsAt !== null && now < resetsAt;
+  const count = inWindow && Number.isInteger(data?.editCount) ? data.editCount : 0;
+  return { remaining: Math.max(0, 3 - count), count, inWindow, resetsAt };
+}
+
+export function nextProfileEdit(data, serverTimestamp, now = Date.now()) {
+  if (!canEditStatus(data?.status)) throw Error('This profile is unavailable.');
+  if (data.profileLocked === true) throw Error('Call Drivers has locked profile edits.');
+  const quota = editAllowance(data, now);
+  if (quota.remaining < 1) throw Error('You have used all three profile edits. Try again after the cooldown.');
+  return { editCount: quota.count + 1, editWindowAt: quota.inWindow ? data.editWindowAt : serverTimestamp() };
+}
+
+export function persistAvatar(db, sdk, profileRef, ref, bytes, stillActive) {
   return sdk.runTransaction(db, async (tx) => {
+    const snap = await tx.get(profileRef);
     if (!stillActive()) throw Error('Profile changed. Try again.');
+    tx.update(profileRef, nextProfileEdit(snap.data(), sdk.serverTimestamp));
     if (bytes) tx.set(ref, { photo: bytes, updatedAt: sdk.serverTimestamp() });
     else tx.delete(ref);
   });
@@ -62,13 +83,22 @@ function node(parent, tag, text, className) {
   return el;
 }
 
-export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
+export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) {
   const { doc, getDocFromServer, runTransaction, serverTimestamp, deleteField,
     sendPasswordResetEmail } = sdk;
   let user = null, driver = null, generation = 0, load = 0, photoUrl = '', baseline = null;
-  let avatarRevision = 0, avatarBusy = false, usernameBusy = false, reviewBusy = false, passwordBusy = false;
+  let avatarRevision = 0, avatarBusy = false, usernameBusy = false, reviewBusy = false, passwordBusy = false, contactBusy = false, quotaTimer;
   const elem = (...args) => node(panel, ...args);
-  const heading = elem('h2', 'Manage profile');
+  const identityHeader = elem('div', null, 'profile-v25-header');
+  const identityCopy = elem('div', null, 'profile-v25-identity');
+  const heading = elem('h2', '', 'profile-v25-name');
+  const handle = elem('p', '', 'profile-v25-handle');
+  const badge = elem('span', '', 'profile-v25-badge');
+  const editArea = elem('details', null, 'profile-v25-edit');
+  const editSummary = elem('summary', 'Edit profile');
+  const quota = elem('p', '', 'profile-v25-quota');
+  const docsImages = {};
+  const docsUrls = new Set();
   const avatarRow = elem('div', null, 'profile-avatar-row');
   const avatarCircle = elem('div', null, 'profile-avatar-circle');
   const avatarImg = elem('img');
@@ -85,11 +115,17 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
   const removeAvatar = elem('button','Remove photo');
   removeAvatar.type = 'button';
   removeAvatar.hidden = true;
-  avatarRow.append(avatarCircle, avatarLabel, removeAvatar);
+  const saveAvatar = elem('button','Save profile photo');
+  saveAvatar.type = 'button';
+  saveAvatar.hidden = true;
+  avatarRow.append(avatarLabel, saveAvatar, removeAvatar);
+  identityCopy.append(heading, handle, badge);
+  identityHeader.append(avatarCircle, identityCopy);
   const avatarStatus = elem('p', '', 'profile-v24-status');
   const usernameForm = elem('form');
   const usernameLabel = elem('label','Username');
   const username = elem('input');
+  username.id = 'profileUsername';
   username.type = 'text'; username.autocapitalize = 'none'; username.autocomplete = 'off';
   username.spellcheck = false; username.minLength = 3; username.maxLength = 24; username.required = true;
   usernameLabel.append(username);
@@ -121,7 +157,11 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
     photoInputs[id].accept = avatarInput.accept;
     photoHints[id] = elem('span', '', 'profile-v24-hint');
     label.append(photoInputs[id], photoHints[id]);
-    form.append(label);
+    const image = docsImages[id] = elem('img');
+    image.className = 'profile-v25-document';
+    image.alt = 'Saved ' + labelText.replace(' (optional)', '').toLowerCase();
+    image.hidden = true;
+    form.append(label, image);
     if (id === 'licenceSheet' || id === 'aadhaarMasked') {
       const rm = elem('label','Remove saved ' + labelText.replace(' (optional)','').toLowerCase());
       rm.className = 'profile-remove';
@@ -145,21 +185,53 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
   form.append(privacy, maskedLabel, submit);
   details.append(summary, help, status, form);
   panel.classList.add('profile-v24');
-  panel.replaceChildren(heading, avatarRow, avatarStatus, usernameForm, password, passwordStatus, details);
-  for (const p of [status, avatarStatus, usernameStatus, passwordStatus]) p.setAttribute('role','status');
+  editArea.append(editSummary, quota, avatarRow, avatarStatus, contact, usernameForm, details);
+  panel.replaceChildren(identityHeader, editArea, password, passwordStatus);
+  for (const p of [status, avatarStatus, usernameStatus, passwordStatus, quota]) p.setAttribute('role','status');
 
   const ref = (id, ...extra) => doc(db, 'drivers', id, ...extra);
   const avatarRef = (id) => doc(db, 'driverAvatars', id);
   const active = (ticket, account) => ticket === generation && user === account &&
     auth.currentUser?.uid === account?.uid && !!account;
   const notOnline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  const contactForm = contact.querySelector('form');
+  const contactName = contactForm.querySelector('#manageName');
+  const contactPhone = contactForm.querySelector('#managePhone');
+  const contactStatus = contactForm.querySelector('#manageStatus');
+  const contactSave = contactForm.querySelector('button[type="submit"]');
+  function syncQuota() {
+    clearTimeout(quotaTimer);
+    if (!driver) return;
+    const { remaining, resetsAt } = editAllowance(driver);
+    const locked = driver.profileLocked === true;
+    const canEdit = !locked && remaining > 0;
+    quota.textContent = locked ? 'Call Drivers has locked your profile. You can still view your details and reset your password.'
+      : canEdit ? remaining + ' of 3 edits left in this 10-day window.'
+      : 'No edits left. You can edit again after ' + new Date(resetsAt).toLocaleString() + '.';
+    contactName.disabled = contactPhone.disabled = !canEdit;
+    contactSave.disabled = !canEdit || contactBusy;
+    username.disabled = !canEdit;
+    usernameButton.disabled = !canEdit || usernameBusy;
+    avatarInput.disabled = removeAvatar.disabled = saveAvatar.disabled = !canEdit || avatarBusy;
+    home.disabled = current.disabled = masked.disabled = !canEdit;
+    for (const field of [...Object.values(photoInputs), ...Object.values(removeFlags)]) field.disabled = !canEdit;
+    submit.disabled = !canEdit || reviewBusy;
+    if (!locked && resetsAt && resetsAt > Date.now())
+      quotaTimer = setTimeout(syncQuota, Math.min(60000, resetsAt - Date.now() + 10));
+  }
   const sayFailure = (target, e, generic = 'Could not save. Reconnect and try again.') =>
     (target.textContent = e?.code ? generic : e?.message || generic);
   function clearReview() {
     baseline = null;
     form.reset();
     home.value = ''; current.value = '';
-    for (const id of Object.keys(photoHints)) photoHints[id].textContent = '';
+    for (const url of docsUrls) URL.revokeObjectURL(url);
+    docsUrls.clear();
+    for (const id of Object.keys(photoHints)) {
+      photoHints[id].textContent = '';
+      docsImages[id].hidden = true;
+      docsImages[id].removeAttribute('src');
+    }
     masked.required = false; maskedLabel.hidden = true;
     form.hidden = true;
   }
@@ -186,29 +258,43 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
   function close() {
     generation++;
     ++load;
+    clearTimeout(quotaTimer);
     user = null; driver = null;
-    showAvatar(null); clearReview(); details.open = false;
+    showAvatar(null); clearReview(); details.open = editArea.open = false;
     avatarInput.value = ''; username.value = '';
-    for (const el of [status, avatarStatus, usernameStatus, passwordStatus]) el.textContent = '';
-    avatarBusy = usernameBusy = reviewBusy = passwordBusy = false;
-    for (const el of [avatarInput, removeAvatar, usernameButton, submit, password]) el.disabled = false;
+    saveAvatar.hidden = true;
+    contactForm.reset();
+    for (const el of [status, avatarStatus, usernameStatus, passwordStatus, contactStatus]) el.textContent = '';
+    avatarBusy = usernameBusy = reviewBusy = passwordBusy = contactBusy = false;
+    password.disabled = false;
     panel.hidden = true;
   }
   function render(data, account) {
-    if (!account?.emailVerified || !data?.profileComplete || !data?.username ||
-        !['active','approved','pending'].includes(data.status)) {
+    if (!account?.emailVerified || !canEditStatus(data?.status)) {
       if (user) close();
       return;
     }
     const newly = user?.uid !== account.uid;
     if (newly) close();
-    const before = driver?.username;
+    const before = driver;
     user = account; driver = data;
-    panel.hidden = false;
-    if (before && before !== data.username) forgetAlias(before, account.email);
-    if (before !== data.username) username.value = data.username;
-    avatarInitial.textContent = (data.name || data.username).trim().split(/\s+/u).slice(0,2)
+    panel.hidden = contact.hidden = false;
+    if (before?.username && before.username !== data.username) forgetAlias(before.username, account.email);
+    if (!before || before.username !== data.username) username.value = data.username || '';
+    const name = data.name || data.username || 'Your profile';
+    heading.textContent = name;
+    handle.textContent = data.username ? '@' + data.username : 'No username yet';
+    const approved = data.status === 'approved' && data.profileComplete && typeof data.reviewedAt?.toMillis === 'function';
+    badge.textContent = approved ? '✓ CD Driver' : data.profileComplete ? 'Pending review' : 'Guest';
+    badge.classList.toggle('is-approved', !!approved);
+    details.hidden = !data.profileComplete;
+    avatarInitial.textContent = (data.name || data.username || account.email || 'CD').trim().split(/\s+/u).slice(0,2)
       .map((word) => Array.from(word)[0]).join('').toUpperCase();
+    if (!before || before.name !== data.name || before.phone !== data.phone) {
+      contactName.value = data.name || '';
+      contactPhone.value = data.phone || '';
+    }
+    syncQuota();
     if (newly) void loadAvatar(account, generation);
   }
   async function openReview() {
@@ -227,8 +313,14 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
       home.value = baseline.identity?.address || '';
       current.value = baseline.supplemental?.currentAddress || '';
       for (const id of Object.keys(names)) {
-        photoHints[id].textContent = (id in (baseline.identity || {}) || id in (baseline.supplemental || {}))
-          ? 'On file. Choose a photo only if replacing it.' : 'No photo on file.';
+        const bytes = baseline.identity?.[id] || baseline.supplemental?.[id];
+        photoHints[id].textContent = bytes ? 'On file. Choose a photo only if replacing it.' : 'No photo on file.';
+        if (bytes) {
+          const url = URL.createObjectURL(new Blob([bytes.toUint8Array()], { type: 'image/jpeg' }));
+          docsUrls.add(url);
+          docsImages[id].src = url;
+          docsImages[id].hidden = false;
+        }
       }
       form.hidden = false;
       status.textContent = '';
@@ -241,7 +333,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const ticket = generation, account = user, read = load, loaded = baseline;
-    if (!active(ticket, account) || !loaded || reviewBusy) return;
+    if (!active(ticket, account) || !loaded || reviewBusy || submit.disabled) return;
     const sameView = () => active(ticket, account) && details.open && read === load;
     submit.disabled = reviewBusy = true;
     status.textContent = '';
@@ -264,7 +356,9 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
       const id = ref(account.uid,'private','identity'), supp = ref(account.uid,'private','supplemental');
       await runTransaction(db, async (tx) => {
         if (!sameView()) throw Error('Profile changed. Reopen the form.');
-        const [liveId, liveSupp] = await Promise.all([tx.get(id), tx.get(supp)]);
+        const profileRef = ref(account.uid);
+        const [liveId, liveSupp, profile] = await Promise.all([tx.get(id), tx.get(supp), tx.get(profileRef)]);
+        const counter = nextProfileEdit(profile.data(), serverTimestamp);
         const same = (a,b) => (!a && !b) || (!!a && !!b && a.isEqual(b));
         if (!same(liveId.data()?.submittedAt,loaded.identity?.submittedAt) ||
             !same(liveSupp.data()?.updatedAt,loaded.supplemental?.updatedAt))
@@ -272,7 +366,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
         if (!sameView()) throw Error('Profile changed. Reopen the form.');
         tx.set(id, { ...nextIdentity, submittedAt: serverTimestamp() });
         tx.set(supp, { ...nextSupplemental, updatedAt: serverTimestamp() });
-        tx.update(ref(account.uid), { status: 'pending', reviewedAt: deleteField() });
+        tx.update(profileRef, { status: 'pending', reviewedAt: deleteField(), ...counter });
         tx.delete(doc(db,'availability',account.uid));
         tx.delete(doc(db,'locations',account.uid));
       });
@@ -283,13 +377,13 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
     } catch (e) {
       if (sameView()) sayFailure(status,e,'Changes weren’t submitted. Reconnect and try again.');
     } finally {
-      if (active(ticket,account)) submit.disabled = reviewBusy = false;
+      if (active(ticket,account)) { reviewBusy = false; syncQuota(); }
     }
   });
   usernameForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const ticket = generation, account = user;
-    if (!active(ticket, account) || usernameBusy) return;
+    if (!active(ticket, account) || usernameBusy || usernameButton.disabled) return;
     const name = normalizedUsername(username.value), old = driver.username;
     usernameButton.disabled = usernameBusy = true;
     usernameStatus.textContent = '';
@@ -302,12 +396,12 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
         const profile = await tx.get(ref(account.uid));
         if (!active(ticket,account) || profile.data()?.username !== old)
           throw Error('Your username changed. Refresh and try again.');
-        tx.update(ref(account.uid), { username: name });
+        tx.update(ref(account.uid), { username: name, ...nextProfileEdit(profile.data(), serverTimestamp) });
         tx.set(doc(db,'usernames',name), { uid: account.uid });
-        tx.delete(doc(db,'usernames',old));
+        if (old) tx.delete(doc(db,'usernames',old));
       });
       if (active(ticket,account)) {
-        forgetAlias(old,account.email);
+        if (old) forgetAlias(old,account.email);
         const localAlias = rememberAlias(name,account.email);
         usernameStatus.textContent = localAlias ? 'Username saved. Use your email on a new device.'
           : 'Username saved. Use your email to sign in on this device.';
@@ -315,20 +409,23 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
     } catch (e) {
       if (active(ticket,account)) sayFailure(usernameStatus,e,'Username unavailable, or the update could not be saved.');
     } finally {
-      if (active(ticket,account)) usernameButton.disabled = usernameBusy = false;
+      if (active(ticket,account)) { usernameBusy = false; syncQuota(); }
     }
   });
-  avatarInput.addEventListener('change', async () => {
+  avatarInput.addEventListener('change', () => {
+    saveAvatar.hidden = !avatarInput.files?.length;
+  });
+  saveAvatar.addEventListener('click', async () => {
     const ticket = generation, account = user, file = avatarInput.files?.[0];
-    if (!active(ticket,account) || !file || avatarBusy) return;
-    removeAvatar.disabled = avatarInput.disabled = avatarBusy = true;
+    if (!active(ticket,account) || !file || avatarBusy || saveAvatar.disabled) return;
+    saveAvatar.disabled = removeAvatar.disabled = avatarInput.disabled = avatarBusy = true;
     avatarStatus.textContent = 'Preparing photo…';
     ++avatarRevision;
     try {
       if (notOnline()) throw Error('Reconnect to change your profile photo.');
       const bytes = await photo(file,{ avatar: true });
       if (!active(ticket,account)) return;
-      await persistAvatar(db, sdk, avatarRef(account.uid), bytes, () => active(ticket, account));
+      await persistAvatar(db, sdk, ref(account.uid), avatarRef(account.uid), bytes, () => active(ticket, account));
       if (!active(ticket,account)) return;
       showAvatar(bytes);
       avatarStatus.textContent = 'Profile photo updated.';
@@ -337,25 +434,64 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
     } finally {
       if (active(ticket,account)) {
         avatarInput.value = '';
-        removeAvatar.disabled = avatarInput.disabled = avatarBusy = false;
+        saveAvatar.hidden = true;
+        avatarBusy = false;
+        syncQuota();
       }
     }
   });
   removeAvatar.addEventListener('click', async () => {
     const ticket = generation, account = user;
-    if (!active(ticket,account) || avatarBusy) return;
+    if (!active(ticket,account) || avatarBusy || removeAvatar.disabled) return;
     avatarInput.disabled = removeAvatar.disabled = avatarBusy = true;
     ++avatarRevision;
     try {
       if (notOnline()) throw Error('Reconnect to remove your profile photo.');
-      await persistAvatar(db, sdk, avatarRef(account.uid), null, () => active(ticket, account));
+      await persistAvatar(db, sdk, ref(account.uid), avatarRef(account.uid), null, () => active(ticket, account));
       if (!active(ticket,account)) return;
       showAvatar(null);
       avatarStatus.textContent = 'Profile photo removed.';
     } catch(e) {
       if (active(ticket,account)) sayFailure(avatarStatus,e);
     } finally {
-      if (active(ticket,account)) avatarInput.disabled = removeAvatar.disabled = avatarBusy = false;
+      if (active(ticket,account)) { avatarBusy = false; syncQuota(); }
+    }
+  });
+  contactForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const ticket = generation, account = user;
+    if (!active(ticket,account) || contactSave.disabled || contactBusy) return;
+    const name = contactName.value.trim();
+    const phone = contactPhone.value.replace(/[\s-]/g, '');
+    contactBusy = true;
+    syncQuota();
+    contactStatus.textContent = '';
+    try {
+      if (notOnline()) throw Error('Reconnect to update your profile.');
+      if (!name || name.length > 80 || !/^\+?[0-9]{10,15}$/.test(phone))
+        throw Error('Enter a name and a valid mobile number (10–15 digits).');
+      const changed = await runTransaction(db, async (tx) => {
+        const profileRef = ref(account.uid);
+        const record = (await tx.get(profileRef)).data();
+        if (!active(ticket,account)) throw Error('Profile changed. Try again.');
+        if (record?.name === name && record?.phone === phone) return false;
+        tx.update(profileRef, { name, phone, ...nextProfileEdit(record, serverTimestamp) });
+        return true;
+      });
+      if (active(ticket,account)) contactStatus.textContent = changed ? 'Profile saved.' : 'No changes to save.';
+    } catch (error) {
+      if (active(ticket,account)) sayFailure(contactStatus, error);
+    } finally {
+      if (active(ticket,account)) { contactBusy = false; syncQuota(); }
+    }
+  });
+  editArea.addEventListener('toggle', () => {
+    if (!editArea.open) {
+      ++load;
+      details.open = false;
+      clearReview();
+      avatarInput.value = '';
+      saveAvatar.hidden = true;
     }
   });
   password.addEventListener('click', async () => {
@@ -373,5 +509,18 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo }) {
     }
   });
   close();
-  return { render, close };
+  return {
+    render, close,
+    focusUsername() {
+      editArea.open = true;
+      if (username.disabled) editSummary.focus();
+      else username.focus();
+    },
+    onLeave() {
+      editArea.open = false;
+      details.open = false;
+      ++load;
+      clearReview();
+    },
+  };
 }

@@ -149,7 +149,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
     await deny(submit(alice, 1));
     await deny(updateDoc(driver(alice), { status:'approved', reviewedAt:serverTimestamp() }));
     await allow(updateDoc(driver(admin), { status:'approved', reviewedAt:serverTimestamp() }));
-    await allow(updateDoc(driver(alice), { name:'Alice Updated', phone:'9876543211' }));
+    await allow(updateDoc(driver(alice), { name:'Alice Updated', phone:'9876543211', editCount:1,editWindowAt:serverTimestamp() }));
     await deny(updateDoc(driver(alice), { reviewedAt:serverTimestamp() }));
     await allow(getDoc(identity(alice)));
     await allow(getDoc(identity(admin)));
@@ -241,7 +241,7 @@ test('access matrix against isolated Firestore emulator', async (t) => {
       }),
     );
     const adopt = writeBatch(bob);
-    adopt.update(doc(bob, 'drivers/bob'), { username: 'bob' });
+    adopt.update(doc(bob, 'drivers/bob'), { username: 'bob',editCount:1,editWindowAt:serverTimestamp() });
     adopt.set(doc(bob, 'usernames/bob'), { uid: 'bob' });
     await allow(adopt.commit());
     await deny(setDoc(doc(bob, 'locations/bob'), fix));

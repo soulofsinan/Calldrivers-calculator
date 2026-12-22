@@ -1,6 +1,6 @@
-import { doc, getDocFromServer, serverTimestamp, runTransaction } from '../firebase.js?v=2.4.0';
-import { $, element, action, card, show } from '../session.js?v=2.4.0';
-import { enabled, approved, stamp, recent } from '../model.js?v=2.4.0';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, updateDoc } from '../firebase.js?v=2.5.0';
+import { $, element, action, card, show } from '../session.js?v=2.5.0';
+import { enabled, approved, stamp, recent } from '../model.js?v=2.5.0';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}
@@ -8,7 +8,7 @@ export function avatarImage(src,name='Driver'){
   el.setAttribute('aria-hidden','true');return el;
 }
 export const routeFor = (uid) => '#driver/' + encodeURIComponent(uid);
-export const displayName = (d) => d?.name || (d?.username ? '@' + d.username : d?.email) || 'Driver';
+export const displayName = (d) => d?.name || (d?.username ? '@' + d.username : '') || 'Driver';
 
 export function details(db, auth, changeAccess, removeDriver, openChat, modern) {
   let hasDocuments = false, loading = false,
@@ -85,7 +85,6 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
       displayName(d),
       d.username ? '@' + d.username : 'Username not selected',
       d.phone || 'Mobile not provided',
-      d.email,
       'Joined · ' + (d.createdAt ? stamp(d.createdAt) + ' IST' : 'Not recorded'),
       blocked ? 'Blocked' : ready ? 'Ready for trip' : approved(d) ? 'Approved · Off duty or offline' : 'Awaiting review',
     );
@@ -108,10 +107,11 @@ export function details(db, auth, changeAccess, removeDriver, openChat, modern) 
     if (modern && uid !== auth.currentUser.uid) {
       action(item, blocked ? 'Unblock' : 'Block', () => changeAccess(uid, d));
       if (approved(d)) action(item, 'Open private chat', () => openChat(uid));
+      action(item, d.profileLocked?'Unlock profile edits':'Lock profile edits', async()=>{if(confirm((d.profileLocked?'Unlock':'Lock')+' profile editing for this driver?'))await updateDoc(doc(db,'drivers',uid),{profileLocked:!d.profileLocked});});
       action(item, 'Delete driver', () => removeDriver(uid, d));
     }
     if (!modern) {
-      $('identity').textContent = 'Private profiles require the v2.4 Firestore rules.';
+      $('identity').textContent = 'Private profiles require the v2.5 Firestore rules.';
       return;
     }
     const container = $('identity');

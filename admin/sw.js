@@ -1,4 +1,4 @@
-// CD Admin v2.4.0. Always revalidate the application shell.
+// CD Admin v2.5.0. Always revalidate the application shell.
 const root = new URL(self.registration.scope);
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) =>

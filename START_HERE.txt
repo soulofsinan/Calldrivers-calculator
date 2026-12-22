@@ -1,4 +1,4 @@
-Call Drivers v2.4.0
+Call Drivers v2.5.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -98,3 +98,39 @@ v2.4 Driver and Admin account update
 - Test v2.4 security with tests/v24.rules.test.mjs on the demo emulator; no real
   driver identities in development or testing. Real-device permission and layout
   checks should be done on an iPhone/iPad/Android after deployment.
+
+v2.5 Guest accounts, alerts and account management
+- Email verification creates a Guest account, no licence required. Guests can
+  set a username and edit their profile. Use Apply to be a driver to submit
+  the licence, portrait and addresses. Approval changes the badge to CD Driver
+  and unlocks the Calculator, Chat and Ride tabs. Pending accounts can view
+  and edit their Profile only.
+- Profile edits count toward three changes per ten-day window, beginning at
+  the first edit. Count and lock are enforced in Firestore, not only buttons.
+  Password-reset email is not limited. Admin's Lock profile edits blocks all
+  profile writes until unlocked. Original application submission is separate
+  from edit quota. Revised documents re-enter review and stop GPS/duty.
+- Both apps have a WhatsApp-inspired private message UI. In-app popups appear
+  on new incoming messages while signed in; tap Enable chat sound and Enable
+  device alerts to grant sound and browser notification permissions. Initial
+  history does not alert. Native alerts contain no private message text.
+  This is NOT background Web Push: closing/suspending the page can stop
+  messages and sounds until reopening. Full closed-app push needs separately
+  authorized server-side notification delivery and device registration.
+- Admin bottom dock: Drivers (all/ready/offline), Find Drivers, Finance and
+  Profile. The map displays the latest voluntarily shared fix with name/photo;
+  stale fixes still present are grey. Intentionally going off duty, blocking or
+  deleting clears GPS; no last-position history is kept against consent.
+  Driver email addresses are not displayed. Admin profile includes own avatar.
+- In Admin Profile → Admin team, save a seven-day invitation by email and
+  proposed username. Give the recipient the Admin app link; they choose
+  Accept admin invitation, create a password and verify email. Existing email
+  users can sign in with their existing password and verify. Only then does an
+  atomic transaction grant their admin role and consume the invite. No
+  plaintext passwords or role grants from unverified emails. Invitations
+  are not automatically emailed. Only authorized admins can invite/revoke;
+  preexisting/original admins are protected and no admin can remove themselves.
+- Guest/profile data and ID images remain in restricted Firestore. Inbox
+  markers contain message ID, sender role and timestamp, not text or ID data.
+  Do not upload unmasked Aadhaar. Real-phone/app-background notification
+  behavior requires manual testing.

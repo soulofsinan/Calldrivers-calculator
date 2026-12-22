@@ -28,3 +28,43 @@
 }
 .profile-v24-review summary { cursor:pointer; font-weight:650; }
 .profile-v24-review p { font-size:14px; margin:10px 0; line-height:1.4; }
+
+/* Private, photo-forward driver and guest profile. */
+.profile-v25-header {
+  display:flex; flex-wrap:wrap; align-items:center; gap:16px;
+  padding:18px 14px; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  margin-bottom:14px;
+}
+.profile-v25-header .profile-avatar-circle {
+  width:82px; height:82px; flex-basis:82px; position:relative;
+  border:3px solid var(--card-line); background:var(--card); color:var(--card-text);
+}
+.profile-v25-identity { min-width:0; flex:1 1 130px; }
+.profile-v25-identity .profile-v25-name {
+  margin:0 0 4px; line-height:1.12; font-size:clamp(20px,5vw,28px); overflow-wrap:anywhere;
+}
+.profile-v25-handle {
+  margin:0 0 10px; color:var(--muted); font-size:14px; overflow-wrap:anywhere;
+}
+.profile-v25-badge {
+  display:inline-block; padding:5px 9px; border-radius:99px;
+  background:var(--surface); border:1px solid var(--line); font-size:13px; font-weight:650;
+}
+.profile-v25-badge.is-approved {
+  background:var(--card); color:var(--card-text); border-color:var(--card-line);
+}
+.profile-v25-edit {
+  margin:12px 0; border:1px solid var(--line); border-radius:14px;
+  background:var(--surface); padding:0 12px 4px;
+}
+.profile-v25-edit > summary { font-size:16px; font-weight:750; padding:13px 0; }
+.profile-v25-quota { color:var(--card-text); font-size:13px; line-height:1.42; margin:7px 0 14px; }
+.profile-v25-edit #manage { margin:12px 0; }
+.profile-v25-edit > form { margin-top:14px; }
+.profile-v25-document {
+  display:block; max-width:100%; max-height:340px; object-fit:contain; object-position:left;
+  margin:0 0 8px; padding:3px; border:1px solid var(--line); border-radius:8px;
+}
+.profile-v25-edit .profile-v24-review { margin-bottom:12px; }
+#applyDriver { margin-top:12px; }
+#complete { margin-top:22px; }

@@ -18,9 +18,9 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=2.4.0" />
-    <link rel="stylesheet" href="./chat.css?v=2.4.0" />
-    <link rel="stylesheet" href="./driver-management.css?v=2.4.0" />
+    <link rel="stylesheet" href="./styles.css?v=2.5.0" />
+    <link rel="stylesheet" href="./chat.css?v=2.5.0" />
+    <link rel="stylesheet" href="./driver-management.css?v=2.5.0" />
   </head>
   <body>
     <main>
@@ -100,7 +100,7 @@
       <section id="account" class="account">
         <p id="boot">Connecting to Call Drivers…</p>
         <div id="authUI" hidden>
-          <h2 id="loginTitle">Driver login</h2>
+          <h2 id="loginTitle">Sign in to Call Drivers</h2>
           <form id="authForm">
             <label id="identifierLabel" for="email">Username or email</label>
             <input
@@ -120,7 +120,7 @@
               required
             /><button class="primary" id="authSubmit">Sign in</button>
           </form>
-          <button class="flat" id="switchAuth">Create driver account</button
+          <button class="flat" id="switchAuth">Create account</button
           ><button class="flat" id="forgot">Forgot password?</button>
           <p class="small">
             Use email once in each browser or Home Screen app. After setting a username, sign in with it on that device.
@@ -135,72 +135,56 @@
           <button class="flat" id="verifyAgain" hidden>Resend verification email</button
           ><button class="flat" id="refreshAccount" hidden>Refresh account status</button>
         </div>
-        <form id="claim" hidden>
-          <p class="eyebrow">First sign-in</p>
-          <h2>Choose your username</h2>
-          <label for="username">Username</label>
-          <input
-            id="username"
-            minlength="3"
-            maxlength="24"
-            required
-            pattern="[a-zA-Z][a-zA-Z0-9_]{2,23}"
-            autocomplete="username"
-            autocapitalize="none"
-            spellcheck="false"
-            aria-describedby="usernameHelp"
-          />
-          <p id="usernameHelp" class="small">
-            Use 3–24 letters, numbers or underscores, starting with a letter. You can change this later from
-            Profile. On a new device, sign in with your email once to use your username.
-          </p>
-          <button class="primary">Continue</button>
-        </form>
-        <form id="complete" hidden>
-          <p class="eyebrow">Driver registration</p>
-          <h2>Complete your profile</h2>
-          <p class="small" id="contactEmail"></p>
-          <label for="profileName">Full name as shown on your licence</label>
-          <input id="profileName" required maxlength="80" autocomplete="name" />
-          <label for="profilePhone">Mobile number</label>
-          <input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" />
-          <div id="verification">
-            <label for="address">Home / permanent address</label>
-            <input id="address" autocomplete="street-address" minlength="5" maxlength="400" required />
-            <h3>Photos</h3>
-            <p class="small">
-              Choose clear photos with all four corners of each licence side visible. These are stored in
-              your private profile for identity checks by Call Drivers administrators.
-            </p>
-            <div class="photoGrid">
-              <label
-                >Portrait<input id="portrait" type="file" accept="image/*" required /><img
-                  hidden
-                  alt="Portrait preview"
-              /></label>
-              <label
-                >Licence front<input id="front" type="file" accept="image/*" required /><img
-                  hidden
-                  alt="Front preview"
-              /></label>
-              <label
-                >Licence back<input id="back" type="file" accept="image/*" required /><img
-                  hidden
-                  alt="Back preview"
-              /></label>
-            </div>
-          </div>
-          <button class="primary">Submit for approval</button>
-          <p id="uploadStatus" class="small" role="status"></p>
-          <p class="small">The calculator and private chat unlock after an admin inspects all three photos and approves you.</p>
-        </form>
         <p id="accountError" role="status" class="small"></p>
       </section>
       <section id="driverWorkspace" aria-label="Driver workspace" hidden>
+        <section id="chatAlerts" aria-label="Chat notifications" hidden></section>
         <section id="panel-profile" class="driver-panel" role="tabpanel" aria-labelledby="tab-profile" tabindex="0" hidden>
           <h2 class="panel-title">Profile</h2>
           <div id="profileSession"></div>
           <section id="managedProfileV24" hidden></section>
+          <p id="applicationHint" class="small" role="status" hidden></p>
+          <button id="applyDriver" type="button" class="primary" hidden>Apply to be a driver</button>
+          <form id="complete" hidden>
+            <p class="eyebrow">Driver registration</p>
+            <h2>Complete your profile</h2>
+            <p class="small" id="contactEmail"></p>
+            <label for="profileName">Full name as shown on your licence</label>
+            <input id="profileName" required maxlength="80" autocomplete="name" />
+            <label for="profilePhone">Mobile number</label>
+            <input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" />
+            <div id="verification">
+              <label for="address">Home / permanent address</label>
+              <input id="address" autocomplete="street-address" minlength="5" maxlength="400" required />
+              <h3>Photos</h3>
+              <p class="small">
+                Choose clear photos with all four corners of each licence side visible. These are stored in
+                your private profile for identity checks by Call Drivers administrators.
+              </p>
+              <div class="photoGrid">
+                <label
+                  >Portrait<input id="portrait" type="file" accept="image/*" required /><img
+                    hidden
+                    alt="Portrait preview"
+                /></label>
+                <label
+                  >Licence front<input id="front" type="file" accept="image/*" required /><img
+                    hidden
+                    alt="Front preview"
+                /></label>
+                <label
+                  >Licence back<input id="back" type="file" accept="image/*" required /><img
+                    hidden
+                    alt="Back preview"
+                /></label>
+              </div>
+            </div>
+            <button class="primary">Submit for approval</button>
+            <button id="cancelApplication" class="flat" type="button">Cancel application</button>
+            <p id="uploadStatus" class="small" role="status"></p>
+            <p class="small">The calculator and private chat unlock after an admin inspects all three photos and approves you.</p>
+          </form>
+
           <details id="manage" class="details" hidden>
             <summary>Manage profile</summary>
             <form id="manageProfile">
@@ -322,10 +306,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v2.4.0</footer>
+      <footer class="version-footer">v2.5.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=2.4.0').catch(
+      import('./accounts.js?v=2.5.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

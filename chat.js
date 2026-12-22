@@ -24,6 +24,13 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
   const { collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp } = sdk;
   if (!['driver', 'admin'].includes(role)) throw new TypeError('Invalid chat role');
   const title = node(container, 'h2', '', 'chat-title');
+  const header = node(container,'header',null,'chat-header');
+  const badge = node(container,'span','CD','chat-avatar');
+  badge.setAttribute('aria-hidden','true');
+  const headingText = node(container,'div',null,'chat-heading-text');
+  const subtitle = node(container,'p','Private conversation','chat-subtitle');
+  headingText.append(title,subtitle);
+  header.append(badge,headingText);
   const transcript = node(container, 'ol', '', 'chat-transcript');
   transcript.setAttribute('aria-label', 'Latest 50 messages');
   const status = node(container, 'p', '', 'chat-status');
@@ -32,6 +39,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
   const label = node(container, 'label', 'Message', 'chat-label');
   const input = node(container, 'textarea', null, 'chat-input');
   input.required = true;
+  input.placeholder = 'Type a message';
   input.maxLength = MESSAGE_LIMIT;
   input.rows = 2;
   const send = node(container, 'button', 'Send', 'chat-send');
@@ -39,7 +47,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
   label.append(input);
   form.append(label, send);
   container.classList.add('driver-chat');
-  container.replaceChildren(title, transcript, status, form);
+  container.replaceChildren(header, transcript, status, form);
   let opened = null, stop = null, about = '';
   let disposed = false;
 
@@ -50,6 +58,9 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
     const valid = !!opened && auth.currentUser?.uid === opened.self;
     const allowed = valid && opened.verified && online() &&
       (role === 'driver' || opened.ready);
+    subtitle.textContent = role === 'admin' && valid
+      ? (opened.ready ? 'Ready for a trip · Private chat' : 'Off duty · Private chat')
+      : 'Private conversation';
     input.disabled = !allowed || !!opened?.sending;
     send.disabled = input.disabled;
     status.textContent = !valid ? '' :
@@ -64,6 +75,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
     transcript.replaceChildren();
     input.value = '';
     title.textContent = '';
+    badge.textContent = 'CD';
     about = '';
     container.hidden = true;
     sync();
@@ -84,6 +96,7 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
     const messages = collection(db, 'driverChats', uid, 'messages');
     const thread = opened = { uid, self, ready, messages, verified: false, feedback: '', sending: false };
     title.textContent = role === 'admin' ? 'Chat with ' + (name || 'driver') : 'Chat with Admin';
+    if (role === 'admin' && name.trim()) badge.textContent = Array.from(name.trim())[0].toUpperCase();
     about = copy.loading;
     container.hidden = false;
     sync();
@@ -149,6 +162,9 @@ export function mountChat(container, { db, auth, sdk, role, network = window }) 
         if (opened !== thread || auth.currentUser?.uid !== thread.self ||
             (role === 'admin' && !thread.ready)) throw Error('Thread changed');
         tx.set(ref, { senderUid: thread.self, role, text, createdAt: serverTimestamp() });
+        tx.set(doc(db,'chatInbox',thread.uid), {
+          messageId: ref.id, senderRole: role, updatedAt: serverTimestamp(),
+        });
       });
       if (opened === thread) input.value = '';
     } catch (error) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildReview, forgetAlias, rememberAlias, normalizedUsername, normalizeAddress, validAddress, persistAvatar } from '../driver-management.js';
+import { buildReview, forgetAlias, rememberAlias, normalizedUsername, normalizeAddress, validAddress, persistAvatar, editAllowance, nextProfileEdit, EDIT_WINDOW_MS } from '../driver-management.js';
 
 const identity = { address: '12 Home Road', portrait: 'portrait', front: 'front', back: 'back' };
 const supplemental = { currentAddress: '4 Current Lane', licenceSheet: 'sheet', aadhaarMasked: 'masked' };
@@ -45,6 +45,8 @@ test('avatar save and remove return a Firebase-compatible async transaction', as
     serverTimestamp: () => 'timestamp',
     runTransaction(_, callback) {
       const result = callback({
+        get: async () => ({ data: () => ({ status: 'guest' }) }),
+        update: (ref, value) => writes.push(['update', ref, value]),
         set: (ref, value) => writes.push(['set', ref, value]),
         delete: (ref) => writes.push(['delete', ref]),
       });
@@ -52,8 +54,21 @@ test('avatar save and remove return a Firebase-compatible async transaction', as
       return result;
     },
   };
-  await persistAvatar({}, sdk, 'uid', 'bytes', () => true);
-  await persistAvatar({}, sdk, 'uid', null, () => true);
-  await assert.rejects(persistAvatar({}, sdk, 'uid', 'bytes', () => false), /Profile changed/);
-  assert.deepEqual(writes,[['set','uid',{photo:'bytes',updatedAt:'timestamp'}],['delete','uid']]);
+  await persistAvatar({}, sdk, 'driver', 'uid', 'bytes', () => true);
+  await persistAvatar({}, sdk, 'driver', 'uid', null, () => true);
+  await assert.rejects(persistAvatar({}, sdk, 'driver', 'uid', 'bytes', () => false), /Profile changed/);
+  const quota = { editCount: 1, editWindowAt: 'timestamp' };
+  assert.deepEqual(writes,[['update','driver',quota],['set','uid',{photo:'bytes',updatedAt:'timestamp'}],['update','driver',quota],['delete','uid']]);
+});
+
+test('profile edits reset after 10 days, do not extend the window, and obey locks', () => {
+  const ms = 1000, start = { toMillis: () => ms }, stamp = () => 'fresh';
+  const data = { status: 'guest', editCount: 2, editWindowAt: start };
+  assert.deepEqual(nextProfileEdit(data, stamp, ms + 1000), { editCount: 3, editWindowAt: start });
+  assert.equal(editAllowance({ ...data, editCount: 3 }, ms + EDIT_WINDOW_MS - 1).remaining, 0);
+  assert.throws(() => nextProfileEdit({ ...data, editCount: 3 }, stamp, ms + 1000), /cooldown/);
+  assert.deepEqual(nextProfileEdit({ ...data, editCount: 3 }, stamp, ms + EDIT_WINDOW_MS),
+    { editCount: 1, editWindowAt: 'fresh' });
+  assert.throws(() => nextProfileEdit({ ...data, profileLocked: true }, stamp, ms), /locked/);
+  assert.throws(() => nextProfileEdit({ ...data, status: 'blocked' }, stamp, ms), /unavailable/);
 });

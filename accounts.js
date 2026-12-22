@@ -1,7 +1,8 @@
-import { driverNavigation } from './navigation.js?v=2.4.0';
-import { mountChat } from './chat.js?v=2.4.0';
-import { saveNumbered } from './numbered.js?v=2.4.0';
-import './calculator.js?v=2.4.0';
+import { driverNavigation } from './navigation.js?v=2.5.0';
+import { mountChatNotifications } from './chat-notifications.js?v=2.5.0';
+import { mountChat } from './chat.js?v=2.5.0';
+import { saveNumbered } from './numbered.js?v=2.5.0';
+import './calculator.js?v=2.5.0';
 import {
   connect,
   supportsProfiles,
@@ -17,11 +18,11 @@ import {
   where,
   onSnapshot,
   serverTimestamp,
-} from './firebase.js?v=2.4.0';
-import { $, show, setup, message, attempt, card } from './session.js?v=2.4.0';
-import { money, total, stamp, reference, enabled } from './model.js?v=2.4.0';
-import { locationSharing } from './location.js?v=2.4.0';
-import { onboarding, resolveEmail } from './profile.js?v=2.4.0';
+} from './firebase.js?v=2.5.0';
+import { $, show, setup, message, attempt, card } from './session.js?v=2.5.0';
+import { money, total, stamp, reference, enabled } from './model.js?v=2.5.0';
+import { locationSharing } from './location.js?v=2.5.0';
+import { onboarding, resolveEmail } from './profile.js?v=2.5.0';
 
 const { auth, db } = connect('CD Drivers');
 const chat = mountChat($('driverChat'), {db,auth,role:'driver',sdk:{collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp}});
@@ -29,9 +30,14 @@ const gps = locationSharing(db, auth);
 const profile = onboarding(db, auth);
 const navigation = driverNavigation($('driverWorkspace'), (page, previous) => {
   if (previous === 'chat') chat.close();
+  if (previous === 'profile') profile.onLeave();
   if (page === 'chat' && active) chat.open(auth.currentUser.uid);
   show('reset', active && page === 'finance');
   history();
+});
+const alerts = mountChatNotifications($('chatAlerts'), {
+  db, auth, role: 'driver', sdk: { collection, doc, onSnapshot },
+  onOpen: () => navigation.select('chat'),
 });
 let signature,
   versionCheck = 0,
@@ -44,9 +50,9 @@ function mode(register) {
   $('email').type = register ? 'email' : 'text';
   $('email').value = '';
   $('email').autocomplete = register ? 'email' : 'username';
-  $('loginTitle').textContent = register ? 'Driver registration' : 'Driver login';
+  $('loginTitle').textContent = register ? 'Create a Call Drivers account' : 'Sign in to Call Drivers';
   $('authSubmit').textContent = register ? 'Register' : 'Sign in';
-  $('switchAuth').textContent = register ? 'Already registered? Sign in' : 'Create driver account';
+  $('switchAuth').textContent = register ? 'Already registered? Sign in' : 'Create account';
   $('password').autocomplete = register ? 'new-password' : 'current-password';
   $('password').minLength = register ? 8 : 1;
   message('');
@@ -103,11 +109,13 @@ function access(allowed, pending = false) {
   navigation.show(active ? 'approved' : pending ? 'pending' : 'off');
   if (!active) {
     chat.close();
+    alerts.close();
     gps.end();
     window.cdReset();
     $('past').open = false;
   } else {
     gps.open();
+    alerts.open(auth.currentUser.uid);
   }
   syncSend();
 }
@@ -127,6 +135,24 @@ async function open(user) {
     return;
   }
   if (check !== versionCheck || user !== auth.currentUser) return;
+  if (modern) {
+    try {
+      const ref = doc(db, 'drivers', user.uid);
+      const exists = (await getDocFromServer(ref)).exists();
+      if (!exists && check === versionCheck && user === auth.currentUser) {
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (check !== versionCheck || user !== auth.currentUser || snap.exists()) return;
+          tx.set(ref, { email: user.email, status: 'guest', createdAt: serverTimestamp() });
+        });
+      }
+    } catch {
+      if (check === versionCheck && user === auth.currentUser)
+        message('Could not open your Call Drivers account. Reconnect and refresh to try again.');
+      return;
+    }
+  }
+  if (check !== versionCheck || user !== auth.currentUser) return;
 
   let lastProfile;
   unsubscribe = onSnapshot(
@@ -140,7 +166,7 @@ async function open(user) {
       message('');
       signature = snap.data()?.username ? '@' + snap.data().username : snap.data()?.name;
       const data = snap.data();
-      access(profile.render(data, user, modern), modern && data?.profileComplete === true && enabled(data.status));
+      access(profile.render(data, user, modern), modern && !!data && (data.status === 'guest' || enabled(data.status)));
     },
     (e) => {
       profile.close();

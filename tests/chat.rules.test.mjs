@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { assertFails as deny, assertSucceeds as allow, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
-  collection, deleteDoc, doc, getDocsFromServer, limit, orderBy, query,
+  collection, deleteDoc, doc, getDocsFromServer, limit, orderBy, query, getDocFromServer,
   runTransaction, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc,
 } from 'firebase/firestore';
 
@@ -42,16 +42,32 @@ test('private driver chat security and duty gates', async (t) => {
   });
   const txSend = (store, to, senderUid, role, rest) => {
     const ref = doc(collection(store, 'driverChats', to, 'messages'));
-    return runTransaction(store, async (tx) => tx.set(ref, {
-      senderUid, role, text: 'Hi', createdAt: serverTimestamp(), ...rest,
-    })).then(() => ref.id);
+    return runTransaction(store, async (tx) => {
+      tx.set(ref, {senderUid,role,text:'Hi',createdAt:serverTimestamp(),...rest});
+      tx.set(doc(store,'chatInbox',to), {messageId:ref.id,senderRole:role,updatedAt:serverTimestamp()});
+    }).then(() => ref.id);
   };
   const path = (store, uid, id) => doc(store, 'driverChats', uid, 'messages', id);
   const transcript = (store, uid) => getDocsFromServer(
     query(collection(store, 'driverChats', uid, 'messages'), orderBy('createdAt', 'desc'), limit(50)),
   );
   const sent = await allow(txSend(admin, 'alice', 'ops', 'admin'));
-  await allow(txSend(alice, 'alice', 'alice', 'driver'));
+  const aliceSent = await allow(txSend(alice, 'alice', 'alice', 'driver'));
+  const inbox = (store, uid) => doc(store,'chatInbox',uid);
+  assert.equal((await allow(getDocFromServer(inbox(alice,'alice')))).data().messageId, aliceSent);
+  await allow(getDocsFromServer(collection(admin,'chatInbox')));
+  await deny(getDocFromServer(inbox(bob,'alice')));
+  await deny(getDocsFromServer(collection(alice,'chatInbox')));
+  await deny(setDoc(inbox(alice,'alice'),{messageId:aliceSent,senderRole:'driver',updatedAt:serverTimestamp()}));
+  await deny(setDoc(path(alice,'alice','no-inbox'), {
+    senderUid:'alice',role:'driver',text:'Missing atomic marker',createdAt:serverTimestamp(),
+  }));
+  await deny(runTransaction(alice, async (tx)=>{
+    tx.set(path(alice,'alice','wrong-marker'),{
+      senderUid:'alice',role:'driver',text:'Mismatched marker',createdAt:serverTimestamp(),
+    });
+    tx.set(inbox(alice,'alice'),{messageId:'wrong-marker',senderRole:'admin',updatedAt:serverTimestamp()});
+  }));
   assert.equal((await allow(transcript(alice, 'alice'))).size, 2);
   await deny(transcript(bob, 'alice'));
   await deny(transcript(impostor, 'alice'));

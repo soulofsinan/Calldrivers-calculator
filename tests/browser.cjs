@@ -33,11 +33,11 @@ const server = http.createServer((req, res) => {
       .replaceAll('call-drivers-app', 'demo-cd')
       .replace(
         /return\s*\{\s*auth,\s*db\s*:\s*getFirestore\(app\)\s*,?\s*\}/,
-        `const db=getFirestore(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8787);return {auth,db}`,
+        `const db=initializeFirestore(app,{experimentalForceLongPolling:true});connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8787);return {auth,db}`,
       );
     if (!body.includes('connectAuthEmulator')) throw Error('Configuration mismatch');
     body +=
-      "\nimport {connectAuthEmulator} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';import {connectFirestoreEmulator} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';";
+      "\nimport {connectAuthEmulator} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';import {initializeFirestore,connectFirestoreEmulator} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';";
   }
   res.end(body);
 });
@@ -122,12 +122,17 @@ async function main() {
     await verify(email);
     await p.click('#refreshAccount');
     await request(db+'usernames/alice',{fields:{uid:{stringValue:'test-reservation'}}},'PATCH');
-    await p.fill('#username', 'Alice');
-    await p.click('#claim button');
+    await p.waitForSelector('#panel-profile');
+    assert.ok(!(await p.isVisible('#calculator')));
+    await p.locator('.profile-v25-edit > summary').click();
+    await p.fill('#profileUsername', 'Alice');
+    await p.getByRole('button',{name:'Save username'}).click();
     await p.getByText(/Username unavailable/).waitFor();
     const username = 'dia' + run;
-    await p.fill('#username', username);
-    await p.click('#claim button');
+    await p.fill('#profileUsername', username);
+    await p.getByRole('button',{name:'Save username'}).click();
+    await p.getByText(/Username saved/).waitFor();
+    await p.click('#applyDriver');
     await p.fill('#profileName', 'Dia Thomas');
     await p.fill('#profilePhone', '9876543210');
     await p.fill('#address', '123 Sample Street, Kochi');
@@ -135,8 +140,8 @@ async function main() {
     for (const key of ['portrait', 'front', 'back']) await p.setInputFiles('#' + key, 'icon-512.png');
     if (process.env.CD_TEST_CACHE)
       await p.screenshot({ path: process.env.CD_TEST_CACHE + '/onboarding.png', fullPage: true });
-    await p.click('#complete button');
-    await p.getByText(/Awaiting admin inspection/).waitFor();
+    await p.locator('#complete button[type=submit],#complete button.primary').first().click();
+    await p.getByText(/Awaiting admin approval/).waitFor();
     assert.ok(!(await p.isVisible('#calculator')));
     assert.ok(!(await p.isVisible('#driverChat')));
     await a.goto(src + 'admin/');
@@ -170,6 +175,7 @@ async function main() {
     await a.getByRole('button',{name:'Approve driver',exact:true}).click();
     await p.waitForSelector('#calculator');
     await p.click('#tab-profile');
+    await p.locator('.profile-v25-edit > summary').click();
     await p.click('#manage summary');
     await p.fill('#managePhone','9876543211');
     await p.getByRole('button',{name:'Save profile'}).click();
@@ -181,16 +187,18 @@ async function main() {
     await a.getByRole('button',{name:'Open private chat'}).click();
     await a.locator('#driverChat textarea').fill('Synthetic admin message');
     await a.locator('#driverChat button').click();
+    await p.getByText('New private message from Admin.').waitFor();
     await p.click('#tab-chat');
     await p.locator('#driverChat').getByText('Synthetic admin message').waitFor();
     await p.locator('#driverChat textarea').fill('Synthetic driver reply');
     await p.locator('#driverChat button').click();
+    await a.getByText('New private driver message.').waitFor();
     await a.locator('#driverChat').getByText('Synthetic driver reply').waitFor();
     await p.evaluate(() => (navigator.geolocation.getCurrentPosition = (_, fail) => fail({ code: 1 })));
     await p.click('#tab-ride');
     await p.click('#gpsEnable');
     await p.click('#consent [value="allow"]');
-    await p.getByText(/Check your phone and browser location settings/).first().waitFor();
+    await p.getByText(/Turn on Location Services/).first().waitFor();
     await p.reload();
     await p.waitForSelector('#calculator');
     await p.click('#tab-ride');
@@ -246,7 +254,9 @@ async function main() {
     assert.equal(await a.locator('#records .record').count(), 0);
     await a.fill('#search', username);
     await a.locator('#drivers .badge').filter({hasText:'Ready for trip'}).waitFor();
-    await a.waitForSelector('#map .leaflet-interactive');
+    await a.locator('#adminDock a[href="#find"]').click();
+    await a.waitForSelector('#map .driver-pin');
+    await a.locator('#adminDock a[href="#drivers"]').click();
     if (process.env.CD_TEST_CACHE)
       await a.screenshot({ path: process.env.CD_TEST_CACHE + '/admin.png', fullPage: true });
     await a.locator('#drivers .driverLink').click();
@@ -284,6 +294,10 @@ async function main() {
     await a.click('#backHistory');
     await a.waitForSelector('#contact');
     console.log('Separate dashboard and driver history, payment dates and Excel OK');
+    await a.getByRole('button',{name:'Lock profile edits'}).click();
+    await p.click('#tab-profile');
+    await p.getByText(/locked/i).first().waitFor();
+    await a.getByRole('button',{name:'Unlock profile edits'}).click();
     await a.locator('#contact').getByText('Block', { exact: true }).click();
     await p.getByText(/Account blocked/).waitFor();
     await a.locator('#contact').getByText('Unblock', { exact: true }).click();

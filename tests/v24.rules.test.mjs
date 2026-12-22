@@ -22,13 +22,13 @@ test('v2.4 profiles, avatars and private documents',async(t)=>{
     }
   });
   const ref=(d,uid='alice')=>doc(d,'drivers',uid), priv=(d,key,uid='alice')=>doc(d,'drivers',uid,'private',key), avatar=(d,uid='alice')=>doc(d,'driverAvatars',uid);
-  const rename=(d,uid,old,next,admin=false)=>{
+  const rename=async(d,uid,old,next,admin=false)=>{
     const index=admin?'adminUsernames':'usernames', target=admin?'adminProfiles':'drivers', b=writeBatch(d);
-    b.set(doc(d,index,next),{uid}); if(admin)b.set(doc(d,target,uid),{username:next});else b.update(doc(d,target,uid),{username:next});
+    b.set(doc(d,index,next),{uid}); if(admin)b.set(doc(d,target,uid),{username:next});else {const profile=(await getDoc(doc(d,target,uid))).data();b.update(doc(d,target,uid),{username:next,editCount:(profile?.editCount||0)+1,editWindowAt:profile?.editWindowAt||serverTimestamp()});}
     if(old)b.delete(doc(d,index,old));return b.commit();
   };
   await t.test('private ownership and editable avatars',async()=>{
-    await allow(setDoc(avatar(alice),photo));
+    const save=writeBatch(alice);save.set(avatar(alice),photo);save.update(ref(alice),{editCount:1,editWindowAt:serverTimestamp()});await allow(save.commit());
     await deny(setDoc(avatar(bob),photo));
     await deny(setDoc(avatar(alice),{...photo,photo:Bytes.fromUint8Array(new Uint8Array(65537))}));
     await deny(getDoc(avatar(anon))); await deny(getDoc(avatar(bob))); await allow(getDoc(avatar(ops)));
@@ -45,16 +45,17 @@ test('v2.4 profiles, avatars and private documents',async(t)=>{
     await deny(rename(ops2,'ops2',null,'dispatch',true));
     await allow(rename(ops,'ops','dispatch','dispatch2',true));
     await allow(getDoc(doc(ops,'adminProfiles','ops')));
-    await deny(getDoc(doc(ops2,'adminProfiles','ops')));
+    await allow(getDoc(doc(ops2,'adminProfiles','ops')));
     await deny(getDoc(doc(ops,'adminUsernames','dispatch2')));
   });
   await t.test('document edits require review and clear duty',async()=>{
     await allow(setDoc(doc(alice,'availability','alice'),{updatedAt:serverTimestamp()}));
     await deny(setDoc(priv(alice,'supplemental'),extra));
     await deny(updateDoc(priv(alice,'identity'),{address:'Changed address',submittedAt:serverTimestamp()}));
+    const window=(await getDoc(ref(alice))).data().editWindowAt;
     function revise(value,dropDuty=true){
       const b=writeBatch(alice);
-      b.set(priv(alice,'supplemental'),value);b.set(priv(alice,'identity'),identity);b.update(ref(alice),{status:'pending',reviewedAt:deleteField()});
+      b.set(priv(alice,'supplemental'),value);b.set(priv(alice,'identity'),identity);b.update(ref(alice),{status:'pending',reviewedAt:deleteField(),editCount:3,editWindowAt:window});
       if(dropDuty){b.delete(doc(alice,'availability','alice'));b.delete(doc(alice,'locations','alice'));}return b.commit();
     }
     await deny(revise(extra,false)); await deny(revise({...extra,aadhaarMasked:'full-text-id'}));

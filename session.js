@@ -5,7 +5,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=2.4.0';
+} from './firebase.js?v=2.5.0';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);
@@ -37,7 +37,7 @@ export function action(parent, label, fn) {
   b.onclick = () => attempt(b, fn);
   parent.append(b);
 }
-export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey }) {
+export function setup(auth, { register, resolveEmail, open, close, beforeLogout, themeKey, displaySessionName }) {
   const root = document.documentElement,
     theme = $('theme');
   function applyTheme(mode) {
@@ -66,7 +66,7 @@ export function setup(auth, { register, resolveEmail, open, close, beforeLogout,
       $('sessionName').textContent = '';
       return;
     }
-    $('sessionName').textContent = user.email;
+    $('sessionName').textContent = displaySessionName?.(user) ?? user.email;
     show('verifyAgain', !user.emailVerified);
     show('refreshAccount', true);
     $('accountState').textContent = user.emailVerified

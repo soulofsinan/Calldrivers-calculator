@@ -31,6 +31,6 @@ for (const [path, name] of [
     }
     check(new URL('index.html', app));
     check(new URL('sw.js', app));
-    assert.ok(seen.has(new URL('firebase.js?v=2.4.0', root).href));
+    assert.ok(seen.has(new URL('firebase.js?v=2.5.0', root).href));
   });
 }

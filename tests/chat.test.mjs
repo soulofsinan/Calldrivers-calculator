@@ -26,7 +26,12 @@ function fixture(role) {
   let failSend;
   const sdk = {
     collection: (database, ...path) => path,
-    doc: (path) => [...path, 'message-id'],
+    doc: (first, ...parts) => {
+      if (parts.length) return parts;
+      const ref = [...first,'message-id'];
+      ref.id = 'message-id';
+      return ref;
+    },
     limit: (n) => n,
     orderBy: (...order) => order,
     query: (path, order, count) => ({ path, order, count }),
@@ -77,8 +82,11 @@ test('driver can only open its own chat; cache alone cannot open sending', async
   f.snapshot(s);
   await f.submit('  Off duty, but I can reply  ');
   assert.deepEqual(f.writes, [{
-    path: ['driverChats', 'driver-a', 'messages', 'message-id'],
+    path: Object.assign(['driverChats', 'driver-a', 'messages', 'message-id'], {id:'message-id'}),
     data: { senderUid: 'driver-a', role: 'driver', text: 'Off duty, but I can reply', createdAt: 'server-timestamp' },
+  },{
+    path:['chatInbox','driver-a'],
+    data:{messageId:'message-id',senderRole:'driver',updatedAt:'server-timestamp'},
   }]);
   assert.equal(f.input.value, '');
   f.chat.close();
@@ -102,11 +110,13 @@ test('admin messages only the selected ready driver and drops old thread callbac
   assert.equal(a.stopped, true);
   f.snapshot(b);
   await f.submit('trip available');
-  assert.deepEqual(f.writes[0].path, ['driverChats', 'driver-b', 'messages', 'message-id']);
+  assert.deepEqual([...f.writes[0].path], ['driverChats', 'driver-b', 'messages', 'message-id']);
+  assert.deepEqual(f.writes[1].path,['chatInbox','driver-b']);
+  assert.equal(f.writes[1].data.senderRole,'admin');
   assert.equal(f.writes[0].data.role, 'admin');
   f.chat.setReady(false);
   await f.submit('driver went off duty');
-  assert.equal(f.writes.length, 1);
+  assert.equal(f.writes.length, 2);
   f.chat.dispose();
   assert.equal(b.stopped, true);
   f.chat.open('driver-b', { ready: true });

@@ -42,6 +42,9 @@ export function driverNavigation(workspace, onChange) {
 
   return {
     get current() { return current; },
+    select(next) {
+      if (mode === 'approved' && pages.includes(next)) select(next);
+    },
     show(nextMode) {
       if (mode === nextMode) return;
       mode = nextMode;

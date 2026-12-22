@@ -18,7 +18,7 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=2.4.0" />
+    <link rel="stylesheet" href="../styles.css?v=2.5.0" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -31,8 +31,8 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=2.4.0" />
-    <link rel="stylesheet" href="../chat.css?v=2.4.0" />
+    <link rel="stylesheet" href="./admin.css?v=2.5.0" />
+    <link rel="stylesheet" href="../chat.css?v=2.5.0" />
   </head>
   <body>
     <main>
@@ -90,7 +90,7 @@
               required
             /><button class="primary" id="authSubmit">Sign in</button>
           </form>
-          <button class="flat" id="forgot">Forgot password?</button>
+          <button class="flat" id="forgot">Forgot password?</button><button type="button" class="flat" id="adminAcceptInvite">Accept admin invitation</button>
         </div>
         <div id="sessionUI" hidden>
           <div class="session">
@@ -102,11 +102,16 @@
         </div>
         <p id="accountError" role="status" class="small"></p>
       </section>
-      <details id="adminAccountSettings" class="account" hidden><summary>Manage admin account</summary>
+      <details id="adminAccountSettings" class="account" hidden><summary>Manage admin account</summary><img id="adminPhotoPreview" class="driver-avatar" alt="Admin profile photo" hidden><label>Profile photo <input id="adminPhotoFile" type="file" accept="image/*"></label>
 <form id="adminUsernameForm"><label for="adminUsername">Username</label><input id="adminUsername" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"/><button type="submit">Save username</button></form>
 <p class="small">Use your email and strong password on a new device. This browser remembers your username.</p>
 <button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p></details>
-<div id="dashboard" hidden>
+<section id="adminTeam" class="account" hidden><h2>Admin team</h2><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></section>
+<div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages">
+<a href="#drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Drivers</span></a>
+<a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Find Drivers</span></a>
+<a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8m-8 5h8m-8 5h4"/></svg><span>Finance</span></a>
+<a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Profile</span></a></nav>
         <div id="overview">
           <div class="section-title" id="overviewNav">
             <h2>Overview</h2>
@@ -122,10 +127,10 @@
           </section>
           <div class="stats" id="stats"></div>
           <div class="columns">
-            <section class="panel">
+            <section class="panel" id="findPanel" hidden>
               <div class="section-title">
-                <h2>Location map</h2>
-                <span class="small">Last 5 minutes</span>
+                <h2>Find Drivers</h2>
+                <span class="small">Live and last shared locations</span>
               </div>
               <div id="map" aria-label="Recent driver locations"></div>
               <p id="mapStatus" class="small" role="status"></p>
@@ -138,7 +143,7 @@
                 aria-label="Find by name, username or mobile"
                 placeholder="Search name, username or mobile"
               />
-              <div id="drivers"></div>
+              <label>Availability <select id="driverReadiness"><option value="all">All drivers</option><option value="ready">Ready for trip</option><option value="offline">Offline</option></select></label><div id="drivers"></div>
             </section>
           </div>
         </div>
@@ -180,10 +185,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v2.4.0</footer>
+      <footer class="version-footer">v2.5.0</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=2.4.0').catch(
+      import('./dashboard.js?v=2.5.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

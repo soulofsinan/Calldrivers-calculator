@@ -1,9 +1,11 @@
-import {adminAccount,adminEmail} from './account.js?v=2.4.0';
-import { mountChat } from '../chat.js?v=2.4.0';
-import { workbook } from './excel.js?v=2.4.0';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=2.4.0';
+import { mountChatNotifications } from '../chat-notifications.js?v=2.5.0';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=2.5.0';
+import { mountChat } from '../chat.js?v=2.5.0';
+import { workbook } from './excel.js?v=2.5.0';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=2.5.0';
 import {
   connect,
+  createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer,
   supportsProfiles,
   doc,
   collection,
@@ -17,8 +19,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,
-} from '../firebase.js?v=2.4.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=2.4.0';
+} from '../firebase.js?v=2.5.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=2.5.0';
 import {
   money,
   total,
@@ -29,7 +31,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=2.4.0';
+} from '../model.js?v=2.5.0';
 
 const { auth, db } = connect('CD Admin');
 let roleStop,
@@ -42,7 +44,10 @@ function close() {
   dispose = null;
   show('dashboard', false);
 }
-function open(user) {
+async function open(user) {
+  const token=++generation;
+  try{await acceptAdminInvite(db,user);}catch(error){if(generation===token)message(error.message||error.code);}
+  if(generation!==token||auth.currentUser!==user)return;
   roleStop = onSnapshot(
     doc(db, 'admins', user.uid),
     { includeMetadataChanges: true },
@@ -64,7 +69,7 @@ function open(user) {
         if (token !== generation || auth.currentUser !== user) return;
         $('accountState').textContent = modern
           ? ''
-          : 'Publish the v2.4 Firestore rules and reload to enable review, presence and private chat.';
+          : 'Publish the v2.5 Firestore rules and reload to enable review, presence and private chat.';
         $('basis').querySelector('[value="paidAt"]').disabled = !modern;
         show('refreshAccount', false);
         show('dashboard', true);
@@ -77,10 +82,12 @@ function open(user) {
     },
   );
 }
-setup(auth, { open, close, resolveEmail:adminEmail, themeKey: 'cd-admin-theme' });
+setup(auth, { open, close, resolveEmail:adminEmail, displaySessionName:()=> 'Administrator', register:async(email,password)=>{if(password.length<10)throw Error('Use at least 10 characters.');const {user}=await createUserWithEmailAndPassword(auth,email.trim().toLowerCase(),password);await sendEmailVerification(user);}, themeKey: 'cd-admin-theme' });
 
+$('adminAcceptInvite').onclick=()=>{const input=$('email'), register=input.type!=='email';input.type=register?'email':'text';input.value='';$('password').minLength=register?10:1;$('authSubmit').textContent=register?'Create invited account':'Sign in';$('adminAcceptInvite').textContent=register?'Back to sign in':'Accept admin invitation';$('loginTitle').textContent=register?'Accept admin invitation':'Administrator login';$('forgot').hidden=register;};
 function dashboard(modern) {
   const cleanupAccount=adminAccount(db,auth);
+  const cleanupTeam=adminTeam(db,auth);
   const avatars=new Map();
   const profiles = new Map(),
     positions = new Map(),
@@ -101,6 +108,9 @@ function dashboard(modern) {
     chat.open(uid, {name:displayName(d), ready:readyNow(uid)});
     $('driverChat').scrollIntoView({block:'nearest'});
   };
+  const alerts=mountChatNotifications($('chatAlerts'),{db,auth,role:'admin',sdk:{collection,doc,onSnapshot},
+    canNotify:uid=>approved(profiles.get(uid)),onOpen:uid=>{location.hash=routeFor(uid);openChat(uid);}});
+  if(modern)alerts.open(auth.currentUser.uid);
   const page = details(db, auth, changeAccess, removeDriver, openChat, modern);
   let selectedId = '',
     loaded = false;
@@ -110,9 +120,13 @@ function dashboard(modern) {
     if (!loaded) return;
     const historyUid = [...profiles.keys()].find((uid) => location.hash === historyFor(uid));
     const historyOpen = location.hash === '#history' || !!historyUid;
+    const profileOpen=location.hash==='#profile', findOpen=location.hash==='#find';
+    show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);
+    if(profileOpen) $('adminAccountSettings').open=true;
+    for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':'#drivers';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
     if (chatId && chatId !== selectedId) { chatId = ''; chat.close(); }
-    show('overview', !historyOpen);
+    show('overview', !historyOpen && !profileOpen);
     show('overviewNav', !selectedId);
     show('report', historyOpen);
     reportStop?.();
@@ -185,16 +199,20 @@ function dashboard(modern) {
     batch.delete(doc(db, 'drivers', uid, 'private', 'identity'));
     batch.delete(doc(db, 'drivers', uid, 'private', 'supplemental'));
     batch.delete(doc(db, 'driverAvatars', uid));
+    batch.delete(doc(db, 'chatInbox', uid));
     batch.delete(doc(db, 'locations', uid));
     batch.delete(doc(db, 'availability', uid));
     await batch.commit();
     location.hash = 'overview';
   }
   function draw() {
-    if (!$('report').hidden) return;
+    if (!$('report').hidden || location.hash==='#profile') return;
     if (chatId && !approved(profiles.get(chatId))) { chat.close(); chatId = ''; }
     if (chatId) chat.setReady(readyNow(chatId));
     page.draw(selectedId, profiles.get(selectedId), positions.get(selectedId), readyNow(selectedId),avatars.get(selectedId));
+    const findOpen=location.hash==='#find';
+    show('findPanel',findOpen);show('fleet',!findOpen&&!selectedId);
+    if(findOpen)map?.invalidateSize();
     const active = [...profiles.keys()].filter(current);
     $('stats').replaceChildren(
       card(profiles.size, 'Registered drivers'),
@@ -207,13 +225,15 @@ function dashboard(modern) {
     markers?.clearLayers();
     const bounds = [];
     for (const [uid, d] of profiles) {
-      if (
+      const filter=$('driverReadiness').value;
+      if(!findOpen && !selectedId && ((filter==='ready'&&!readyNow(uid))||(filter==='offline'&&readyNow(uid))))continue;
+      if (!findOpen && (
         selectedId
           ? uid !== selectedId
           : !displayName(d).toLowerCase().includes(search) &&
             !d.username?.includes(search) &&
             !(digits && d.phone?.includes(digits))
-      )
+      ))
         continue;
       const pos = positions.get(uid),
         live = current(uid),
@@ -236,7 +256,7 @@ function dashboard(modern) {
         location.hash = routeFor(uid);
         openChat(uid);
       });
-      if (live && map) {
+      if (pos && !blocked && approved(d) && map && findOpen) {
         const point = [pos.latitude, pos.longitude];
         bounds.push(point);
         const content = element('div', '');
@@ -245,12 +265,11 @@ function dashboard(modern) {
           element('p', d.phone || ''),
           element('p', stamp(pos.updatedAt) + ' IST · ±' + Math.round(pos.accuracy) + ' m'),
         );
-        const pin = L.circleMarker(point, {
-          radius: 10,
-          color: '#134432',
-          fillColor: '#37e29b',
-          fillOpacity: 1,
-        })
+        const badge=element('div', '', 'map-driver'+(live?'':' stale'));
+        badge.append(avatarImage(avatars.get(uid),displayName(d)));
+        badge.append(element('strong',displayName(d)));
+        if(!live)badge.append(element('small','Last seen '+stamp(pos.updatedAt)+' IST'));
+        const pin=L.marker(point,{icon:L.divIcon({className:'driver-pin',html:badge,iconSize:null})})
           .bindPopup(content)
           .addTo(markers);
         action(item, 'Locate', () => {
@@ -259,6 +278,7 @@ function dashboard(modern) {
           pin.openPopup();
         });
       }
+      if(pos && !blocked && approved(d) && !findOpen) action(item,'Find on map',()=>{location.hash='find';});
       $('drivers').append(item);
     }
     if (!$('drivers').childElementCount) $('drivers').textContent = 'No matching drivers.';
@@ -270,8 +290,8 @@ function dashboard(modern) {
     $('mapStatus').textContent = !navigator.onLine
       ? 'Offline. Showing last received updates.'
       : bounds.length
-        ? bounds.length + ' recent · Times in IST'
-        : 'No recent positions to show.';
+        ? bounds.length + ' shared positions · Grey markers are stale · IST'
+        : 'No shared positions to show.';
   }
   function drawReport() {
     const sums = { paid: 0, pending: 0 };
@@ -384,7 +404,7 @@ function dashboard(modern) {
         displayName(a.data()).localeCompare(displayName(b.data())),
       )) {
         const driver = d.data();
-        if (driver.status === 'deleted') continue;
+        if (driver.status === 'deleted' || driver.status === 'guest') continue;
         profiles.set(d.id, driver);
         $('driver').add(
           new Option([displayName(driver), driver.phone].filter(Boolean).join(' · '), d.id),
@@ -425,6 +445,7 @@ function dashboard(modern) {
       if (!snap.metadata.fromCache) snap.forEach(d => availability.set(d.id,d.data()));
       draw();
     }, fail) : null;
+  $('driverReadiness').onchange=draw;
   setupMap();
   window.addEventListener('hashchange', route);
   window.addEventListener('online', draw);
@@ -436,7 +457,10 @@ function dashboard(modern) {
     locationStop();
     availabilityStop?.();
     chat.dispose();
+    alerts.dispose();
     cleanupAccount();
+    cleanupTeam();
+    $('driverReadiness').onchange=null;
     avatarStop?.();
     for(const url of avatars.values())URL.revokeObjectURL(url);
     avatars.clear();
@@ -447,6 +471,7 @@ function dashboard(modern) {
     $('showHistory').onclick = null;
     show('report', false);
     show('overview', true);
+    show('adminTeam',false);
     $('driver').disabled = false;
     window.removeEventListener('online', draw);
     window.removeEventListener('offline', draw);

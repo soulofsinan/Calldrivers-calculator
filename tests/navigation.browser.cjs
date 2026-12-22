@@ -18,6 +18,7 @@ const server = http.createServer((req, res) => {
       $('boot').hidden = true;
       $('sessionUI').hidden = false;
       $('driverChat').hidden = false;
+      $('driverChat').textContent = 'Chat with Admin';
       window.changes = [];
       const nav = driverNavigation($('driverWorkspace'), (page, prior) => changes.push([page, prior]));
       window.mode = value => {

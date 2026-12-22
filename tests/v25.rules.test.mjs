@@ -1,0 +1,70 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {initializeTestEnvironment,assertFails as deny,assertSucceeds as allow} from '@firebase/rules-unit-testing';
+import {Bytes,doc,getDoc,getDocs,collection,writeBatch,setDoc,updateDoc,deleteDoc,deleteField,serverTimestamp,Timestamp,setLogLevel} from 'firebase/firestore';
+test('v2.5 guest, edit quotas, alerts, protected admins',async(t)=>{
+  setLogLevel('silent');
+  const env=await initializeTestEnvironment({projectId:'demo-cd-v25',firestore:{host:'127.0.0.1',port:8787,rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});
+  t.after(()=>env.cleanup());await env.clearFirestore();
+  const db=(uid,verified=true)=>env.authenticatedContext(uid,{email_verified:verified,email:uid+'@example.test'}).firestore();
+  const ops=db('ops'), guest=db('guest'), bob=db('bob'), invitee=db('invitee'), wrong=db('wrong'), unverified=db('invitee',false);
+  const bytes=Bytes.fromUint8Array(new Uint8Array(2048));
+  const profile=(uid)=>doc(uid,'drivers','guest'), identity=(a)=>doc(a,'drivers','guest','private','identity'),extra=(a)=>doc(a,'drivers','guest','private','supplemental'),avatar=(a)=>doc(a,'driverAvatars','guest'), duty=(a)=>doc(a,'availability','guest');
+  const idVal={address:'Permanent home, Kerala',portrait:bytes,front:bytes,back:bytes,submittedAt:serverTimestamp()};
+  const extraVal={currentAddress:'Current address, Kerala',updatedAt:serverTimestamp(),aadhaarMasked:bytes};
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'admins','ops'),{}));
+  await t.test('Guest can sign in without licence and only apply explicitly',async()=>{
+    await allow(setDoc(profile(guest),{email:'guest@example.test',status:'guest',createdAt:serverTimestamp()}));
+    assert.equal((await allow(getDoc(profile(guest)))).data().status,'guest');
+    await deny(getDoc(profile(bob)));await deny(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
+    const alias=writeBatch(guest);alias.set(doc(guest,'usernames','guesty'),{uid:'guest'});alias.update(profile(guest),{username:'guesty',editCount:1,editWindowAt:serverTimestamp()});await allow(alias.commit());
+    await deny(updateDoc(profile(guest),{status:'approved',reviewedAt:serverTimestamp()}));
+    await deny(updateDoc(profile(guest),{status:'pending',profileComplete:true,name:'Guest Driver',phone:'9876543210'}));
+    const apply=writeBatch(guest);apply.set(identity(guest),idVal);apply.set(extra(guest),extraVal);apply.update(profile(guest),{status:'pending',profileComplete:true,name:'Guest Driver',phone:'9876543210'});apply.delete(doc(guest,'locations','guest'));apply.delete(duty(guest));await allow(apply.commit());
+    await deny(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
+    await allow(updateDoc(profile(ops),{status:'approved',reviewedAt:serverTimestamp()}));
+    await allow(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
+  });
+  await t.test('Profile changes counted atomically, third edit starts cooldown, lock prevents all edits',async()=>{
+    const window=(await getDoc(profile(guest))).data().editWindowAt;
+    await deny(updateDoc(profile(guest),{name:'New name'}));
+    await allow(updateDoc(profile(guest),{name:'New name',phone:'9876543210',editCount:2,editWindowAt:window}));
+    const save=writeBatch(guest);save.set(avatar(guest),{photo:bytes,updatedAt:serverTimestamp()});save.update(profile(guest),{editCount:3,editWindowAt:window});await allow(save.commit());
+    await deny(updateDoc(profile(guest),{name:'Fourth edit',phone:'9876543210',editCount:4,editWindowAt:window}));
+    await deny(updateDoc(profile(guest),{name:'Reset fraud',phone:'9876543210',editCount:1,editWindowAt:serverTimestamp()}));
+    await deny(deleteDoc(avatar(guest)));await deny(updateDoc(profile(guest),{profileLocked:false}));
+    const older=Timestamp.fromMillis(Date.now()-11*86400000);
+    await env.withSecurityRulesDisabled(c=>updateDoc(profile(c.firestore()),{editWindowAt:older,editCount:3}));
+    await allow(updateDoc(profile(ops),{profileLocked:true}));
+    await deny(updateDoc(profile(guest),{name:'Locked',phone:'9876543210',editCount:1,editWindowAt:serverTimestamp()}));
+    await allow(updateDoc(profile(ops),{profileLocked:false}));
+    await allow(updateDoc(profile(guest),{name:'Unlocked',phone:'9876543210',editCount:1,editWindowAt:serverTimestamp()}));
+    const window2=(await getDoc(profile(guest))).data().editWindowAt;
+    const b=writeBatch(guest);b.set(identity(guest),{...idVal,address:'New permanent address'});b.set(extra(guest),extraVal);b.update(profile(guest),{status:'pending',reviewedAt:deleteField(),editCount:2,editWindowAt:window2});b.delete(doc(guest,'locations','guest'));b.delete(duty(guest));await allow(b.commit());
+    await deny(setDoc(duty(guest),{updatedAt:serverTimestamp()}));await allow(updateDoc(profile(ops),{status:'approved',reviewedAt:serverTimestamp()}));await allow(setDoc(duty(guest),{updatedAt:serverTimestamp()}));
+  });
+  await t.test('Alert metadata tied to an actual new message',async()=>{
+    const inbox=(a)=>doc(a,'chatInbox','guest');
+    const send=(a,uid,role)=>{
+      const msg=doc(collection(a,'driverChats','guest','messages')),b=writeBatch(a);
+      b.set(msg,{senderUid:uid,role,text:'Synthetic message',createdAt:serverTimestamp()});b.set(inbox(a),{messageId:msg.id,senderRole:role,updatedAt:serverTimestamp()});return b.commit();
+    };
+    await allow(send(ops,'ops','admin'));await allow(send(guest,'guest','driver'));
+    await allow(getDoc(inbox(guest)));await allow(getDocs(collection(ops,'chatInbox')));
+    await deny(getDoc(inbox(bob)));await deny(getDocs(collection(guest,'chatInbox')));
+    await deny(setDoc(inbox(guest),{messageId:'A1234567890123456789',senderRole:'driver',updatedAt:serverTimestamp()}));
+  });
+  await t.test('Only verified matching invitee can join, original cannot be removed',async()=>{
+    const ref=(a,uid)=>doc(a,'admins',uid), invite=(a)=>doc(a,'adminInvites','invitee@example.test');
+    const payload={email:'invitee@example.test',username:'newops',invitedBy:'ops',createdAt:serverTimestamp()};
+    await deny(setDoc(invite(guest),payload));await allow(setDoc(invite(ops),payload));
+    await deny(getDoc(invite(wrong)));await deny(getDoc(invite(unverified)));await allow(getDoc(invite(invitee)));
+    const join=(a,uid)=>{const b=writeBatch(a);b.set(ref(a,uid),{managed:true,email:uid+'@example.test',createdAt:serverTimestamp()});b.set(doc(a,'adminProfiles',uid),{username:'newops'});b.set(doc(a,'adminUsernames','newops'),{uid});b.delete(invite(a));return b.commit()};
+    await deny(join(wrong,'wrong'));await deny(join(unverified,'invitee'));
+    await allow(join(invitee,'invitee'));assert.equal((await allow(getDoc(ref(invitee,'invitee')))).data().managed,true);
+    await deny(deleteDoc(ref(invitee,'ops')));await deny(deleteDoc(ref(ops,'ops')));await deny(deleteDoc(ref(invitee,'invitee')));
+    const b=writeBatch(ops);b.delete(ref(ops,'invitee'));b.delete(doc(ops,'adminProfiles','invitee'));b.delete(doc(ops,'adminUsernames','newops'));await allow(b.commit());
+    await deny(getDocs(collection(invitee,'admins')));
+  });
+});
