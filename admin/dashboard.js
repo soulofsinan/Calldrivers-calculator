@@ -10,7 +10,7 @@ import {mountAdminChatPage} from './chat-page.js?v=3.2.7';
 import {mountAppSettings} from '../app-settings.js?v=3.2.7';
 import { rangeBounds,downloadContacts } from './overview.js?v=3.2.7';
 import { mountChatNotifications } from '../chat-notifications.js?v=3.2.7';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.7';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.8';
 import { mountChat } from '../chat.js?v=3.2.7';
 import { workbook } from './excel.js?v=3.2.7';
 import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.7';
@@ -111,7 +111,7 @@ async function open(user) {
         show('refreshAccount', false);
         show('dashboard', true);
         dispose = dashboard(modern);
-        $('adminProfileSession').append($('sessionUI'));
+        $('adminProfileSignout').append($('sessionUI'));
         settings.setAccess(true);show('contactExports',true);customerExportBox.hidden=!modern;settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);manualBackup.open(user,snap.data().managed!==true);push.open(user.uid);
       }
     },
@@ -259,7 +259,6 @@ function dashboard(modern) {
     const calculatorOpen=location.hash==='#calculator';
     const chatOpen=location.hash==='#chat'||location.hash.startsWith('#chat/');
     show('adminManagedDrivers',profileOpen);show('adminAccountSettings',profileOpen);show('adminTeam',profileOpen);show('adminProfileSession',profileOpen);
-    if(profileOpen) $('adminAccountSettings').open=true;
     for(const link of $('adminDock').querySelectorAll('a')){const tab=historyOpen?'#history':profileOpen?'#profile':findOpen?'#find':chatOpen?'#chat':calculatorOpen?'#calculator':'#home';if(link.getAttribute('href')===tab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
     selectedId = [...profiles.keys()].find((uid) => location.hash === routeFor(uid)) || '';
     if (chatId && chatId !== chatUid) { chatId = ''; chat.close(); }

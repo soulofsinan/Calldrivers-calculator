@@ -32,7 +32,7 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.2.7" />
+    <link rel="stylesheet" href="./admin.css?v=3.2.8" />
     <link rel="stylesheet" href="./calculator.css?v=3.2.7" />
     <link rel="stylesheet" href="../chat.css?v=3.2.7" />
     <link rel="stylesheet" href="../app-settings.css?v=3.2.7" />
@@ -71,7 +71,7 @@
         </div>
         <div id="sessionUI" hidden>
           <div class="session">
-            <strong id="sessionName"></strong><button class="flat" id="logout">Sign out</button>
+            <strong id="sessionName"></strong><button class="flat" id="logout"><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg><span>Sign out</span></button>
           </div>
           <p id="accountState" class="small"></p>
           <button class="flat" id="verifyAgain" hidden>Resend verification email</button
@@ -81,11 +81,14 @@
       </section>
       <div class="admin-profile-layout">
         <section id="adminProfileSession" class="account admin-profile-hero" hidden>
+          <div class="admin-profile-cover" aria-hidden="true"></div>
           <div class="admin-profile-avatar"><img id="adminHeroAvatar" alt="" hidden><span id="adminHeroInitials" class="admin-profile-initials" aria-hidden="true">CD</span></div>
-          <div class="admin-profile-heading"><p class="admin-profile-kicker">CALL DRIVERS</p><h2 id="adminHeroName">Profile</h2><span class="admin-profile-badge">CD Admin</span></div>
+          <button type="button" id="adminHeroEdit" aria-controls="adminAccountSettings">Edit</button>
+          <div class="admin-profile-heading"><h2 id="adminHeroName">Profile</h2><p>Call Drivers Admin</p></div>
         </section>
+        <section class="admin-profile-group" aria-label="Profile settings">
         <details id="adminAccountSettings" class="account admin-profile-card" hidden>
-          <summary>Manage profile</summary>
+          <summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg><span>Manage profile</span></summary>
           <div class="admin-profile-edit">
             <section aria-label="Profile photo">
               <img id="adminPhotoPreview" alt="" hidden><input id="adminPhotoFile" type="file">
@@ -95,12 +98,14 @@
             <section aria-label="Username and password">
               <form id="adminUsernameForm"><label for="adminUsername">Username</label><div class="admin-profile-handle"><span aria-hidden="true">@</span><input id="adminUsername" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"/></div><button type="submit">Save username</button></form>
               <p class="small">Use your email and password on a new device. This browser remembers your username.</p>
-              <button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p>
+              <button type="button" id="adminPasswordReset"><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><span>Change password by email</span></button><p class="small" id="adminProfileStatus" role="status"></p>
             </section>
           </div>
         </details>
+        </section>
+<section class="admin-profile-group" aria-label="Account management">
 <details id="adminManagedDrivers" class="account admin-profile-card" hidden>
-  <summary>Managed driver accounts</summary>
+  <summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 2-5h10l2 5M4 17v2m16-2v2M4 11h16v6H4zm3 3h2m6 0h2"/></svg><span>Managed driver accounts</span></summary>
   <p class="small">Create a driver login without email. Review the driver's identity first. They can sign in with their username on any device.</p>
   <form id="adminProvisionDriver">
     <label>Username<input name="username" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="e.g. driver07"></label>
@@ -123,8 +128,11 @@
     <p class="small" role="status"></p>
   </form></details>
 </details>
+
+<details id="adminTeam" class="account admin-profile-card" hidden><summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m0 3a5 5 0 0 1 4 5"/></svg><span>Admin team</span></summary><div class="admin-profile-section"><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></div></details>
+</section>
+<div id="adminProfileSignout"></div>
 <section class="cd-settings-group" id="contactExports" hidden><h3>Export driver contacts</h3><p class="small">Downloads supplied driver names and numbers only. Save the file somewhere private.</p><button id="contactsVcf" class="cd-settings-action" type="button">Download vCard</button> <button id="contactsCsv" class="cd-settings-action" type="button">Download CSV</button><p id="contactsStatus" role="status"></p></section>
-<section id="adminTeam" class="account admin-profile-card" hidden><h2>Admin team</h2><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></section>
       </div>
 <div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Home</span></a>
 <a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Find Drivers</span></a>
@@ -256,10 +264,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.2.7</footer>
+      <footer class="version-footer">v3.2.8</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.2.7').catch(
+      import('./dashboard.js?v=3.2.8').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

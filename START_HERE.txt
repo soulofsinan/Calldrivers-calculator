@@ -1,4 +1,4 @@
-Call Drivers v3.2.7
+Call Drivers v3.2.8
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -321,3 +321,6 @@ Managed drivers (no email required)
 
 
 v3.2.7: Driver-style Admin Profile and saved avatar, iPhone-style Settings across both apps, maroon/gold offline calculator, Show full/Show less for longer descriptions and trip notes. No authentication policy or Firebase rules changes.
+
+
+v3.2.8: revised Admin Profile to match the supplied cover/avatar/rounded rows reference. Driver and standalone calculator remain unchanged at v3.2.7.

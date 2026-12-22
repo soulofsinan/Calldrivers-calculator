@@ -5,7 +5,7 @@ import {adminAccount} from './account.js';
 const id=s=>document.getElementById(s);
 id('dashboard').hidden=false;id('account').hidden=true;id('overview').hidden=true;
 for(const k of ['adminProfileSession','adminAccountSettings','adminManagedDrivers','adminTeam','sessionUI'])id(k).hidden=false;
-id('adminAccountSettings').open=true;id('adminProfileSession').append(id('sessionUI'));
+id('adminAccountSettings').open=true;id('adminProfileSignout').append(id('sessionUI'));
 id('sessionName').textContent='Administrator';
 window.cleanup=adminAccount({}, {currentUser:{uid:'test',email:'private@example.test'}});
 </script></body>`);
@@ -43,7 +43,10 @@ const server=http.createServer((req,res)=>{
    assert.ok(bounds&&bounds.width===bounds.height,'saved avatar displays at '+width);
    if(process.env.ARTIFACT_DIR)await page.screenshot({path:process.env.ARTIFACT_DIR+'/admin-profile-'+width+'.png'});
   }
-  await page.locator('#adminAccountSettings > summary').click();
+  await page.getByRole('button',{name:'Edit',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#adminAccountSettings').evaluate(el=>el.open),true);
+  assert.equal(await page.locator('#adminAccountSettings > summary').evaluate(el=>el===document.activeElement),true);
   await page.locator('#adminUsername').fill('new_name');
   await page.getByRole('button',{name:'Save username'}).click();
   await page.waitForFunction(()=>document.querySelector('#adminHeroName').textContent==='@new_name');
@@ -52,9 +55,13 @@ const server=http.createServer((req,res)=>{
   await page.getByRole('button',{name:'Create approved driver'}).waitFor();
   await page.locator('#adminManagedDrivers details > summary').click();
   await page.getByRole('button',{name:'Change driver password'}).waitFor();
+  await page.locator('#adminTeam > summary').click();
   await page.getByRole('button',{name:'Save invitation'}).waitFor();
   await page.getByRole('button',{name:'Change password by email'}).waitFor();
   await page.getByRole('button',{name:'Sign out'}).waitFor();
+  assert.equal(await page.locator('#homeAddDriver').textContent(),'Add driver account');
+  await page.locator('html').evaluate(el=>el.dataset.theme='light');
+  if(process.env.ARTIFACT_DIR)await page.screenshot({path:process.env.ARTIFACT_DIR+'/admin-profile-light.png'});
   await page.evaluate(()=>window.cleanup());
   assert.equal(await avatar.isVisible(),false);
   assert.equal(await avatar.getAttribute('src'),null);

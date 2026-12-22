@@ -62,7 +62,13 @@ export function adminAccount(db,auth){
     upload.showSaved(blob);
     syncPhoto();
   };
-  $('adminAccountSettings').hidden=false;input.disabled=true;syncPhoto();
+  const settings=$('adminAccountSettings'),edit=$('adminHeroEdit');
+  edit.onclick=()=>{
+    settings.open=true;
+    settings.scrollIntoView({block:'nearest'});
+    settings.querySelector('summary')?.focus({preventScroll:true});
+  };
+  settings.hidden=false;input.disabled=true;syncPhoto();
   getDocFromServer(ref).then(snap=>{if(!valid())return;data=snap.data()||{};old=data.username||'';showHeroName();showPhoto();input.value=old;remember('',old);ready=true;input.disabled=false;}).catch(()=>{if(valid())status.textContent='Username settings unavailable. Reload after the Firestore rules update.';});
   form.onsubmit=e=>{e.preventDefault();if(!valid()||!ready)return;attempt(e.submitter,async()=>{
     const next=input.value.trim().toLowerCase();if(!usernamePattern.test(next))throw Error('Use 3–24 letters, numbers or underscores; start with a letter.');if(next===old)return;
@@ -95,7 +101,7 @@ export function adminAccount(db,auth){
   savePhoto.onclick=()=>void commitPhoto(false);
   removePhoto.onclick=()=>void commitPhoto(true);
   reset.onclick=()=>{if(!valid()||!confirm('Send a password change link to your admin email?'))return;attempt(reset,async()=>{await sendPasswordResetEmail(auth,user.email);if(valid())status.textContent='Password change link sent. Open your admin inbox.';});};
-  return ()=>{disposed=true;upload.destroy();clearHeroPhoto();old='';showHeroName();savePhoto.onclick=removePhoto.onclick=form.onsubmit=reset.onclick=null;
+  return ()=>{disposed=true;edit.onclick=null;upload.destroy();clearHeroPhoto();old='';showHeroName();savePhoto.onclick=removePhoto.onclick=form.onsubmit=reset.onclick=null;
     savePhoto.hidden=removePhoto.hidden=true;input.value=status.textContent=photoStatus.textContent='';$('adminAccountSettings').hidden=true;};
 }
 export async function acceptAdminInvite(db,user){
