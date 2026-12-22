@@ -1,5 +1,6 @@
-import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,Bytes} from '../firebase.js?v=3.1.0';
-import {$,attempt,element} from '../session.js?v=3.1.0';
+import {doc,getDocFromServer,writeBatch,sendPasswordResetEmail,serverTimestamp,collection,onSnapshot,setDoc,updateDoc,deleteDoc,deleteField,Bytes} from '../firebase.js?v=3.2.0';
+import {$,attempt,element} from '../session.js?v=3.2.0';
+import {mountPhotoUpload} from '../photo-upload.js?v=3.2.0';
 const key='cd-admin-username:';
 const usernamePattern=/^[a-z][a-z0-9_]{2,23}$/;
 export function adminEmail(value) {
@@ -26,11 +27,26 @@ export function adminAccount(db,auth){
   const form=$('adminUsernameForm'), input=$('adminUsername'), reset=$('adminPasswordReset'), status=$('adminProfileStatus');
   const photoFile=$('adminPhotoFile'),preview=$('adminPhotoPreview');
   const user=auth.currentUser,ref=doc(db,'adminProfiles',user.uid);
-  let old='',ready=false,disposed=false,data={},avatarUrl='';
+  let old='',ready=false,disposed=false,data={},photoBusy=false;
   const valid=()=>!disposed&&auth.currentUser===user;
   const remember=(before,after)=>{try{if(before&&before!==after)localStorage.removeItem(key+before);if(after)localStorage.setItem(key+after,user.email);}catch{}};
-  const showPhoto=()=>{if(avatarUrl)URL.revokeObjectURL(avatarUrl);avatarUrl=data.photo?URL.createObjectURL(new Blob([data.photo.toUint8Array()],{type:'image/jpeg'})):'';preview.hidden=!avatarUrl;if(avatarUrl)preview.src=avatarUrl;else preview.removeAttribute('src');photoFile.disabled=!old;};
-  $('adminAccountSettings').hidden=false;input.disabled=photoFile.disabled=true;
+  const savePhoto=$('adminPhotoSave'),removePhoto=$('adminPhotoRemove'),photoStatus=$('adminPhotoStatus');
+  const upload=mountPhotoUpload(photoFile,{
+    title:'Profile photo',hint:'Choose a clear, centered photo. Save to apply it.',
+    shape:'avatar',preview,limit:8000000,onSelect(){syncPhoto();},
+  });
+  function syncPhoto(){
+    photoFile.disabled=!old || photoBusy;
+    savePhoto.hidden=!upload.file;
+    savePhoto.disabled=removePhoto.disabled=photoFile.disabled;
+    removePhoto.hidden=!data.photo || !!upload.file;
+    upload.refresh();
+  }
+  const showPhoto=()=>{
+    upload.showSaved(data.photo?new Blob([data.photo.toUint8Array()],{type:'image/jpeg'}):null);
+    syncPhoto();
+  };
+  $('adminAccountSettings').hidden=false;input.disabled=true;syncPhoto();
   getDocFromServer(ref).then(snap=>{if(!valid())return;data=snap.data()||{};old=data.username||'';showPhoto();input.value=old;remember('',old);ready=true;input.disabled=false;}).catch(()=>{if(valid())status.textContent='Username settings unavailable. Reload after the Firestore rules update.';});
   form.onsubmit=e=>{e.preventDefault();if(!valid()||!ready)return;attempt(e.submitter,async()=>{
     const next=input.value.trim().toLowerCase();if(!usernamePattern.test(next))throw Error('Use 3–24 letters, numbers or underscores; start with a letter.');if(next===old)return;
@@ -38,12 +54,33 @@ export function adminAccount(db,auth){
     try{await batch.commit();}catch(e){throw Error(e.code==='permission-denied'?'Username unavailable or account changed. Reload and try another.':(e.code||e.message));}
     if(valid()){remember(old,next);old=next;input.value=next;showPhoto();status.textContent='Username saved. Use your email on a new device.';}
   });};
-  photoFile.onchange=()=>attempt(photoFile,async()=>{
-    const file=photoFile.files?.[0];if(!valid()||!old||!file)return;
-    try{const photo=await profilePhoto(file);if(!valid())return;await updateDoc(ref,{photo,updatedAt:serverTimestamp()});if(valid()){data={...data,photo};showPhoto();status.textContent='Admin profile photo updated.';}}finally{photoFile.value='';}
-  });
+  async function commitPhoto(remove){
+    const file=upload.file;
+    if(!valid() || !old || photoBusy || (remove?!data.photo:!file))return;
+    if(remove && !confirm('Remove your saved admin profile photo?'))return;
+    photoBusy=true;syncPhoto();
+    photoStatus.textContent=remove?'Removing saved photo…':'Preparing photo…';
+    try{
+      const photo=remove?null:await profilePhoto(file);
+      if(!valid())return;
+      await updateDoc(ref,{photo:photo||deleteField(),updatedAt:serverTimestamp()});
+      if(valid()){
+        data={...data,photo};
+        upload.clearSelection();
+        showPhoto();
+        photoStatus.textContent=remove?'Saved photo removed.':'Profile photo saved.';
+      }
+    }catch(error){
+      if(valid())photoStatus.textContent=error.code?'Could not save the profile photo. Reconnect and try again.':error.message;
+    }finally{
+      if(valid()){photoBusy=false;syncPhoto();}
+    }
+  }
+  savePhoto.onclick=()=>void commitPhoto(false);
+  removePhoto.onclick=()=>void commitPhoto(true);
   reset.onclick=()=>{if(!valid()||!confirm('Send a password change link to your admin email?'))return;attempt(reset,async()=>{await sendPasswordResetEmail(auth,user.email);if(valid())status.textContent='Password change link sent. Open your admin inbox.';});};
-  return ()=>{disposed=true;if(avatarUrl)URL.revokeObjectURL(avatarUrl);preview.hidden=true;preview.removeAttribute('src');photoFile.onchange=null;form.onsubmit=reset.onclick=null;input.value=status.textContent='';$('adminAccountSettings').hidden=true;};
+  return ()=>{disposed=true;upload.destroy();savePhoto.onclick=removePhoto.onclick=form.onsubmit=reset.onclick=null;
+    savePhoto.hidden=removePhoto.hidden=true;input.value=status.textContent=photoStatus.textContent='';$('adminAccountSettings').hidden=true;};
 }
 export async function acceptAdminInvite(db,user){
   if(!user?.emailVerified||!user.email)return;

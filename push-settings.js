@@ -1,4 +1,4 @@
-import {createPushRegistration} from './cdp-push.js?v=3.1.0';
+import {createPushRegistration} from './cdp-push.js?v=3.2.0';
 // Separate from in-app sound and notification settings. Never prompt outside
 // the explicit button action.
 export function mountPushSettings(parent,config){

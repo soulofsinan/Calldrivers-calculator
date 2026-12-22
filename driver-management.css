@@ -68,3 +68,7 @@
 .profile-v25-edit .profile-v24-review { margin-bottom:12px; }
 #applyDriver { margin-top:12px; }
 #complete { margin-top:22px; }
+
+.profile-v24 .profile-avatar-row { display:grid; width:min(100%,430px); gap:4px; margin:12px 0; }
+.profile-v24 .cd-photo-card .cd-photo-label { display:grid; }
+.profile-v24 .cd-photo-grid .profile-remove { margin:7px 2px 0; }

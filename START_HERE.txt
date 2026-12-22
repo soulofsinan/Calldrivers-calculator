@@ -1,4 +1,4 @@
-Call Drivers v3.1.0
+Call Drivers v3.2.0
 Site: GitHub Pages. Data: existing Firebase project call-drivers-app.
 
 Release checklist
@@ -16,6 +16,24 @@ Release checklist
 - Driver: https://soulofsinan.github.io/Calldrivers-calculator/
   Admin:  https://soulofsinan.github.io/Calldrivers-calculator/admin/
   Install both separately from the phone browser if desired.
+
+v3.2 Customer data and image upload
+- Admin Settings > Export customer data downloads a local Excel-compatible CSV
+  containing trip details and activity timestamps, calculations and payment
+  audit. It does not link unrelated financial records to a customer or include
+  chat contents, identity documents, licence images or GPS data. Keep the
+  file private; a CSV is not a restorable backup and the report is not a
+  locked database snapshot. Download the encrypted backup for recovery.
+- Original Admin Settings > Clear customer data requires reauthentication and
+  the typed phrase CLEAR CUSTOMER DATA. It removes all trip history and active
+  assignments, transactions and payment audit while retaining driver/admin
+  accounts, profiles, chats and reference numbering. Do not run during active
+  customer service. An interrupted reset stays fenced until resumed. Clear all
+  data remains separately protected. No data is deleted merely by an upgrade.
+- Driver onboarding, profile documents and avatar, Admin avatar and chat photo
+  selection use consistent responsive local preview cards. Selecting an image
+  is not the same as saving it. Review, replace or remove a selection before
+  committing. Chat images are presented inline with a tap-to-enlarge preview.
 
 v3.1 Trip management
 - Admin Home > Trips opens the dedicated trip management page. Create a trip
@@ -211,7 +229,7 @@ v2.7.1 reliability update
   trails, privacy/retention workflows, and real phone acceptance tests. Closed
   app notifications require push delivery, not just in-page listeners.
 
-v3.1.0 launch features
+v3.0.0 launch features
 - Admin Home > Trips offers a trip to an approved driver. The driver's Ride
   page shows offers, acceptance, rejection, start, completion and cancellation.
   Firestore atomically reserves one active assignment per driver; an admin can

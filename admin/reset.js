@@ -1,9 +1,10 @@
 // This module is invoked only by the original admin after explicit confirmation
 // and reauthentication. It never runs a reset on page load.
 const PAGE=80;
-const modes={transactions:'CLEAR TRANSACTIONS',all:'CLEAR ALL DATA'};
+const modes={transactions:'CLEAR TRANSACTIONS',customers:'CLEAR CUSTOMER DATA',all:'CLEAR ALL DATA'};
 export const resetPhrase=mode=>modes[mode];
 export const resetCopy={
+ customers:'Permanently delete all customer trips, including offered, accepted, in-progress and completed trips, their assignments, calculation records and payment audit. Driver and admin accounts, profiles, IDs, chats, shared locations and the reference counter remain. Do not proceed while a driver is serving a customer.',
  transactions:'Permanently delete calculation and payment audit history. Keep driver profiles, licence documents, contacts, messages, GPS and admin accounts. Reference numbering continues to avoid duplicate receipts.',
  all:'Permanently remove all driver/guest profile records and associated IDs, documents, avatars, usernames, chats, trips, locations, availability and transactions. Admin accounts and the reference counter remain. Firebase sign-in accounts are not deleted and can reapply as guests.',
 };
@@ -29,9 +30,9 @@ export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stil
    for(const ref of refs)tx.delete(ref);
   });count+=refs.length;progress(count);
  }
- async function purge(path,filter=()=>true){
+ async function purge(path,filter=()=>true,pageSize=PAGE){
   while(true){
-   guard();const snap=await getDocsFromServer(query(collection(db,...path),limit(PAGE)));
+   guard();const snap=await getDocsFromServer(query(collection(db,...path),limit(pageSize)));
    if(snap.empty)return;
    const selected=snap.docs.filter(filter);
    if(!selected.length)return;
@@ -40,6 +41,21 @@ export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stil
  }
  await purge(['paymentAudit']);
  await purge(['calculations']);
+ if(mode==='customers'||mode==='all'){
+  // Active assignments and their referenced trip are removed in one commit;
+  // then purge terminal trips (which have no active assignment).
+  while(true){
+   guard();const assignments=await getDocsFromServer(query(collection(db,'tripAssignments'),limit(PAGE)));
+   if(assignments.empty)break;
+   for(const assignment of assignments.docs){
+    const linked=assignment.data().tripId;
+    await commitRemove([assignment.ref,...(typeof linked==='string'&&linked&&!linked.includes('/')?[doc(db,'trips',linked)]:[])]);
+   }
+  }
+  // Rule checks each driver's current assignment; keep this page within
+  // Firestore's 20 access-call limit for the whole atomic transaction.
+  await purge(['trips'],()=>true,8);
+ }
  if(mode==='all'){
   // Firestore does not cascade subcollections. Keep each parent until both
   // private documents and all message pages are gone so retries can find it.
@@ -52,7 +68,7 @@ export async function clearOperationalData(db,mode,uid,sdk,{progress=()=>{},stil
     await commitRemove([driver.ref]);
    }
   }
-  for(const name of ['driverAvatars','locations','availability','chatInbox','tripAssignments','trips'])await purge([name]);
+  for(const name of ['driverAvatars','locations','availability','chatInbox'])await purge([name]);
   // Username reservation IDs are the only docs in this collection permitted
   // by its original create rule. Protect internal capability marker names.
   await purge(['usernames'],d=>/^[a-z][a-z0-9_]{2,23}$/.test(d.id));
@@ -66,11 +82,12 @@ export function mountDataReset(parent,{db,auth,sdk}){
  const d=parent.ownerDocument,make=(tag,text,cls)=>{const el=d.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;};
  const box=make('section',null,'cd-settings-group cd-reset-zone');box.hidden=true;
  const status=make('p',null,'small');status.setAttribute('role','status');
- box.append(make('h3','Data reset · Original administrator'),make('p','These actions cannot be undone. Export finance reports before clearing; an Excel report cannot restore driver profiles or other data.','cd-settings-note'));
- const choices={};
- for(const [mode,label] of [['transactions','Clear all transactions data'],['all','Clear all data']]){
+ box.append(make('h3','Data reset · Original administrator'),make('p','These actions cannot be undone. Export a protected backup before clearing. Reports and CSV files are not restorable backups.','cd-settings-note'));
+ const choices={}, descriptions={};
+ for(const [mode,label] of [['customers','Clear customer data'],['transactions','Resume legacy transaction reset'],['all','Clear all data']]){
    const btn=choices[mode]=make('button',label,'cd-settings-action cd-danger');btn.type='button';
-   box.append(btn,make('p',resetCopy[mode],'cd-settings-note'));
+   const description=descriptions[mode]=make('p',resetCopy[mode],'cd-settings-note');
+   box.append(btn,description);
  }
  box.append(status);parent.append(box);
  let current=null,busy=false,seq=0,stop,activeDialog,lastResult='';
@@ -79,7 +96,8 @@ export function mountDataReset(parent,{db,auth,sdk}){
   const mode=state?.mode;
   for(const [key,button] of Object.entries(choices)){
    button.disabled=busy||!!mode&&key!==mode;
-   button.textContent=mode===key?'Resume '+(key==='all'?'full data reset':'transaction reset'):(key==='all'?'Clear all data':'Clear all transactions data');
+   if(key==='transactions')button.hidden=descriptions[key].hidden=mode!=='transactions';
+   button.textContent=mode===key?'Resume '+(key==='all'?'full data reset':key==='customers'?'customer data reset':'legacy transaction reset'):(key==='all'?'Clear all data':key==='customers'?'Clear customer data':'Resume legacy transaction reset');
   }
   if(!busy){
    if(mode==='backup')status.textContent='A manual backup is in progress or waiting for its lease to expire. Try another backup to release an expired lease.';
@@ -104,7 +122,7 @@ export function mountDataReset(parent,{db,auth,sdk}){
   if(busy||!current||auth.currentUser!==current||!auth.currentUser.email)return;
   const user=current,expected=resetPhrase(mode);
   const dialog=make('dialog',null,'cd-settings-intro cd-reset-confirm');
-  const title=make('h2',mode==='all'?'Clear all driver data?':'Clear all transactions?');
+  const title=make('h2',mode==='all'?'Clear all driver data?':mode==='customers'?'Clear customer data, including active trips?':'Resume legacy transaction reset?');
   const form=make('form');const info=make('p',resetCopy[mode]);
   const instruction=make('label','Type '+expected);const phrase=make('input');phrase.type='text';phrase.autocomplete='off';phrase.required=true;instruction.append(phrase);
   const passLabel=make('label','Admin password');const pass=make('input');pass.type='password';pass.autocomplete='current-password';pass.required=true;passLabel.append(pass);

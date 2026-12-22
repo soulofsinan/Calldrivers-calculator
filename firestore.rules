@@ -33,7 +33,7 @@ service cloud.firestore {
     // This rejects an older app's unguarded delete batches.
     function validReset(d) {
       return d.keys().hasOnly(['mode','startedAt','startedBy','runId','phase','updatedAt']) &&
-        d.mode in ['transactions','all'] && d.runId is string &&
+        d.mode in ['transactions','customers','all'] && d.runId is string &&
         d.runId.matches('^[a-f0-9-]{36}$') &&
         d.phase in ['working','finished'] && d.updatedAt == request.time;
     }
@@ -43,6 +43,7 @@ service cloud.firestore {
         getAfter(resetPath()).data.phase == 'working' &&
         getAfter(resetPath()).data.updatedAt == request.time;
     }
+    function customerResetDeleting() { return resetDeleting() && get(resetPath()).data.mode in ['customers','all']; }
     function fullResetDeleting() { return fullReset() && resetDeleting(); }
     function validBackupLock(d) {
       return d.keys().hasOnly(['mode','phase','runId','startedAt','startedBy','leaseUntil']) &&
@@ -466,7 +467,10 @@ service cloud.firestore {
       allow update: if !resetting() && validTripTimes(resource.data,request.resource.data) && validTripMove(resource.data,request.resource.data) &&
         get(assignmentPath(resource.data.driverUid)).data.tripId==id &&
         (isLiveTrip(request.resource.data.status)?getAfter(assignmentPath(resource.data.driverUid)).data.tripId==id:!existsAfter(assignmentPath(resource.data.driverUid)));
-      allow delete: if fullResetDeleting();
+      allow delete: if customerResetDeleting() &&
+        (!exists(assignmentPath(resource.data.driverUid)) ||
+          get(assignmentPath(resource.data.driverUid)).data.tripId != id ||
+          !existsAfter(assignmentPath(resource.data.driverUid)));
     }
     match /tripAssignments/{uid} {
       allow get: if admin() || driverTripAccess(uid);
@@ -476,7 +480,7 @@ service cloud.firestore {
          getAfter(tripPath(request.resource.data.tripId)).data.driverUid==uid &&
          getAfter(tripPath(request.resource.data.tripId)).data.createdBy==request.auth.uid &&
          getAfter(tripPath(request.resource.data.tripId)).data.status=='offered';
-      allow delete: if fullResetDeleting() || (!resetting() &&
+      allow delete: if (customerResetDeleting() && !existsAfter(tripPath(resource.data.tripId))) || (!resetting() &&
          get(tripPath(resource.data.tripId)).data.driverUid==uid &&
          validTripMove(get(tripPath(resource.data.tripId)).data,getAfter(tripPath(resource.data.tripId)).data) &&
          isTerminalTrip(getAfter(tripPath(resource.data.tripId)).data.status));

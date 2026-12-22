@@ -1,4 +1,4 @@
-import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.1.0';
+import { ATTACHMENT, validMedia, compressChatPhoto, startChatRecording } from './chat-media.js?v=3.2.0';
 // The caller supplies the Firebase SDK methods from its existing Firebase module.
 // Access is enforced by Firestore Rules; these state checks only guide the UI.
 const MESSAGE_LIMIT = 1000;
@@ -66,7 +66,10 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   };
   const controls=node(container,'div',null,'chat-media-controls');
   controls.hidden=!supportsMedia;
-  const photo=button('Add photo','chat-attachment-button');
+  const photo=button('Add photo','chat-attachment-button chat-photo-pick');
+  const photoMark=node(container,'span','＋','chat-photo-pick-icon');
+  photoMark.setAttribute('aria-hidden','true');
+  photo.prepend?.(photoMark);
   const record=button('Record voice','chat-attachment-button');
   record.hidden=!network.MediaRecorder || !network.navigator?.mediaDevices?.getUserMedia;
   const picker=node(container,'input');
@@ -76,9 +79,17 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
   const stage=node(container,'div',null,'chat-media-stage');
   stage.hidden=true;
   const preview=node(container,'div',null,'chat-media-preview');
+  const mediaCopy=node(container,'div',null,'chat-media-stage-copy');
+  const mediaTitle=node(container,'strong','Attachment preview');
+  const mediaHint=node(container,'p','Only sent when you tap Send.','chat-media-stage-hint');
+  mediaCopy.append(mediaTitle,mediaHint);
+  const mediaActions=node(container,'div',null,'chat-media-stage-actions');
   const sendMediaButton=button('Send attachment','chat-send');
+  const replaceMediaButton=button('Replace photo','chat-attachment-button');
   const cancelMediaButton=button('Discard','chat-attachment-button');
-  stage.append(preview,sendMediaButton,cancelMediaButton);
+  mediaActions.append(sendMediaButton,replaceMediaButton,cancelMediaButton);
+  mediaCopy.append(mediaActions);
+  stage.append(preview,mediaCopy);
   controls.append(photo,record,picker,stage);
   form.append(controls);
   const viewer=node(container,'div',null,'chat-media-viewer');
@@ -139,6 +150,8 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     revoke(stageUrl);
     stageUrl=network.URL.createObjectURL(blob);
     draft={kind,blob};
+    stage.dataset && (stage.dataset.kind=kind);
+    mediaTitle.textContent=kind==='photo'?'Photo preview':'Voice note preview';
     preview.replaceChildren(attachmentElement(kind,stageUrl));
     stage.hidden=false;
     opened.feedback=kind==='photo'?'Photo ready to send.':'Voice note ready to send.';
@@ -353,7 +366,9 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     photo.disabled = input.disabled || !!recorder || starting || processing || !!draft;
     record.disabled = recorder ? false : photo.disabled;
     record.textContent = recorder ? 'Stop recording' : starting ? 'Waiting for microphone…' : 'Record voice';
-    sendMediaButton.disabled = input.disabled || !draft;
+    sendMediaButton.disabled = input.disabled || !draft || processing;
+    replaceMediaButton.hidden=draft?.kind!=='photo';
+    replaceMediaButton.disabled=input.disabled || processing;
     sendMediaButton.textContent = draft?.kind==='voice'?'Send voice note':'Send photo';
     cancelMediaButton.disabled = !!opened?.sending;
     status.textContent = !valid ? '' :
@@ -533,9 +548,10 @@ export function mountChat(container, { db, auth, sdk, role, network = window, on
     void deliver(opened,input.value.trim(),null);
   });
   photo.addEventListener('click',()=>{if(!photo.disabled)picker.click();});
+  replaceMediaButton.addEventListener('click',()=>{if(!replaceMediaButton.disabled)picker.click();});
   picker.addEventListener('change',async ()=>{
     const thread=opened,file=picker.files?.[0];
-    if(!thread || !file || photo.disabled)return;
+    if(!thread || !file || (photo.disabled && !(draft?.kind==='photo' && !replaceMediaButton.disabled)))return;
     const revision=++stageRevision;
     const current=()=>sameThread(thread)&&revision===stageRevision;
     processing=true;

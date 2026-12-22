@@ -1,8 +1,9 @@
-import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.1.0';
-import { $, show, attempt, message } from './session.js?v=3.1.0';
-import { enabled, approved } from './model.js?v=3.1.0';
+import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail } from './firebase.js?v=3.2.0';
+import { $, show, attempt, message } from './session.js?v=3.2.0';
+import { enabled, approved } from './model.js?v=3.2.0';
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.0';
 
-import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress } from './driver-management.js?v=3.1.0';
+import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress } from './driver-management.js?v=3.2.0';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {
@@ -71,16 +72,15 @@ export function onboarding(db, auth) {
   currentLabel.append(currentAddress);
   homeField.after(currentLabel);
   const photos = ['portrait', 'front', 'back'];
+  const cards=[
+    ['portrait','Portrait','Face the camera in good light.'],
+    ['front','Licence front','Keep all four corners in view.'],
+    ['back','Licence back','Make sure the text is readable.'],
+  ].map(([id,title,hint])=>mountPhotoUpload($(id),{title,hint}));
   let profile, applying = false;
-  function clearPhoto(input) {
-    const preview = input.nextElementSibling;
-    if (preview.hasAttribute('src')) URL.revokeObjectURL(preview.src);
-    preview.removeAttribute('src');
-    preview.hidden = true;
-  }
   function resetApplication() {
     applying = false;
-    for (const id of photos) clearPhoto($(id));
+    for(const card of cards)card.clear();
     $('complete').reset();
     $('uploadStatus').textContent = '';
     $('contactEmail').textContent = '';
@@ -114,15 +114,6 @@ export function onboarding(db, auth) {
     show('applyDriver', !!eligible(profile));
     $('applyDriver').focus();
   };
-  for (const id of photos)
-    $(id).onchange = () => {
-      const input = $(id);
-      clearPhoto(input);
-      if (input.files[0]) {
-        input.nextElementSibling.src = URL.createObjectURL(input.files[0]);
-        input.nextElementSibling.hidden = false;
-      }
-    };
   $('complete').onsubmit = (e) => {
     e.preventDefault();
     attempt(e.submitter, async () => {

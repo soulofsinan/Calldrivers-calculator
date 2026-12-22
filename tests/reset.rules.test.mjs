@@ -63,6 +63,25 @@ test('v2.7 protected reset preserves scope, authentication and reference counter
   const db=c.firestore();assert.equal((await getDoc(path(db,'calculations','cd-1'))).exists(),false);assert.equal((await getDoc(path(db,'drivers','driver'))).exists(),true);assert.equal((await getDoc(path(db,'paymentAudit','event'))).exists(),false);assert.equal((await getDoc(path(db,'trips','trip'))).exists(),true);assert.equal((await getDoc(path(db,'driverChats','driver','messages','message'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
  });
  await setup();
+ assert.equal(resetPhrase('customers'),'CLEAR CUSTOMER DATA');
+ await allow(setDoc(marker(owner),payload('customers')));
+ const guardedDelete=async (...refs)=>runTransaction(owner,async tx=>{await tx.get(marker(owner));tx.update(marker(owner),{updatedAt:serverTimestamp()});for(const ref of refs)tx.delete(ref);});
+ await deny(guardedDelete(path(owner,'trips','trip')));
+ await deny(guardedDelete(path(owner,'tripAssignments','driver')));
+ await deny(guardedDelete(path(owner,'drivers','driver')));
+ await deny(guardedDelete(path(owner,'driverChats','driver','messages','message')));
+ await deny(deleteDoc(path(owner,'tripAssignments','driver')));
+ const cancelTrip=writeBatch(owner);
+ cancelTrip.update(path(owner,'trips','trip'),{status:'cancelled',updatedAt:serverTimestamp(),endedAt:serverTimestamp(),endedBy:'owner'});
+ cancelTrip.delete(path(owner,'tripAssignments','driver'));
+ await deny(cancelTrip.commit());
+ await allow(clearOperationalData(owner,'customers','owner',sdk));
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  for(const p of [['trips','trip'],['tripAssignments','driver'],['paymentAudit','event'],['calculations','cd-1']])assert.equal((await getDoc(path(db,...p))).exists(),false,p.join('/'));
+  for(const p of [['drivers','driver'],['drivers','driver','private','identity'],['locations','driver'],['availability','driver'],['admins','owner'],['adminProfiles','owner'],['driverChats','driver','messages','message'],['driverAvatars','driver'],['counters','calculations']])assert.equal((await getDoc(path(db,...p))).exists(),true,p.join('/'));
+ });
+ await setup();
  // Simulate a second authenticated admin tab taking over after the first reads
  // a page. Its new run ID must fence out the stale reset entirely.
  const replacement=crypto.randomUUID();
@@ -87,4 +106,33 @@ test('v2.7 protected reset preserves scope, authentication and reference counter
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();for(const p of [['trips','trip'],['tripAssignments','driver'],['paymentAudit','event'],['drivers','driver'],['drivers','guest'],['drivers','deleted'],['drivers','driver','private','identity'],['drivers','driver','private','supplemental'],['driverChats','deleted','messages','old'],['driverChats','driver','messages','message'],['usernames','oldalias'],['usernames','driver1'],['driverAvatars','driver'],['chatInbox','driver'],['availability','driver'],['locations','driver'],['calculations','cd-1']])assert.equal((await getDoc(path(db,...p))).exists(),false,p.join('/'));assert.equal((await getDoc(path(db,'admins','owner'))).exists(),true);assert.equal((await getDoc(path(db,'admins','managed'))).exists(),true);assert.equal((await getDoc(path(db,'counters','calculations'))).data().number,1);assert.equal((await getDoc(marker(db))).exists(),false);
  });
+});
+
+test('customer reset pages 25 terminal trips and keeps a failed reset resumable',async t=>{
+ setLogLevel('silent');
+ const env=await initializeTestEnvironment({projectId:'demo-cd-reset-pages',firestore:{host:'127.0.0.1',port:8787,rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});
+ t.after(()=>env.cleanup());await env.clearFirestore();
+ const owner=env.authenticatedContext('owner',{email_verified:true,email:'owner@example.test',auth_time:Math.floor(Date.now()/1000)}).firestore();
+ const marker=doc(owner,'maintenance','dataReset');
+ const sdk={doc,collection,getDocsFromServer,writeBatch,runTransaction,query,limit,serverTimestamp};
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore(),batch=writeBatch(db);
+  batch.set(doc(db,'admins','owner'),{});
+  for(let i=0;i<25;i++)batch.set(doc(db,'trips','old-'+i),{driverUid:'driver-'+i,status:'completed'});
+  batch.set(doc(db,'trips','active'),{driverUid:'driver-0',status:'started'});
+  batch.set(doc(db,'tripAssignments','driver-0'),{tripId:'active'});
+  await batch.commit();
+ });
+ let queries=0;
+ await assert.rejects(clearOperationalData(owner,'customers','owner',{...sdk,getDocsFromServer:async q=>{
+  if(++queries===5)throw Error('Fixture disconnect');
+  return getDocsFromServer(q);
+ }}),/Fixture disconnect/);
+ assert.equal((await getDoc(marker)).data().phase,'working');
+ assert.equal((await getDocsFromServer(collection(owner,'trips'))).size,25);
+ assert.ok((await getDocsFromServer(collection(owner,'tripAssignments'))).empty);
+ const count=await clearOperationalData(owner,'customers','owner',sdk);
+ assert.equal(count,25);
+ assert.ok((await getDocsFromServer(collection(owner,'trips'))).empty);
+ assert.equal((await getDoc(marker)).exists(),false);
 });

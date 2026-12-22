@@ -318,3 +318,27 @@ body.cd-chat-open .chat-toast {inset-block-start:calc(76px + env(safe-area-inset
   white-space:nowrap;
 }
 .chat-photo-bubble:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
+
+.chat-photo-pick {
+  display:flex; align-items:center; gap:6px;
+  color:var(--chat-accent); border-radius:999px; font-weight:700;
+}
+.chat-photo-pick-icon {
+  display:grid; place-items:center; width:21px; height:21px; border-radius:50%;
+  background:var(--chat-accent); color:#181204; font-weight:750;
+}
+.chat-media-stage {
+  display:grid; grid-template-columns:minmax(0,1fr); align-items:center;
+  padding:8px; border:1px solid var(--chat-border); border-radius:13px;
+  background:var(--chat-in);
+}
+.chat-media-stage[data-kind="photo"] { grid-template-columns:minmax(70px,26%) minmax(0,1fr); }
+.chat-media-stage[data-kind="photo"] img {
+  width:100%; aspect-ratio:1; max-height:92px; border-radius:9px;
+  object-fit:contain; background:#101010;
+}
+.chat-media-stage-copy { min-width:0; }
+.chat-media-stage-hint { margin:4px 0 7px; font-size:.77rem; color:var(--chat-muted); }
+.chat-media-stage-actions {display:flex; flex-wrap:wrap; gap:5px;}
+.chat-media-stage-actions button { padding:5px 9px; min-height:44px; font-size:.78rem; }
+.chat-media-controls .chat-attachment-button { min-height:44px; }

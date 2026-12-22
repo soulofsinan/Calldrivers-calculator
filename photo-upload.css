@@ -1,0 +1,93 @@
+.cd-photo-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+  gap:12px;
+  margin:12px 0;
+}
+.cd-photo-card {
+  min-width:0;
+  border:1px solid var(--line,#555);
+  border-radius:16px;
+  color:var(--ink,#f7f4eb);
+  background:var(--surface,#171717);
+  padding:7px;
+}
+.cd-photo-card.has-selection { border-color:var(--yellow,#f8d34a); }
+.cd-photo-card .cd-photo-label {
+  position:relative;
+  margin:0;
+  padding:7px;
+  display:grid;
+  grid-template-columns:54px minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  cursor:pointer;
+  text-align:start;
+  font:inherit;
+  border:0;
+  border-radius:12px;
+}
+.cd-photo-label:focus-within { outline:2px solid var(--yellow,#f8d34a); outline-offset:1px; }
+.cd-photo-label:has(input:disabled) { cursor:default; opacity:.67; }
+.cd-photo-card input.cd-photo-input {
+  position:absolute;
+  clip-path:inset(50%);
+  width:1px;
+  height:1px;
+  min-height:0;
+  overflow:hidden;
+  white-space:nowrap;
+  padding:0;
+  margin:0;
+  border:0;
+}
+.cd-photo-thumb {
+  width:54px;
+  height:54px;
+  border-radius:10px;
+  background:#29251a;
+  color:#f8d34a;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+}
+.cd-photo-avatar .cd-photo-thumb { border-radius:50%; }
+.cd-photo-thumb-image {
+  display:block;
+  width:100%;
+  height:100%;
+  min-width:0;
+  object-fit:contain;
+}
+.cd-photo-avatar .cd-photo-thumb-image { object-fit:cover; }
+.cd-photo-thumb-image[hidden],.cd-photo-icon[hidden],.cd-photo-discard[hidden] {display:none!important;}
+.cd-photo-icon { font-size:25px; }
+.cd-photo-copy { min-width:0; display:grid; gap:3px; }
+.cd-photo-title { font-size:.94rem; }
+.cd-photo-hint,.cd-photo-summary { font-size:.76rem; line-height:1.3; overflow-wrap:anywhere; }
+.cd-photo-hint { color:var(--muted,#bcb7a9); }
+.cd-photo-summary { font-weight:650; }
+.cd-photo-cta {
+  grid-column:2;
+  justify-self:start;
+  padding:5px 9px;
+  border-radius:999px;
+  color:#181204;
+  background:var(--yellow,#f8d34a);
+  font-size:.75rem;
+  font-weight:750;
+}
+.cd-photo-card .cd-photo-discard {
+  min-height:44px;
+  margin:2px 7px 0;
+  color:inherit;
+  background:transparent;
+  border:0;
+  text-decoration:underline;
+  text-underline-offset:.2em;
+  font-size:.8rem;
+  padding:0;
+}
+.cd-photo-actions { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.cd-photo-actions button { min-height:44px; }
+.cd-photo-grid-item { min-width:0; }

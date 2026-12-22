@@ -119,11 +119,20 @@ async function main() {
     await request(db+'drivers/synthetic',{fields:{status:{stringValue:'guest'},email:{stringValue:'synthetic@example.org'}}},'PATCH');
     await request(db+'calculations/cd-1',{fields:{uid:{stringValue:'synthetic'},number:{integerValue:'1'},amounts:{arrayValue:{values:[{integerValue:'58000'}]}},status:{stringValue:'pending'},createdAt:{timestampValue:new Date().toISOString()}}},'PATCH');
     await request(db+'counters/calculations',{fields:{number:{integerValue:'1'}}},'PATCH');
+    await request(db+'trips/synthetic-trip',{fields:{driverUid:{stringValue:'synthetic'},createdBy:{stringValue:acct.localId},customerPhone:{stringValue:'9876543210'},pickup:{stringValue:'Demo pickup'},dropoff:{stringValue:'Demo dropoff'},amountPaise:{integerValue:'85025'},amountNotes:{stringValue:'Cash'},notes:{stringValue:'Synthetic test'},status:{stringValue:'offered'},createdAt:{timestampValue:new Date().toISOString()},updatedAt:{timestampValue:new Date().toISOString()}}},'PATCH');
+    await request(db+'tripAssignments/synthetic',{fields:{tripId:{stringValue:'synthetic-trip'}}},'PATCH');
+    await request(db+'paymentAudit/synthetic-audit',{fields:{calculationId:{stringValue:'cd-1'},driverUid:{stringValue:'synthetic'},number:{integerValue:'1'},amountPaise:{integerValue:'6890'},status:{stringValue:'paid'},previousStatus:{stringValue:'pending'},changedAt:{timestampValue:new Date().toISOString()},adminUid:{stringValue:acct.localId},note:{stringValue:'Demo audit'}}},'PATCH');
     await a.goto(src+'admin/');
     await a.waitForSelector('#authForm');
     await signIn(a,ops);
     await a.waitForSelector('#dashboard');await dismissSetup(a);
     await a.click('#openSettings');
+    a.once('dialog',dialog=>dialog.accept());
+    const customerDownload=a.waitForEvent('download',{timeout:30000});
+    await a.getByRole('button',{name:'Export customer data (.csv)',exact:true}).click();
+    const customerFile=await customerDownload,customerCSV=fs.readFileSync(await customerFile.path(),'utf8');
+    assert.match(customerCSV,/Demo pickup/);assert.match(customerCSV,/9876543210/);assert.match(customerCSV,/850\.25/);assert.match(customerCSV,/CD00000001/);assert.match(customerCSV,/Demo audit/);assert.doesNotMatch(customerCSV,/synthetic@example.org/);
+    console.log('Private customer trip, calculation and audit CSV downloaded.');
     await a.getByRole('button',{name:'Download encrypted backup',exact:true}).click();
     const backupDialog=a.locator('dialog.cd-settings-intro').filter({hasText:'Encrypted operational backup'});
     await backupDialog.getByLabel('Admin password').fill(password);
@@ -136,14 +145,14 @@ async function main() {
     assert.equal(data.project,'demo-cd');assert.ok(data.documents.some(x=>x.path==='drivers/synthetic'));assert.ok(data.documents.some(x=>x.path==='calculations/cd-1'));assert.ok(!data.documents.some(x=>x.path.startsWith('admins/')));
     assert.equal((await fetch(db+'maintenance/dataReset',{headers:{Authorization:'Bearer owner'}})).status,404);
     console.log('Free-plan encrypted backup downloaded and decrypted, lease released.');
-    await a.getByRole('button',{name:'Clear all transactions data',exact:true}).click();
+    await a.getByRole('button',{name:'Clear customer data',exact:true}).click();
     let dialog=a.locator('.cd-reset-confirm');
-    await dialog.locator('input[type=text]').fill('CLEAR TRANSACTIONS');
+    await dialog.locator('input[type=text]').fill('CLEAR CUSTOMER DATA');
     await dialog.locator('input[type=password]').fill(password);
     await dialog.getByRole('button',{name:'Permanently clear'}).click();
     try{await a.getByText(/Reset completed/).waitFor({timeout:18000})}catch(e){console.log('Reset dialog:',await dialog.innerText().catch(()=>''));console.log('Reset zone:',await a.locator('.cd-reset-zone').innerText().catch(()=>''));console.log('marker',(await fetch(db+'maintenance/dataReset',{headers:{Authorization:'Bearer owner'}})).status);throw e}
     const readStatus=async path=>(await fetch(db+path,{headers:{Authorization:'Bearer owner'}})).status;
-    assert.equal(await readStatus('calculations/cd-1'),404);assert.equal(await readStatus('drivers/synthetic'),200);
+    assert.equal(await readStatus('calculations/cd-1'),404);assert.equal(await readStatus('trips/synthetic-trip'),404);assert.equal(await readStatus('tripAssignments/synthetic'),404);assert.equal(await readStatus('paymentAudit/synthetic-audit'),404);assert.equal(await readStatus('drivers/synthetic'),200);
     await a.getByRole('button',{name:'Clear all data',exact:true}).click();
     dialog=a.locator('.cd-reset-confirm');
     await dialog.locator('input[type=text]').fill('CLEAR ALL DATA');

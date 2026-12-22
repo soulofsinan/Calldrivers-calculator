@@ -1,16 +1,17 @@
-import {mountManualBackup} from './manual-backup.js?v=3.1.0';
-import {mountPushSettings} from '../push-settings.js?v=3.1.0';
-import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.1.0';
-import {mountTrips} from '../trip.js?v=3.1.0';
-import {mountDataReset} from './reset.js?v=3.1.0';
-import {mountAdminChatPage} from './chat-page.js?v=3.1.0';
-import {mountAppSettings} from '../app-settings.js?v=3.1.0';
-import { rangeBounds,downloadContacts } from './overview.js?v=3.1.0';
-import { mountChatNotifications } from '../chat-notifications.js?v=3.1.0';
-import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.1.0';
-import { mountChat } from '../chat.js?v=3.1.0';
-import { workbook } from './excel.js?v=3.1.0';
-import { details, displayName, routeFor, avatarImage } from './details.js?v=3.1.0';
+import {mountManualBackup} from './manual-backup.js?v=3.2.0';
+import {mountPushSettings} from '../push-settings.js?v=3.2.0';
+import {recordPayment,showPaymentAudit} from './payment-audit.js?v=3.2.0';
+import {mountTrips} from '../trip.js?v=3.2.0';
+import {mountDataReset} from './reset.js?v=3.2.0';
+import {downloadCustomerCsv} from './customer-export.js?v=3.2.0';
+import {mountAdminChatPage} from './chat-page.js?v=3.2.0';
+import {mountAppSettings} from '../app-settings.js?v=3.2.0';
+import { rangeBounds,downloadContacts } from './overview.js?v=3.2.0';
+import { mountChatNotifications } from '../chat-notifications.js?v=3.2.0';
+import {adminAccount,adminEmail,acceptAdminInvite,adminTeam} from './account.js?v=3.2.0';
+import { mountChat } from '../chat.js?v=3.2.0';
+import { workbook } from './excel.js?v=3.2.0';
+import { details, displayName, routeFor, avatarImage } from './details.js?v=3.2.0';
 import {
   connect,
   createUserWithEmailAndPassword, sendEmailVerification, getDocFromServer, getDocsFromServer, EmailAuthProvider, reauthenticateWithCredential,
@@ -27,8 +28,8 @@ import {
   serverTimestamp,
   deleteField,
   writeBatch,setDoc,deleteDoc,Bytes,Timestamp,GeoPoint,startAfter,documentId,
-} from '../firebase.js?v=3.1.0';
-import { $, show, setup, message, card, action, element } from '../session.js?v=3.1.0';
+} from '../firebase.js?v=3.2.0';
+import { $, show, setup, message, card, action, element } from '../session.js?v=3.2.0';
 import {
   money,
   total,
@@ -39,7 +40,7 @@ import {
   stamp,
   today,
   periodBounds,
-} from '../model.js?v=3.1.0';
+} from '../model.js?v=3.2.0';
 
 const { app,auth, db } = connect('CD Admin');
 let permissionAlerts;
@@ -48,6 +49,22 @@ settings.setAccess(false);
 const push=mountPushSettings($('appSettings'),{app,db,role:'admin',sdk:{doc,setDoc,deleteDoc,serverTimestamp},currentUid:()=>dispose?auth.currentUser?.uid:null});
 const manualBackup=mountManualBackup($('appSettings'),{app,auth,db,sdk:{EmailAuthProvider,reauthenticateWithCredential,doc,collection,query,orderBy,limit,startAfter,documentId,runTransaction,getDocFromServer,getDocsFromServer,serverTimestamp,Timestamp,GeoPoint}});
 $('appSettings').append($('contactExports'));
+const customerExportBox=document.createElement('section');customerExportBox.className='cd-settings-group';customerExportBox.hidden=true;
+const customerExportHeading=document.createElement('h3');customerExportHeading.textContent='Export customer data';
+const customerExportHint=document.createElement('p');customerExportHint.className='cd-settings-note';customerExportHint.textContent='Download all customer trips, calculation history and payment audit in an Excel-compatible CSV. Contains private customer details. Keep the file secure; this is a report, not a restorable backup.';
+const customerExportButton=document.createElement('button');customerExportButton.type='button';customerExportButton.className='cd-settings-action';customerExportButton.textContent='Export customer data (.csv)';
+const customerExportStatus=document.createElement('p');customerExportStatus.className='small';customerExportStatus.setAttribute('role','status');
+customerExportBox.append(customerExportHeading,customerExportHint,customerExportButton,customerExportStatus);$('appSettings').append(customerExportBox);
+customerExportButton.onclick=async()=>{
+ const actor=auth.currentUser,rev=generation,valid=()=>!!dispose&&auth.currentUser===actor&&generation===rev&&actor?.emailVerified;
+ if(!valid()||customerExportButton.disabled||!confirm('Download all customer trips and transaction records, including customer phone numbers, pickup/drop-off and notes, to this private device?'))return;
+ customerExportButton.disabled=true;customerExportButton.setAttribute('aria-busy','true');customerExportStatus.textContent='Checking access and preparing the customer export…';
+ const check=async()=>valid()&&(await getDocFromServer(doc(db,'admins',actor.uid))).exists()&&valid();
+ try{if(!await check())throw Error('Administrator access changed.');const count=await downloadCustomerCsv(db,{collection,query,limit,getDocsFromServer,orderBy,documentId,startAfter,doc,getDocFromServer},valid,actor.uid);
+  if(valid())customerExportStatus.textContent=count+' trip and accounting record'+(count===1?'':'s')+' downloaded.';
+ }catch(e){if(valid())customerExportStatus.textContent=e?.code?'Could not export. Check admin access and connection; no partial file downloaded.':e?.message||'Could not export.';}
+ finally{if(valid()){customerExportButton.disabled=false;customerExportButton.removeAttribute('aria-busy');}}
+};
 const reset=mountDataReset($('appSettings'),{db,auth,sdk:{doc,collection,query,limit,getDocFromServer,getDocsFromServer,runTransaction,writeBatch,serverTimestamp,onSnapshot,EmailAuthProvider,reauthenticateWithCredential}});
 const sessionHome=$('sessionUI').nextElementSibling;
 let roleStop,
@@ -59,7 +76,7 @@ function close() {
   dispose?.();
   dispose = null;
   show('dashboard', false);
-  settings.setAccess(false);show('contactExports',false);reset.close();manualBackup.close();void push.close();
+  settings.setAccess(false);show('contactExports',false);customerExportBox.hidden=true;customerExportStatus.textContent='';customerExportButton.disabled=false;customerExportButton.removeAttribute('aria-busy');reset.close();manualBackup.close();void push.close();
   $('account').insertBefore($('sessionUI'),sessionHome);show('adminProfileSession',false);
 }
 async function open(user) {
@@ -93,7 +110,7 @@ async function open(user) {
         show('dashboard', true);
         dispose = dashboard(modern);
         $('adminProfileSession').append($('sessionUI'));
-        settings.setAccess(true);show('contactExports',true);settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);manualBackup.open(user,snap.data().managed!==true);push.open(user.uid);
+        settings.setAccess(true);show('contactExports',true);customerExportBox.hidden=!modern;settings.showPermissions(user.uid);void reset.open(user,snap.data().managed!==true);manualBackup.open(user,snap.data().managed!==true);push.open(user.uid);
       }
     },
     (e) => {

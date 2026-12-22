@@ -1,3 +1,4 @@
+import {mountPhotoUpload} from './photo-upload.js?v=3.2.0';
 export const USERNAME_PATTERN = '^[a-z][a-z0-9_]{2,23}$';
 const usernameRe = new RegExp(USERNAME_PATTERN);
 export const normalizedUsername = (value) => value.trim().toLowerCase();
@@ -97,28 +98,29 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   const editArea = elem('details', null, 'profile-v25-edit');
   const editSummary = elem('summary', 'Edit profile');
   const quota = elem('p', '', 'profile-v25-quota');
-  const docsImages = {};
-  const docsUrls = new Set();
+  const docCards={};
   const avatarRow = elem('div', null, 'profile-avatar-row');
   const avatarCircle = elem('div', null, 'profile-avatar-circle');
   const avatarImg = elem('img');
   avatarImg.alt = 'Driver avatar';
   avatarImg.hidden = true;
   const avatarInitial = elem('span', 'CD');
-  const avatarLabel = elem('label', 'Profile photo');
-  avatarLabel.className = 'profile-upload';
   const avatarInput = elem('input');
   avatarInput.type = 'file';
-  avatarInput.accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
-  avatarLabel.append(avatarInput);
   avatarCircle.append(avatarInitial, avatarImg);
-  const removeAvatar = elem('button','Remove photo');
+  const removeAvatar = elem('button','Remove saved photo');
   removeAvatar.type = 'button';
   removeAvatar.hidden = true;
   const saveAvatar = elem('button','Save profile photo');
   saveAvatar.type = 'button';
   saveAvatar.hidden = true;
-  avatarRow.append(avatarLabel, saveAvatar, removeAvatar);
+  const avatarActions=elem('div',null,'cd-photo-actions');
+  avatarActions.append(saveAvatar,removeAvatar);
+  avatarRow.append(avatarInput,avatarActions);
+  const avatarCard=mountPhotoUpload(avatarInput,{
+    title:'Profile photo',hint:'A clear, centered photo works best.',shape:'avatar',
+    onSelect(file){saveAvatar.hidden=!file;removeAvatar.hidden=!!file || !photoUrl;},
+  });
   identityCopy.append(heading, handle, badge);
   identityHeader.append(avatarCircle, identityCopy);
   const avatarStatus = elem('p', '', 'profile-v24-status');
@@ -149,37 +151,39 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     label.append(field);
     form.append(label);
   }
-  const photoInputs = {}, photoHints = {}, removeFlags = {};
+  const photoInputs = {}, removeFlags = {};
+  const docsGrid=elem('div',null,'cd-photo-grid');
+  form.append(docsGrid);
   for (const [id, labelText] of Object.entries(names)) {
-    const label = elem('label', labelText);
+    const cell=elem('div',null,'cd-photo-grid-item');
     photoInputs[id] = elem('input');
     photoInputs[id].type = 'file';
-    photoInputs[id].accept = avatarInput.accept;
-    photoHints[id] = elem('span', '', 'profile-v24-hint');
-    label.append(photoInputs[id], photoHints[id]);
-    const image = docsImages[id] = elem('img');
-    image.className = 'profile-v25-document';
-    image.alt = 'Saved ' + labelText.replace(' (optional)', '').toLowerCase();
-    image.hidden = true;
-    form.append(label, image);
+    cell.append(photoInputs[id]);
+    docsGrid.append(cell);
+    docCards[id]=mountPhotoUpload(photoInputs[id],{
+      title:labelText,hint:id==='aadhaarMasked'?'Upload only a masked copy.':'Keep the image sharp and fully visible.',
+      onSelect(file){
+        if(id==='aadhaarMasked'){
+          masked.checked=false;
+          maskedLabel.hidden=!file;
+          masked.required=!!file;
+        }
+        if(file && removeFlags[id])removeFlags[id].checked=false;
+      },
+    });
     if (id === 'licenceSheet' || id === 'aadhaarMasked') {
       const rm = elem('label','Remove saved ' + labelText.replace(' (optional)','').toLowerCase());
       rm.className = 'profile-remove';
       removeFlags[id] = elem('input');
       removeFlags[id].type = 'checkbox';
       rm.prepend(removeFlags[id]);
-      form.append(rm);
+      cell.append(rm);
     }
   }
   const maskedLabel = elem('label','I confirm the first eight digits and QR code are hidden and agree to share this image with authorized Call Drivers admins.');
   maskedLabel.className = 'profile-remove';
   const masked = elem('input'); masked.type = 'checkbox';
   maskedLabel.prepend(masked); maskedLabel.hidden = true;
-  photoInputs.aadhaarMasked.onchange = () => {
-    masked.checked = false;
-    maskedLabel.hidden = !photoInputs.aadhaarMasked.files?.length;
-    masked.required = !maskedLabel.hidden;
-  };
   const submit = elem('button','Submit for review');
   const status = elem('p','', 'profile-v24-status');
   form.append(privacy, maskedLabel, submit);
@@ -215,6 +219,8 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     avatarInput.disabled = removeAvatar.disabled = saveAvatar.disabled = !canEdit || avatarBusy;
     home.disabled = current.disabled = masked.disabled = !canEdit;
     for (const field of [...Object.values(photoInputs), ...Object.values(removeFlags)]) field.disabled = !canEdit;
+    avatarCard.refresh();
+    for(const card of Object.values(docCards))card.refresh();
     submit.disabled = !canEdit || reviewBusy;
     if (!locked && resetsAt && resetsAt > Date.now())
       quotaTimer = setTimeout(syncQuota, Math.min(60000, resetsAt - Date.now() + 10));
@@ -225,13 +231,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     baseline = null;
     form.reset();
     home.value = ''; current.value = '';
-    for (const url of docsUrls) URL.revokeObjectURL(url);
-    docsUrls.clear();
-    for (const id of Object.keys(photoHints)) {
-      photoHints[id].textContent = '';
-      docsImages[id].hidden = true;
-      docsImages[id].removeAttribute('src');
-    }
+    for(const card of Object.values(docCards))card.clear();
     masked.required = false; maskedLabel.hidden = true;
     form.hidden = true;
   }
@@ -239,14 +239,16 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = '';
     avatarImg.removeAttribute('src');
-    if (bytes) {
-      photoUrl = URL.createObjectURL(new Blob([bytes.toUint8Array()], { type:'image/jpeg' }));
-      avatarImg.src = photoUrl;
+    const blob=bytes?new Blob([bytes.toUint8Array()],{type:'image/jpeg'}):null;
+    if (blob) {
+      photoUrl=URL.createObjectURL(blob);
+      avatarImg.src=photoUrl;
     }
+    avatarCard.showSaved(blob);
     avatarImg.hidden = avatarInitial.hidden = false;
     avatarImg.hidden = !photoUrl;
     avatarInitial.hidden = !!photoUrl;
-    removeAvatar.hidden = !photoUrl;
+    removeAvatar.hidden = !photoUrl || !!avatarCard.file;
   }
   async function loadAvatar(account, ticket) {
     const revision = ++avatarRevision;
@@ -261,7 +263,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
     clearTimeout(quotaTimer);
     user = null; driver = null;
     showAvatar(null); clearReview(); details.open = editArea.open = false;
-    avatarInput.value = ''; username.value = '';
+    avatarCard.clear(); username.value = '';
     saveAvatar.hidden = true;
     contactForm.reset();
     for (const el of [status, avatarStatus, usernameStatus, passwordStatus, contactStatus]) el.textContent = '';
@@ -314,13 +316,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       current.value = baseline.supplemental?.currentAddress || '';
       for (const id of Object.keys(names)) {
         const bytes = baseline.identity?.[id] || baseline.supplemental?.[id];
-        photoHints[id].textContent = bytes ? 'On file. Choose a photo only if replacing it.' : 'No photo on file.';
-        if (bytes) {
-          const url = URL.createObjectURL(new Blob([bytes.toUint8Array()], { type: 'image/jpeg' }));
-          docsUrls.add(url);
-          docsImages[id].src = url;
-          docsImages[id].hidden = false;
-        }
+        docCards[id].showSaved(bytes?new Blob([bytes.toUint8Array()],{type:'image/jpeg'}):null);
       }
       form.hidden = false;
       status.textContent = '';
@@ -412,9 +408,6 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       if (active(ticket,account)) { usernameBusy = false; syncQuota(); }
     }
   });
-  avatarInput.addEventListener('change', () => {
-    saveAvatar.hidden = !avatarInput.files?.length;
-  });
   saveAvatar.addEventListener('click', async () => {
     const ticket = generation, account = user, file = avatarInput.files?.[0];
     if (!active(ticket,account) || !file || avatarBusy || saveAvatar.disabled) return;
@@ -433,8 +426,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       if (active(ticket,account)) sayFailure(avatarStatus,e);
     } finally {
       if (active(ticket,account)) {
-        avatarInput.value = '';
-        saveAvatar.hidden = true;
+        avatarCard.clearSelection(true);
         avatarBusy = false;
         syncQuota();
       }
@@ -442,7 +434,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
   });
   removeAvatar.addEventListener('click', async () => {
     const ticket = generation, account = user;
-    if (!active(ticket,account) || avatarBusy || removeAvatar.disabled) return;
+    if (!active(ticket,account) || avatarBusy || removeAvatar.disabled || !confirm('Remove your saved profile photo?')) return;
     avatarInput.disabled = removeAvatar.disabled = avatarBusy = true;
     ++avatarRevision;
     try {
@@ -490,8 +482,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       ++load;
       details.open = false;
       clearReview();
-      avatarInput.value = '';
-      saveAvatar.hidden = true;
+      avatarCard.clearSelection(true);
     }
   });
   password.addEventListener('click', async () => {
@@ -521,6 +512,7 @@ export function mountDriverManagement(panel, { auth, db, sdk, photo, contact }) 
       details.open = false;
       ++load;
       clearReview();
+      avatarCard.clearSelection(true);
     },
   };
 }

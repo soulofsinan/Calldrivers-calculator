@@ -1,4 +1,4 @@
-import {total,stamp,money,reference} from '../model.js?v=3.1.0';
+import {total,stamp,money,reference} from '../model.js?v=3.2.0';
 
 export function paymentEvent(calculationId,row,adminUid,changedAt,note=''){
   const reason=String(note).trim(), previousStatus=row.status;

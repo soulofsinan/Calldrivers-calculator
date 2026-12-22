@@ -18,7 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.1.0" />
+    <link rel="stylesheet" href="../styles.css?v=3.2.0" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.2.0" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -31,11 +32,11 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.1.0" />
-    <link rel="stylesheet" href="../chat.css?v=3.1.0" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.1.0" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.1.0" />
-  <link rel="stylesheet" href="../trip.css?v=3.1.0">
+    <link rel="stylesheet" href="./admin.css?v=3.2.0" />
+    <link rel="stylesheet" href="../chat.css?v=3.2.0" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.2.0" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.2.0" />
+  <link rel="stylesheet" href="../trip.css?v=3.2.0">
 </head>
   <body class="cd-app">
     <main>
@@ -75,7 +76,7 @@
         <p id="accountError" role="status" class="small"></p>
       </section>
       <section id="adminProfileSession" class="account" hidden><h2>Administrator profile</h2></section>
-<details id="adminAccountSettings" class="account" hidden><summary>Manage admin account</summary><img id="adminPhotoPreview" class="driver-avatar" alt="Admin profile photo" hidden><label>Profile photo <input id="adminPhotoFile" type="file" accept="image/*"></label>
+<details id="adminAccountSettings" class="account" hidden><summary>Manage admin account</summary><img id="adminPhotoPreview" alt="" hidden><input id="adminPhotoFile" type="file"><div class="cd-photo-actions"><button type="button" id="adminPhotoSave" hidden>Save profile photo</button><button type="button" id="adminPhotoRemove" hidden>Remove saved photo</button></div><p class="small" id="adminPhotoStatus" role="status"></p>
 <form id="adminUsernameForm"><label for="adminUsername">Username</label><input id="adminUsername" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none"/><button type="submit">Save username</button></form>
 <p class="small">Use your email and strong password on a new device. This browser remembers your username.</p>
 <button type="button" id="adminPasswordReset">Change password by email</button><p class="small" id="adminProfileStatus" role="status"></p></details>
@@ -167,10 +168,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.1.0</footer>
+      <footer class="version-footer">v3.2.0</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.1.0').catch(
+      import('./dashboard.js?v=3.2.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

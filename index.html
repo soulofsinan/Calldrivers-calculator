@@ -18,12 +18,13 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="./styles.css?v=3.1.0" />
-    <link rel="stylesheet" href="./chat.css?v=3.1.0" />
-    <link rel="stylesheet" href="./app-settings.css?v=3.1.0" />
-    <link rel="stylesheet" href="./driver-management.css?v=3.1.0" />
-    <link rel="stylesheet" href="./app-visual.css?v=3.1.0" />
-  <link rel="stylesheet" href="trip.css?v=3.1.0">
+    <link rel="stylesheet" href="./styles.css?v=3.2.0" />
+    <link rel="stylesheet" href="./photo-upload.css?v=3.2.0" />
+    <link rel="stylesheet" href="./chat.css?v=3.2.0" />
+    <link rel="stylesheet" href="./app-settings.css?v=3.2.0" />
+    <link rel="stylesheet" href="./driver-management.css?v=3.2.0" />
+    <link rel="stylesheet" href="./app-visual.css?v=3.2.0" />
+  <link rel="stylesheet" href="trip.css?v=3.2.0">
 </head>
   <body class="cd-app">
     <main>
@@ -133,22 +134,10 @@
                 Choose clear photos with all four corners of each licence side visible. These are stored in
                 your private profile for identity checks by Call Drivers administrators.
               </p>
-              <div class="photoGrid">
-                <label
-                  >Portrait<input id="portrait" type="file" accept="image/*" required /><img
-                    hidden
-                    alt="Portrait preview"
-                /></label>
-                <label
-                  >Licence front<input id="front" type="file" accept="image/*" required /><img
-                    hidden
-                    alt="Front preview"
-                /></label>
-                <label
-                  >Licence back<input id="back" type="file" accept="image/*" required /><img
-                    hidden
-                    alt="Back preview"
-                /></label>
+              <div class="cd-photo-grid">
+                <input id="portrait" type="file" required />
+                <input id="front" type="file" required />
+                <input id="back" type="file" required />
               </div>
             </div>
             <button class="primary">Submit for approval</button>
@@ -273,10 +262,10 @@
         </div>
       </section>
       <noscript>Open the published website in Safari or Chrome to calculate.</noscript>
-      <footer class="version-footer">v3.1.0</footer>
+      <footer class="version-footer">v3.2.0</footer>
     </main>
     <script type="module">
-      import('./accounts.js?v=3.1.0').catch(
+      import('./accounts.js?v=3.2.0').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),
