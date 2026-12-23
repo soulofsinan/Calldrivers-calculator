@@ -278,7 +278,9 @@ select {
 #overviewNav {
   margin: 8px 0 12px;
 }
-#dashboard #showHistory {
+/* Only the standalone overview navigation uses the wider button padding.
+   On Home, History is moved into the shared .shortcuts row layout. */
+#dashboard #overviewNav #showHistory {
   padding-inline: 22px;
 }
 #report {

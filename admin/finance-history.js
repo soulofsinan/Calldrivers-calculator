@@ -1,4 +1,4 @@
-import {money,reference,stamp,total} from '../model.js?v=3.3.8';
+import {money,reference,stamp,total} from '../model.js?v=3.3.9';
 
 const india={timeZone:'Asia/Kolkata'};
 const monthKey=new Intl.DateTimeFormat('en-CA',{...india,year:'numeric',month:'2-digit'});

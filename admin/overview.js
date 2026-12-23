@@ -1,4 +1,4 @@
-import {approved,money,total,today} from '../model.js?v=3.3.8';
+import {approved,money,total,today} from '../model.js?v=3.3.9';
 const DAY=86400000;
 export function dateAt(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return null;const d=new Date(s+'T00:00:00+05:30');return Number.isFinite(+d)&&istDate(d)===s?d:null;}
 export const istDate=(d)=>new Date(+d+19800000).toISOString().slice(0,10);
