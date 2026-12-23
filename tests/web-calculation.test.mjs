@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calculate,defaults,parseSettings,validSettings,displayValue} from '../web/calculation.js';
 import {localCalculation} from '../admin/calculator.js';
-test('web defaults deduct fifty per entry, apply 30%; admin remains thirteen',()=>{
- assert.deepEqual(calculate('730 + 300'),{gross:103000,deduction:10000,net:93000,result:27900,error:''});
- assert.equal(calculate('750').result,21000);
+test('web defaults deduct fifty per entry, apply 13%; admin remains thirteen',()=>{
+ assert.deepEqual(calculate('730 + 300'),{gross:103000,deduction:10000,net:93000,result:12090,error:''});
+ assert.equal(calculate('750').result,9100);
  assert.equal(calculate('50').result,0);
  assert.equal(localCalculation('730 + 300').result,12090);
 });
@@ -12,7 +12,7 @@ test('adjustable deduction and percent validate exactly; round only once',()=>{
  const settings=parseSettings('25.50','12.75');
  assert.deepEqual(settings,{deduction:2550,rate:1275});
  assert.equal(calculate('100 + 200',settings).result,3175);
- assert.equal(calculate('50.01 + 50.01',defaults).result,1);
+ assert.equal(calculate('50.02 + 50.02',defaults).result,1);
  assert.equal(calculate('999999999.99',parseSettings('0','99.99')).result,99989999999);
  assert.equal(calculate('40',settings).result,185);
  assert.equal(calculate('0',parseSettings('0','100')).result,0);

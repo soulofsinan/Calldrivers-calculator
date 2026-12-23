@@ -1,5 +1,5 @@
 // The standalone calculator has its own preferences. Never change driver/admin receipts.
-export const defaults = Object.freeze({deduction:5000,rate:3000}); // paise, hundredths of a percent
+export const defaults = Object.freeze({deduction:5000,rate:1300}); // paise, hundredths of a percent
 const maxAmount = 100000000000;
 function scaled(value,max) {
   const text=String(value).trim();

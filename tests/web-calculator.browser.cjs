@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
     await page.getByText('Ready offline. No login. Amounts are never saved or sent.').waitFor();
     await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/web/sw.js'));
     await page.getByRole('textbox',{name:'Amounts (₹)'}).fill('730 + 300');
-    assert.equal(await page.locator('output').textContent(),'₹279.00');
+    assert.equal(await page.locator('output').textContent(),'₹120.90');
     assert.equal(await page.locator('[data-calc="gross"]').textContent(),'₹1030.00');
     assert.equal(await page.locator('[data-calc="deduction"]').textContent(),'₹100.00');
     assert.equal(await page.locator('[data-calc="net"]').textContent(),'₹930.00');
@@ -44,8 +44,8 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('output').textContent(),'₹31.75');
     await settings.locator('summary').click();
     await page.getByRole('button',{name:'Reset default'}).click();
-    assert.equal(await page.locator('output').textContent(),'₹60.00');
-    assert.equal(await page.locator('#currentTerms').textContent(),'−₹50 · 30%');
+    assert.equal(await page.locator('output').textContent(),'₹26.00');
+    assert.equal(await page.locator('#currentTerms').textContent(),'−₹50 · 13%');
     await settings.locator('summary').click();
     for(const width of [320,390,1100]){
       await page.setViewportSize({width,height:840});
@@ -60,12 +60,12 @@ const server=http.createServer((req,res)=>{
       await page.getByRole('button',{name:'Show less',exact:true}).click();
       const input=page.getByRole('textbox',{name:'Amounts (₹)'});
       await input.fill('750');
-      assert.equal(await page.locator('output').textContent(),'₹210.00');
+      assert.equal(await page.locator('output').textContent(),'₹91.00');
       await input.fill('730,\n300');
-      assert.equal(await page.locator('output').textContent(),'₹279.00');
+      assert.equal(await page.locator('output').textContent(),'₹120.90');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await settings.locator('summary').click();
-      assert.equal(await page.getByLabel('Percentage (%)').inputValue(),'30');
+      assert.equal(await page.getByLabel('Percentage (%)').inputValue(),'13');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await settings.locator('summary').click();
       assert.equal(await page.locator('.workspace').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width>700?2:1);
