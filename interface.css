@@ -13,8 +13,8 @@ body.cd-app {
   --card-line:#205740; --card-text:#78f6bb; --amber:#ffd058;
 }
 /* The app identity is distinct from the shared UI theme. */
-body.cd-driver-app {--cd-brand-image:url('./driver-brand-512.png?v=3.3.9')}
-body.cd-admin-app {--cd-brand-image:url('./admin/admin-brand-512.png?v=3.3.9')}
+body.cd-driver-app {--cd-brand-image:url('./driver-brand-512.png?v=3.3.10')}
+body.cd-admin-app {--cd-brand-image:url('./admin/admin-brand-512.png?v=3.3.10')}
 .cd-app #authUI:after {display:none}
 .cd-app .brand-logo {display:block;width:38px;height:38px;object-fit:contain;border-radius:10px;filter:none}
 .cd-app #authUI:before {

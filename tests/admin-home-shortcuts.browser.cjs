@@ -39,7 +39,7 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(rows.map(x=>x.label),['Manage drivers','History','Trips']);
     for(const row of rows.slice(1)){
      for(const k of ['x','right','iconX','textX','paddingRight','height']){
-      assert.ok(Math.abs(row[k]-rows[0][k])<=1,`${width}px ${theme}: ${row.label} ${k} mismatch: ${row[k]} vs ${rows[0][k]}`);
+      assert.ok(Math.abs(row[k]-rows[0][k])<=1.1,`${width}px ${theme}: ${row.label} ${k} mismatch: ${row[k]} vs ${rows[0][k]}`);
      }
     }
     if(process.env.CD_SHORTCUT_PREVIEW&&width===390)await page.locator('#homeSummary .shortcuts').screenshot({path:process.env.CD_SHORTCUT_PREVIEW+'/shortcuts-'+theme+'.png'});

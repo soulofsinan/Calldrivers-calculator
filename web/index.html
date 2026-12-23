@@ -12,19 +12,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CD Calculator">
 <title>CD Calculator</title>
-<link rel="manifest" href="./manifest.webmanifest?v=3.3.9">
-<link rel="apple-touch-icon" sizes="512x512" href="./calculator-brand-512.png?v=3.3.9">
-<link rel="icon" type="image/png" sizes="192x192" href="./calculator-brand-192.png?v=3.3.9">
-<link rel="stylesheet" href="./style.css?v=3.3.9">
-    <link rel="stylesheet" href="../read-more.css?v=3.3.9">
-    <script defer src="../read-more.js?v=3.3.9"></script>
+<link rel="manifest" href="./manifest.webmanifest?v=3.3.10">
+<link rel="apple-touch-icon" sizes="512x512" href="./calculator-brand-512.png?v=3.3.10">
+<link rel="icon" type="image/png" sizes="192x192" href="./calculator-brand-192.png?v=3.3.10">
+<link rel="stylesheet" href="./style.css?v=3.3.10">
+    <link rel="stylesheet" href="../read-more.css?v=3.3.10">
+    <script defer src="../read-more.js?v=3.3.10"></script>
 </head>
 <body>
 <main id="calculator">
 <header class="brand">
-  <img src="./calculator-brand-512.png?v=3.3.9" width="52" height="52" alt="">
+  <img src="./calculator-brand-512.png?v=3.3.10" width="52" height="52" alt="">
   <div><p class="eyebrow">CALL DRIVERS</p><h1>CD Calculator</h1></div>
-  <span class="badge" id="onlineBadge">13% rate</span>
+  <span class="badge" id="onlineBadge">30% rate</span>
   <button id="appearance" type="button" role="switch" aria-label="Night mode" aria-checked="true">
     <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" fill="none" stroke-width="1.8">
       <path class="moon" d="M20 15A9 9 0 0 1 9 4a8.6 8.6 0 1 0 11 11Z"/>
@@ -35,9 +35,23 @@
 <div class="workspace">
   <section class="entry-card" aria-labelledby="entryTitle">
     <h2 id="entryTitle">Calculator</h2>
-    <p class="formula">Subtract ₹50 from each amount, then take 13% of the remainder.</p>
-    <div class="rate"><span>Rate</span><b>13%</b></div>
-    <form>
+    <p class="formula">Subtract ₹50 from each amount, then take 30% of the remainder.</p>
+    <details class="calc-settings">
+      <summary><span>Adjust calculation</span><b id="currentTerms">−₹50 · 30%</b><span class="settings-chevron" aria-hidden="true">›</span></summary>
+      <form id="formulaSettings">
+        <div class="settings-fields">
+          <label for="deduction">Deduction per amount (₹)<input id="deduction" type="number" inputmode="decimal" min="0" max="1000000000" step="0.01" value="50" required></label>
+          <label for="percentage">Percentage (%)<input id="percentage" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="30" required></label>
+        </div>
+        <p id="settingsError" role="alert"></p>
+        <div class="settings-actions">
+          <button type="submit">Apply</button>
+          <button id="resetFormula" type="button">Reset default</button>
+        </div>
+        <p class="settings-note" role="status" id="settingsStatus">Only your formula preferences are stored on this device.</p>
+      </form>
+    </details>
+    <form id="amountForm">
       <label for="adminCalcAmounts">Amounts (₹)</label>
       <textarea id="adminCalcAmounts" rows="3" inputmode="decimal" autocomplete="off" aria-describedby="hint adminCalcError" placeholder="730 + 300"></textarea>
       <p id="hint">Use +, a comma, or a new line between amounts.</p>
@@ -62,10 +76,10 @@
   </section>
 </div>
 <section class="guide"><h2>Calculation guide</h2>
-<p class="note" data-read-more>Enter up to 20 amounts of ₹50 or more. We subtract ₹50 from each entry and calculate 13% of the remaining balance. For example, ₹850 and ₹750 total ₹1,600. After two deductions, the balance is ₹1,500 and the final total is ₹195.</p></section>
-<p class="note" id="offlineStatus" role="status">No login. Nothing saved or sent. Preparing offline access…</p>
-<footer>CALL DRIVERS · v3.3.9</footer>
+<p class="note" data-read-more>Enter up to 20 amounts. The deduction applies to each entry, and the percentage is calculated on the combined remaining balance. With the default formula, ₹850 and ₹750 total ₹1,600; after two ₹50 deductions, 30% of ₹1,500 is ₹450. You can change both settings above.</p></section>
+<p class="note" id="offlineStatus" role="status">No login. Amounts are never saved or sent. Preparing offline access…</p>
+<footer>CALL DRIVERS · v3.3.10</footer>
 </main>
-<script type="module" src="./app.js?v=3.3.9"></script>
+<script type="module" src="./app.js?v=3.3.10"></script>
 </body>
 </html>
