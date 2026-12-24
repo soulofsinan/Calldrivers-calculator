@@ -680,3 +680,16 @@ body.cd-app.cd-admin-app #adminDock > a > span{
 #adminBulk #bulkPosterPreview{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:.4rem}
 #adminBulk #bulkPosterName{overflow-wrap:anywhere}
 #adminBulk #bulkPosterBox .bulk-actions{flex-wrap:wrap}
+
+#adminBulk .bulk-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));align-items:start;gap:.65rem;margin-block:.65rem}
+#adminBulk .bulk-card{padding:.7rem;border-radius:.8rem;background:var(--bg)}
+#adminBulk #bulkManual{display:grid;gap:.3rem}
+#adminBulk #bulkManual button{width:100%;min-height:44px}
+#adminBulk #bulkImport{margin-top:.65rem;border-top:1px solid var(--line);padding-top:.35rem}
+#adminBulk #bulkImport summary{cursor:pointer;min-height:40px;display:list-item;padding:.45rem 0}
+#adminBulk #bulkPreview{min-height:2.5rem;margin:.4rem 0;padding:.55rem;font-size:.85rem}
+#adminBulk .bulk-selection>header{gap:.4rem}
+#adminBulk .bulk-selection>header button{min-height:44px}
+#adminBulk .bulk-consent{font-size:.85rem}
+#adminBulk [data-open-draft]{border-color:#549d89;background:#218b6822}
+#adminBulk #bulkStatus:empty{display:none}

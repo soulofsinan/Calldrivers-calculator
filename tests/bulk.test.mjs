@@ -13,9 +13,11 @@ test('vCard folds, chooses multiple valid numbers, decodes name as text and dedu
  const many=Array.from({length:100},(_,i)=>`BEGIN:VCARD\nFN:Synthetic\nTEL:+447700900${String(i).padStart(3,'0')}\nEND:VCARD`).join('\n');
  assert.equal(parseVCF(many).entries.length,MAX_CONTACTS);assert.equal(parseVCF(many).truncated,true);
 });
-test('draft is encoded as plain text with optional HTTPS link and safe number',()=>{
- assert.equal(draftText('Hi & <name>','https://example.test/foo?a=b'),'Hi & <name>\nhttps://example.test/foo?a=b');
- const url=new URL(draftURL('9876543210','Hi & <name>','https://example.test/foo?a=b'));assert.equal(url.pathname,'/919876543210');assert.equal(url.searchParams.get('text'),'Hi & <name>\nhttps://example.test/foo?a=b');
- for(const raw of ['javascript:alert(1)','http://example.test','https://user:pass@example.test','https://example.test/a b'])assert.throws(()=>draftText('hello',raw));
+test('draft preserves ordinary URL text and never treats it as a destination',()=>{
+ const text='Hi & <name>\nhttps://example.test/foo?a=b';
+ assert.equal(draftText(text),text);
+ const url=new URL(draftURL('9876543210',text));assert.equal(url.hostname,'wa.me');assert.equal(url.pathname,'/919876543210');assert.equal(url.searchParams.get('text'),text);
+ assert.equal(new URL(draftURL('9876543210','javascript:alert(1)')).searchParams.get('text'),'javascript:alert(1)');
+ assert.throws(()=>draftText('x'.repeat(1001)));
  assert.throws(()=>draftURL('bad','foo'));assert.throws(()=>draftURL('9876543210',''));
 });

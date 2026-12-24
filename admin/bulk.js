@@ -41,24 +41,20 @@ export function parseVCF(text){
  }
  return {entries,skipped,truncated};
 }
-export function draftText(message,link=''){
- const plain=String(message??'').trim(),url=String(link??'').trim();
- if(plain.length>1000||url.length>500)throw Error('Message: 1,000 characters; link: 500 maximum.');
- if(url){
-  let parsed;try{parsed=new URL(url);}catch{throw Error('Enter a complete https:// link.');}
-  if(parsed.protocol!=='https:'||parsed.username||parsed.password||/\s/.test(url))throw Error('Enter a complete https:// link.');
- }
- return [plain,url].filter(Boolean).join('\n');
+export function draftText(message){
+ const plain=String(message??'').trim();
+ if(plain.length>1000)throw Error('Message: 1,000 characters maximum.');
+ return plain;
 }
-export function draftURL(phone,message,link){
- const verified=normalizePhone(phone),text=draftText(message,link);
+export function draftURL(phone,message){
+ const verified=normalizePhone(phone),text=draftText(message);
  if(!verified||!text)throw Error('Add a valid number and write a message.');
  return 'https://wa.me/'+verified.slice(1)+'?text='+encodeURIComponent(text);
 }
 export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noopener,noreferrer')}={}){
  const d=parent.ownerDocument,find=s=>parent.querySelector(s);
  const file=find('#bulkFile'),manual=find('#bulkManual'),phone=find('#bulkPhone'),name=find('#bulkName');
- const list=find('#bulkContacts'),message=find('#bulkMessage'),link=find('#bulkLink'),consent=find('#bulkConsent'),preview=find('#bulkPreview'),count=find('#bulkCount'),status=find('#bulkStatus'),clear=find('#bulkClear');
+ const list=find('#bulkContacts'),message=find('#bulkMessage'),consent=find('#bulkConsent'),preview=find('#bulkPreview'),count=find('#bulkCount'),status=find('#bulkStatus'),clear=find('#bulkClear');
  const contacts=new Map();
  const posterInput=find('#bulkPoster'),posterPreview=find('#bulkPosterPreview'),posterBox=find('#bulkPosterBox'),posterName=find('#bulkPosterName');
  const posterSave=find('#bulkPosterSave'),posterShare=find('#bulkPosterShare'),posterRemove=find('#bulkPosterRemove');
@@ -79,7 +75,7 @@ export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noope
  }
  function el(tag,txt){const node=d.createElement(tag);if(txt)node.textContent=txt;return node;}
  function draft(){
-  try{return {text:draftText(message.value,link.value),error:''};}
+  try{return {text:draftText(message.value),error:''};}
   catch(error){return {text:'',error:error.message};}
  }
  function update(){
@@ -105,7 +101,7 @@ export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noope
    open.setAttribute('aria-label','Send via WhatsApp for '+(n||number));
    open.onclick=()=>{
     if(closed||parent.hidden||!contacts.has(number)||!consent.checked)return;
-    try{openDraft(draftURL(number,message.value,link.value));status.textContent=poster?'Draft opens in WhatsApp. Attach the saved poster and tap Send there.':'Draft opens in WhatsApp; tap Send there.';}catch(e){status.textContent=e.message;}
+    try{openDraft(draftURL(number,message.value));status.textContent=poster?'Draft opens in WhatsApp. Attach the saved poster and tap Send there.':'Draft opens in WhatsApp; tap Send there.';}catch(e){status.textContent=e.message;}
    };
    const remove=el('button','×');remove.type='button';remove.setAttribute('aria-label','Remove '+(n||number));
    remove.onclick=()=>{contacts.delete(number);render();changed();};
@@ -175,11 +171,11 @@ export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noope
   try{await w.navigator.share(payload);if(!closed)status.textContent='Share sheet closed. No recipient or delivery was verified.';}
   catch(error){if(!closed&&error.name!=='AbortError')status.textContent='Sharing unavailable. Save and attach the poster manually.';}
  };
- message.oninput=link.oninput=update;consent.onchange=update;
+ message.oninput=update;consent.onchange=update;
  function reset(){
-  generation++;contacts.clear();releasePoster();manual.reset();file.value=message.value=link.value='';consent.checked=false;status.textContent='';render();
+  generation++;contacts.clear();releasePoster();manual.reset();file.value=message.value='';consent.checked=false;status.textContent='';render();
  }
  clear.onclick=reset;
  reset();
- return {close(){closed=true;reset();manual.onsubmit=file.onchange=message.oninput=link.oninput=consent.onchange=clear.onclick=posterInput.onchange=posterRemove.onclick=posterSave.onclick=posterShare.onclick=null;}};
+ return {close(){closed=true;reset();manual.onsubmit=file.onchange=message.oninput=consent.onchange=clear.onclick=posterInput.onchange=posterRemove.onclick=posterSave.onclick=posterShare.onclick=null;}};
 }
