@@ -22,6 +22,11 @@ route();
  try{
   const p=await browser.newPage({viewport:{width:390,height:844}}),errors=[],outbound=[];
   p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(()=>{
+   window.syntheticShares=[];
+   Object.defineProperty(navigator,'canShare',{value:data=>data.files?.length===1});
+   Object.defineProperty(navigator,'share',{value:async data=>{syntheticShares.push({type:data.files[0].type,name:data.files[0].name,text:data.text});}});
+  });
   await p.route('**/*',r=>{
    const u=new URL(r.request().url());if(u.origin!=='https://bulk.test'){outbound.push(u.origin);return r.abort();}
    const path=u.pathname.slice(1);
@@ -38,15 +43,13 @@ route();
   await p.locator('#bulkFile').setInputFiles({name:'synthetic.vcf',mimeType:'text/vcard',buffer:Buffer.from(vcf)});
   await p.getByText('13 numbers added locally.',{exact:false}).waitFor();
   assert.equal(await bulk.locator('#bulkContacts li').count(),13);assert.equal(await bulk.locator('#bulkContacts img').count(),0);
-  assert.equal(await bulk.locator('#bulkContacts input:checked').count(),0);assert.equal(await bulk.locator('[data-open-draft]:visible').count(),0);
+  assert.equal(await bulk.locator('#bulkContacts input').count(),0);assert.equal(await bulk.locator('[data-open-draft]:visible').count(),13);
   await p.locator('#bulkPhone').fill('9876543210');await p.getByRole('button',{name:'Add contact'}).click();
   await p.getByText('Number already added',{exact:false}).waitFor();
   await p.locator('#bulkPhone').fill('9888888888');await p.locator('#bulkName').fill('Manual contact');await p.getByRole('button',{name:'Add contact'}).click();
   assert.equal(await bulk.locator('#bulkContacts li').count(),14);
-  const boxes=bulk.locator('#bulkContacts input'),open=bulk.locator('[data-open-draft]');
-  for(let i=0;i<14;i++)await boxes.nth(i).check();
-  assert.equal(await boxes.nth(13).isDisabled(),false);
-  assert.equal(await p.locator('#bulkCount').textContent(),'14 selected · 14 contacts');
+  const open=bulk.locator('[data-open-draft]');
+  assert.equal(await p.locator('#bulkCount').textContent(),'14 contacts');
   assert.equal(await bulk.locator('[data-open-draft]:visible').count(),14);assert.equal(await open.first().textContent(),'Send');
   await p.locator('#bulkMessage').fill('Hello & good morning');
   await p.locator('#bulkLink').fill('https://example.test/info?a=1');
@@ -55,9 +58,32 @@ route();
   await open.first().click();
   assert.equal(await p.locator('#bulkStatus').textContent(),'Draft opens in WhatsApp; tap Send there.');
   assert.deepEqual(await p.evaluate(()=>opened.map(link=>({phone:new URL(link).pathname,text:new URL(link).searchParams.get('text')}))),[{phone:'/447700900000',text:'Hello & good morning\nhttps://example.test/info?a=1'}]);
-  await boxes.first().uncheck();assert.equal(await p.locator('#bulkConsent').isChecked(),false);assert.equal(await open.nth(1).isDisabled(),true);
+  await p.getByRole('button',{name:'Remove Manual contact'}).click();assert.equal(await p.locator('#bulkConsent').isChecked(),false);assert.equal(await open.nth(1).isDisabled(),true);
+  await p.locator('#bulkPhone').fill('9888888888');await p.locator('#bulkName').fill('Manual contact');await p.getByRole('button',{name:'Add contact'}).click();
+  assert.equal(await bulk.locator('#bulkContacts li').count(),14);
   await p.locator('#bulkConsent').check();await p.locator('#bulkLink').fill('javascript:alert(1)');assert.equal(await open.nth(1).isDisabled(),true);
   await p.locator('#bulkLink').fill('');
+  await p.locator('#bulkPoster').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
+  await p.getByText('Choose a JPG, PNG or WebP image.').waitFor();assert.equal(await p.locator('#bulkPosterBox').isVisible(),false);
+  const tiny=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aR9sAAAAASUVORK5CYII=','base64');
+  await p.locator('#bulkPoster').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:tiny});
+  await p.locator('#bulkPosterPreview').waitFor();assert.equal(await p.locator('#bulkPosterPreview').evaluate(img=>img.naturalWidth),1);
+  assert.equal(await p.locator('#bulkConsent').isChecked(),false);
+  const saved=p.waitForEvent('download');await p.getByRole('button',{name:'Save poster'}).click();assert.equal((await saved).suggestedFilename(),'poster.png');
+  await p.locator('#bulkConsent').check();
+  await p.getByRole('button',{name:'Share poster'}).click();
+  assert.deepEqual(await p.evaluate(()=>syntheticShares),[{type:'image/png',name:'poster.png',text:'Hello & good morning'}]);
+  assert.equal(await p.evaluate(()=>opened.length),1);
+  await open.first().click();assert.equal(await p.evaluate(()=>opened.length),2);
+  assert.match(await p.locator('#bulkStatus').textContent(),/Attach the saved poster/);
+  for(const width of [320,390,820,1100]){
+   await p.setViewportSize({width,height:844});
+   assert.ok(await p.locator('#bulkPosterBox').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  const blob=await p.locator('#bulkPosterPreview').getAttribute('src');
+  await p.getByRole('button',{name:'Remove poster'}).click();assert.equal(await p.locator('#bulkPosterBox').isVisible(),false);
+  assert.equal(await p.evaluate(url=>fetch(url).then(()=>false,()=>true),blob),true);
   for(const width of [320,390,820,1100]){
    await p.setViewportSize({width,height:844});
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -71,6 +97,6 @@ route();
   assert.equal(await bulk.locator('#bulkContacts li').count(),0);assert.equal(await p.locator('#bulkMessage').inputValue(),'');
   await p.evaluate(()=>closeBulk());assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage)),[]);
   assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  console.log('Bulk browser PASS: actual Admin markup/route, local VCF and manual entry, 14 contacts manually selected, no artificial selection cap, consent reset, one mocked draft, safe preview, no outbound or storage, responsive dock.');
+  console.log('Bulk browser PASS: actual Admin markup/route, local VCF and manual entry, 14 contacts automatically added, native file chooser/save with mock share, consent reset, one mocked draft, safe preview, no outbound or storage, responsive dock.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

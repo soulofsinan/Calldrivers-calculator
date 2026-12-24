@@ -1,4 +1,4 @@
-import { setupAppearance } from './app-settings.js?v=3.3.13';
+import { setupAppearance } from './app-settings.js?v=3.3.14';
 import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
@@ -6,7 +6,7 @@ import {
   sendPasswordResetEmail,
   signOut,
   reload,
-} from './firebase.js?v=3.3.13';
+} from './firebase.js?v=3.3.14';
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, yes) => ($(id).hidden = !yes);
