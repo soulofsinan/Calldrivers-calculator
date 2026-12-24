@@ -1,6 +1,3 @@
-#adminDock{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,630px)}
-#adminDock a[href="#calculator"]{overflow-wrap:normal}
-@media(max-width:375px){#adminDock a{font-size:.62rem;padding-inline:1px}}
 #adminCalculator{--calc-gold:#ffcf46;max-width:860px;margin-inline:auto;padding:clamp(.9rem,3vw,2rem);font-variant-numeric:tabular-nums}
 #adminCalculator[hidden],#adminCalcDetails[hidden]{display:none}
 #adminCalculator .calc-heading{display:block;margin:0 0 1.15rem}

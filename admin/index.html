@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#000000" id="themeColor" />
     <title>CD Admin</title>
-    <link rel="manifest" href="./manifest.webmanifest?v=3.3.12" />
-    <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png?v=3.3.12" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./admin-brand-192.png?v=3.3.12" />
+    <link rel="manifest" href="./manifest.webmanifest?v=3.3.13" />
+    <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png?v=3.3.13" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./admin-brand-192.png?v=3.3.13" />
     <meta name="apple-mobile-web-app-title" content="CD Admin" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <script>
@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.3.12" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.3.12" />
+    <link rel="stylesheet" href="../styles.css?v=3.3.13" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.3.13" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,29 +32,29 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.3.12" />
-    <link rel="stylesheet" href="./calculator.css?v=3.3.12" />
-    <link rel="stylesheet" href="../chat.css?v=3.3.12" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.3.12" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.3.12" />
-  <link rel="stylesheet" href="../trip.css?v=3.3.12">
-<link rel="stylesheet" href="../interface.css?v=3.3.12">
-    <link rel="stylesheet" href="../read-more.css?v=3.3.12">
-    <script defer src="../read-more.js?v=3.3.12"></script>
-  <link rel="stylesheet" href="../boot-screen.css?v=3.3.12" />
-  <link rel="stylesheet" href="../ios.css?v=3.3.12">
+    <link rel="stylesheet" href="./admin.css?v=3.3.13" />
+    <link rel="stylesheet" href="./calculator.css?v=3.3.13" />
+    <link rel="stylesheet" href="../chat.css?v=3.3.13" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.3.13" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.3.13" />
+  <link rel="stylesheet" href="../trip.css?v=3.3.13">
+<link rel="stylesheet" href="../interface.css?v=3.3.13">
+    <link rel="stylesheet" href="../read-more.css?v=3.3.13">
+    <script defer src="../read-more.js?v=3.3.13"></script>
+  <link rel="stylesheet" href="../boot-screen.css?v=3.3.13" />
+  <link rel="stylesheet" href="../ios.css?v=3.3.13">
 </head>
   <body class="cd-app cd-admin-app">
     <main>
       <header>
         <a class="brand" id="adminBrandHome" href="#home" aria-label="CD Admin Home">
-          <img class="brand-logo" src="./admin-brand-512.png?v=3.3.12" alt="CD Admin logo" />
+          <img class="brand-logo" src="./admin-brand-512.png?v=3.3.13" alt="CD Admin logo" />
           <h1 class="heading">CD Admin</h1>
         </a>
         <button type="button" id="openSettings" class="cd-settings-open" aria-label="Settings" hidden></button>
       </header>
       <section id="account" class="account">
-        <div id="boot" class="cd-boot" role="status"><div class="cd-boot-card"><img class="cd-boot-logo" src="./admin-brand-512.png?v=3.3.12" alt="" width="76" height="76"><span class="cd-boot-kicker" aria-hidden="true">CALL DRIVERS</span><div class="cd-boot-scene" aria-hidden="true"><span class="cd-boot-car"></span></div><p>Connecting to Call Drivers…</p><span class="cd-boot-pulse" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
+        <div id="boot" class="cd-boot" role="status"><div class="cd-boot-card"><img class="cd-boot-logo" src="./admin-brand-512.png?v=3.3.13" alt="" width="76" height="76"><span class="cd-boot-kicker" aria-hidden="true">CALL DRIVERS</span><div class="cd-boot-scene" aria-hidden="true"><span class="cd-boot-car"></span></div><p>Connecting to Call Drivers…</p><span class="cd-boot-pulse" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
         <div id="authUI" hidden>
           <h2 id="loginTitle">Administrator login</h2>
           <form id="authForm">
@@ -229,17 +229,17 @@
         </div>
         <section id="adminChatPage" class="panel" hidden></section>
         <section id="adminBulk" class="panel bulk-panel" aria-labelledby="bulkTitle" hidden>
-  <header class="bulk-heading"><div><p class="small">LOCAL DRAFT TOOL</p><h2 id="bulkTitle">Bulk</h2></div><button id="bulkClear" type="button">Clear all</button></header>
-  <p class="small">Choose up to eight contacts who agreed to be contacted. Open one WhatsApp draft at a time and review/send it yourself. Nothing is sent automatically or saved here.</p>
+  <header class="bulk-heading"><h2 id="bulkTitle">Bulk</h2><button id="bulkClear" type="button">Clear all</button></header>
+  <p class="small">Draft opens in WhatsApp; tap Send there. Nothing is sent or saved automatically.</p>
   <div class="bulk-grid">
-    <section class="bulk-card"><h3>Add contacts</h3>
+    <section class="bulk-card">
       <label class="bulk-file">Import vCard (.vcf)<input type="file" id="bulkFile" accept=".vcf,text/vcard,text/x-vcard"></label>
-      <small>File stays on this device. Up to 80 numbers; if a contact has multiple numbers, choose the one you need.</small>
+      <small>Local file only · 256 KB / 80 numbers max.</small>
       <form id="bulkManual"><label>Name (optional)<input id="bulkName" maxlength="80" autocomplete="off"></label><label>Mobile number<input id="bulkPhone" type="tel" required maxlength="32" autocomplete="off" placeholder="+91 or international number"></label><button type="submit">Add contact</button></form>
     </section>
-    <section class="bulk-card"><h3>Draft message</h3><label>Message<textarea id="bulkMessage" maxlength="1000" rows="4" autocomplete="off" placeholder="Write your message"></textarea></label><label>Link (optional)<input id="bulkLink" type="url" maxlength="500" autocomplete="off" placeholder="https://…"></label><h4>Preview</h4><pre id="bulkPreview"></pre></section>
+    <section class="bulk-card"><label>Message<textarea id="bulkMessage" maxlength="1000" rows="4" autocomplete="off" placeholder="Write your message"></textarea></label><label>Link (optional)<input id="bulkLink" type="url" maxlength="500" autocomplete="off" placeholder="https://…"></label><pre id="bulkPreview" aria-label="Message preview"></pre></section>
   </div>
-  <section class="bulk-card bulk-selection"><header><h3>Select contacts</h3><strong id="bulkCount" role="status"></strong></header><label class="bulk-consent"><input type="checkbox" id="bulkConsent"><span>These selected people have agreed to be contacted.</span></label><ul id="bulkContacts"></ul></section>
+  <section class="bulk-card bulk-selection"><header><strong id="bulkCount" role="status"></strong></header><label class="bulk-consent"><input type="checkbox" id="bulkConsent"><span>These selected people have agreed to be contacted.</span></label><ul id="bulkContacts"></ul></section>
   <p id="bulkStatus" role="status" class="small"></p>
 </section>
         <section class="panel" id="adminCalculator" aria-labelledby="adminCalcTitle" hidden>
@@ -310,10 +310,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.3.12</footer>
+      <footer class="version-footer">v3.3.13</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.3.12').catch(
+      import('./dashboard.js?v=3.3.13').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

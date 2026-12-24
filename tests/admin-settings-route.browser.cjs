@@ -21,7 +21,7 @@ export const getDocFromServer=async path=>docSnap(path,dataFor(path)),getDocsFro
 export function onSnapshot(path, opts, callback) {
  const cb=typeof opts==='function'?opts:callback;
  let active=true;
- queueMicrotask(()=>{if(active)cb(path.includes('/')?docSnap(path,dataFor(path)):collectionSnap(path))});
+ queueMicrotask(()=>{if(active)cb(path.includes('/')&&!path.endsWith('/messages')?docSnap(path,dataFor(path)):collectionSnap(path))});
  return ()=>{active=false};
 }
 let authListener;
@@ -42,6 +42,36 @@ const server=http.createServer((req,res)=>{
  res.setHeader('content-type',mime[f.split('.').at(-1)]);res.setHeader('cache-control','no-store');
  res.end(f==='firebase.js'?firebase:fs.readFileSync(f));
 });
+// Exactly four equally wide occupied tracks. Measuring overflow alone failed
+// to catch the two empty tracks left by the old six-tab calculator stylesheet.
+async function checkDock(dock, width, theme, inChat=false) {
+ const result=await dock.evaluate(el=>{
+  const style=getComputedStyle(el),rect=el.getBoundingClientRect(),num=p=>parseFloat(style[p])||0;
+  const left=rect.left+num('borderLeftWidth')+num('paddingLeft'),right=rect.right-num('borderRightWidth')-num('paddingRight');
+  const center=rect=>(rect.left+rect.right)/2;
+  return {cols:style.gridTemplateColumns.split(/\s+/).map(parseFloat),left,right,outerLeft:rect.left,outerRight:rect.right,
+   gap:num('columnGap'),overflow:el.scrollWidth>el.clientWidth,deviceWidth:innerWidth,theme:document.documentElement.dataset.theme,
+   links:[...el.querySelectorAll(':scope > a')].map(a=>{const r=a.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height,
+    iconCenter:center(a.querySelector('svg').getBoundingClientRect()),labelCenter:center(a.querySelector('span').getBoundingClientRect())};})};
+ });
+ const where=`${width}px ${theme}${inChat?' chat':''}`,near=(a,b,what)=>assert.ok(Math.abs(a-b)<1.1,`${where}: ${what} ${a} != ${b}`);
+ assert.equal(result.theme,theme);
+ assert.equal(result.cols.length,4,where+': exactly four tracks');
+ assert.equal(result.links.length,4,where+': exactly four occupied tracks');
+ assert.equal(result.overflow,false,where+': no overflow');
+ assert.ok(result.outerLeft>=0&&result.outerRight<=result.deviceWidth+.5,where+': within viewport');
+ near(result.outerLeft,result.deviceWidth-result.outerRight,'balanced outer margins');
+ const track=(result.right-result.left-3*result.gap)/4;
+ for(const [i,link] of result.links.entries()){
+  near(result.cols[i],track,'equal computed track width');
+  near(link.width,track,'equal tab width');
+  near(link.left,result.left+i*(track+result.gap),'no vacant or drifting tracks');
+  near(link.iconCenter,(link.left+link.right)/2,'centered icon');
+  near(link.labelCenter,(link.left+link.right)/2,'centered text');
+  assert.ok(link.height>=44,where+': touch target');
+ }
+ near(result.links[3].right,result.right,'last tab reaches usable end');
+}
 (async()=>{
  let browser;
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -68,7 +98,9 @@ const server=http.createServer((req,res)=>{
    assert.equal(await page.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
    assert.equal(await dock.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
    await page.getByLabel('Color theme').selectOption('light');
+   await checkDock(dock,width,'light');
    await page.getByLabel('Color theme').selectOption('dark');
+   await checkDock(dock,width,'dark');
    await page.getByRole('button',{name:/^Profile Settings/}).click();
    await profile.waitFor();
    assert.equal(await page.isVisible(),false);
@@ -103,7 +135,16 @@ const server=http.createServer((req,res)=>{
   await dock.getByRole('link',{name:'Drivers',exact:true}).click();await p.locator('#findPanel').waitFor();
   await p.locator('#driverSectionNav').getByRole('link',{name:'Chats',exact:true}).click();await p.locator('#adminChatPage').waitFor();
   assert.equal(await dock.getByRole('link',{name:'Drivers'}).getAttribute('aria-current'),'page');
-  await p.locator('#driverSectionNav').getByRole('link',{name:'Find drivers',exact:true}).click();await p.locator('#findPanel').waitFor();
+  await p.evaluate(()=>location.hash='#chat/ready-demo');await p.locator('.driver-chat #adminDock').waitFor();
+  for(const width of [320,390,820,1100]) {
+   await p.setViewportSize({width,height:840});
+   for(const theme of ['light','dark']) {
+    await p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    await checkDock(dock,width,theme,true);
+   }
+  }
+  await dock.getByRole('link',{name:'Drivers',exact:true}).click();await p.locator('#findPanel').waitFor();
+  assert.equal(await p.locator('#dashboard > #adminDock').count(),1);
   await dock.getByRole('link',{name:'Accounts',exact:true}).click();await p.locator('#report').waitFor();
   assert.equal(await p.locator('#adminCalculator').isVisible(),true);
   assert.equal(await p.locator('#adminCalculator').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#report'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
@@ -142,6 +183,6 @@ const server=http.createServer((req,res)=>{
   await p.locator('#logout').click();await p.locator('#authForm').waitFor();
   assert.equal(await profile.isVisible(),false);assert.equal(await page.isVisible(),false);assert.equal(await dock.isVisible(),false);
   assert.deepEqual(errors,[]);
-  console.log('Actual Admin entry: Settings/Profile Settings, 4 widths, account edits, managed access, all dock destinations, legacy route and sign-out passed.');
+  console.log('Actual Admin entry: equal four-tab dock across 4 widths and 2 themes in normal and chat views; Settings/Profile, account edits, KPI routes, sign-out passed.');
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -316,7 +316,7 @@ select {
 #adminDock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(min-width:720px){#adminDock{bottom:16px;border:1px solid var(--line);border-radius:18px;padding:.55rem}}
 
-#adminDock{grid-template-columns:repeat(5,minmax(0,1fr))} #adminDock a{font-size:clamp(.67rem,2.6vw,.9rem);overflow-wrap:anywhere}.overview-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:.65rem}.overview-metrics div{padding:1rem;border:1px solid var(--line);background:var(--bg);border-radius:16px}.overview-metrics dt{font-size:.83rem;color:var(--muted)}.overview-metrics dd{margin:0.25rem 0 0;font-size:1.35em;font-weight:750;overflow-wrap:anywhere}.overview-bar{display:grid;grid-template-columns:3rem minmax(2rem,1fr) minmax(4.5rem,auto);gap:.5rem;align-items:center;padding:.35rem 0}.overview-bar meter{width:100%;appearance:none;height:12px}.overview-bar meter::-webkit-meter-bar{background:var(--line);border:0;border-radius:8px}.overview-bar meter::-webkit-meter-optimum-value{background:var(--yellow);border-radius:8px}.overview-bar strong{text-align:right;font-size:.85rem}
+#adminDock a{font-size:clamp(.67rem,2.6vw,.9rem);overflow-wrap:anywhere}.overview-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:.65rem}.overview-metrics div{padding:1rem;border:1px solid var(--line);background:var(--bg);border-radius:16px}.overview-metrics dt{font-size:.83rem;color:var(--muted)}.overview-metrics dd{margin:0.25rem 0 0;font-size:1.35em;font-weight:750;overflow-wrap:anywhere}.overview-bar{display:grid;grid-template-columns:3rem minmax(2rem,1fr) minmax(4.5rem,auto);gap:.5rem;align-items:center;padding:.35rem 0}.overview-bar meter{width:100%;appearance:none;height:12px}.overview-bar meter::-webkit-meter-bar{background:var(--line);border:0;border-radius:8px}.overview-bar meter::-webkit-meter-optimum-value{background:var(--yellow);border-radius:8px}.overview-bar strong{text-align:right;font-size:.85rem}
 
 .overview-driver-bar{grid-template-columns:7.5rem minmax(2rem,1fr) 3rem}.overview-graph{margin:12px 0 22px}.overview-metrics+ .overview-graph{margin-top:0} #overviewInsights h2:not(:first-child){margin-top:24px}
 
@@ -630,7 +630,27 @@ select {
 @media(max-width:620px){.bulk-grid{grid-template-columns:1fr}}
 
 /* Four primary destinations; secondary Drivers and Settings routes stay reachable. */
-#adminDock{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,540px)}
+body.cd-app.cd-admin-app #adminDock{
+  box-sizing:border-box;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:4px;align-items:stretch;justify-items:stretch;padding:5px
+}
+/* Center in the usable screen, not across a notch; the same real dock moves
+   into the chat grid when viewing an individual conversation. */
+body.cd-app.cd-admin-app #dashboard > #adminDock{
+  inset:auto max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));
+  width:auto;max-width:600px;margin-inline:auto;transform:none
+}
+body.cd-app.cd-admin-app .driver-chat #adminDock{
+  width:min(100%,600px);max-width:none;
+  padding:4px max(5px,env(safe-area-inset-right,0px)) 4px max(5px,env(safe-area-inset-left,0px))
+}
+body.cd-app.cd-admin-app #adminDock > a{
+  display:grid;grid-template-rows:24px 16px;align-content:center;justify-content:stretch;
+  place-items:center;min-width:0;min-height:54px;padding:0 2px;gap:3px;text-align:center
+}
+body.cd-app.cd-admin-app #adminDock > a > span{
+  max-width:100%;min-width:0;white-space:nowrap;font-size:clamp(10px,2.9vw,12px);letter-spacing:0;line-height:1.1
+}
 #adminBrandHome{color:inherit;text-decoration:none;min-width:0;border-radius:10px}
 #adminBrandHome:focus-visible{outline:2px solid var(--yellow);outline-offset:4px}
 #driverSectionNav{display:flex;gap:.4rem;margin:.65rem auto;width:min(100%,820px);padding:.25rem;border:1px solid var(--line);border-radius:14px;box-sizing:border-box;background:var(--surface)}
@@ -643,3 +663,14 @@ select {
 .metric-link>.record{margin:0;height:100%;box-sizing:border-box}
 #dashboard #dailyMoney>.metric-link:nth-child(2)>.record{border-left:1px solid var(--input-line);padding-left:12px}
 #dashboard #dailyMoney>.metric-link:nth-child(2)>.record strong{color:var(--amber)}
+
+/* Compact contact rows; selection remains explicit and every selected Send is individual. */
+#adminBulk .bulk-card{padding:.65rem}
+#adminBulk .bulk-card label{margin-block:.35rem}
+#adminBulk #bulkContacts{gap:0}
+#adminBulk #bulkContacts li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4rem;padding:.35rem 0}
+#adminBulk #bulkContacts label{margin:0;min-width:0}
+#adminBulk #bulkContacts label span{min-width:0;overflow-wrap:anywhere}
+#adminBulk .bulk-actions{gap:.3rem;justify-content:end;flex-wrap:nowrap}
+#adminBulk .bulk-actions button{min-height:44px;width:auto;flex:none;padding-inline:.6rem;font-size:.8rem}
+@media(max-width:359px){#adminBulk #bulkContacts li{grid-template-columns:minmax(0,1fr)}#adminBulk .bulk-actions{justify-content:flex-start}}

@@ -298,3 +298,31 @@ html[data-theme=dark] #dashboard .pills button[aria-pressed=true]{background:#57
 body.cd-app #dashboard .trip-create summary,body.cd-app #dashboard .trip-filter summary{display:flex;align-items:center;justify-content:space-between}
 body.cd-app #dashboard .trip-workspace h2{font-size:32px;letter-spacing:-1px;margin-bottom:14px}
 body.cd-app #dashboard .trip-workspace .trip-form :is(input,textarea,select){background:var(--fill)}
+
+/* Admin Settings is inline under #dashboard. Override the legacy primary
+   button rule there without restyling the Driver dialog or app actions. */
+body.cd-admin-app #adminSettingsMount #appSettings{
+  --cs-bg:var(--bg);--cs-card:var(--surface);--cs-fg:var(--ink);
+  --cs-secondary:var(--muted);--cs-divider:var(--line);
+  --cs-action:var(--accent);--cs-knob-on:#34c759;
+}
+body.cd-admin-app #adminSettingsMount #appSettings button.cd-settings-link{
+  background:transparent;color:var(--cs-fg);border:0;border-radius:0;
+  padding:0;min-height:48px;font-size:.94rem;font-weight:540;
+}
+body.cd-admin-app #adminSettingsMount #appSettings .chat-alert-controls button{
+  background:transparent;color:var(--cs-fg);border:0;border-radius:0;
+  padding:8px 0;min-height:48px;font-size:15px;font-weight:540;
+}
+body.cd-admin-app #adminSettingsMount #appSettings .chat-alert-controls button+button{
+  border-top:1px solid var(--cs-divider);
+}
+body.cd-admin-app #adminSettingsMount #appSettings .cd-settings-done{
+  background:var(--cs-card);color:var(--cs-action);border:1px solid var(--cs-divider);
+  padding:7px 13px;border-radius:10px;font-size:1rem;font-weight:650;
+}
+body.cd-admin-app #adminSettingsMount #appSettings button.cd-settings-action:not(.cd-settings-primary){
+  background:var(--cs-bg);color:var(--cs-action);border:1px solid var(--cs-divider);border-radius:10px;
+}
+body.cd-admin-app #adminSettingsMount #appSettings .cd-settings-account-portrait{background:var(--card)}
+body.cd-admin-app #adminSettingsMount #appSettings .cd-settings-account-portrait .cd-setting-icon{color:var(--accent)}

@@ -1,5 +1,5 @@
 // Local, deliberate WhatsApp drafts only. No network or persistent storage.
-export const MAX_CONTACTS=80,MAX_SELECTED=8,MAX_FILE_BYTES=256*1024;
+export const MAX_CONTACTS=80,MAX_FILE_BYTES=256*1024;
 export function normalizePhone(raw){
  let p=String(raw??'').trim().replace(/^tel:/i,'');
  if(!/^[+\d() .-]+$/.test(p))return '';
@@ -35,7 +35,7 @@ export function parseVCF(text){
   if(name==='FN'&&!/ENCODING=(QUOTED-PRINTABLE|BASE64|B)(;|$)/i.test(property))card.name=cleanName(value);
   if(name==='TEL'){
    const phone=normalizePhone(value);
-   if(!phone||card.numbers.length>=12){skipped++;continue;}
+   if(!phone){skipped++;continue;}
    card.numbers.push(phone);
   }
  }
@@ -68,12 +68,13 @@ export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noope
  }
  function update(){
   const {text,error}=draft();
-  count.textContent=selected.size+' of '+MAX_SELECTED+' selected';
+  count.textContent=selected.size+' selected · '+contacts.size+' contacts';
   preview.textContent=error||text||'Your draft appears here.';
   consent.disabled=selected.size===0;
   for(const row of list.children){
    const checked=selected.has(row.dataset.phone),box=row.querySelector('input'),button=row.querySelector('[data-open-draft]');
-   box.checked=checked;box.disabled=!checked&&selected.size>=MAX_SELECTED;
+   box.checked=checked;box.disabled=false;
+   button.hidden=!checked;
    button.disabled=closed||!checked||!consent.checked||!text||!!error;
   }
  }
@@ -85,16 +86,15 @@ export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noope
    const label=el('label'),box=el('input');box.type='checkbox';box.checked=selected.has(number);
    label.append(box,el('span',n?n+' · '+number:number));
    box.onchange=()=>{
-    if(box.checked&&selected.size>=MAX_SELECTED){box.checked=false;status.textContent='Select at most eight people.';return;}
     if(box.checked)selected.add(number);else selected.delete(number);
     changed();
    };
    const actions=el('div');actions.className='bulk-actions';
-   const open=el('button','Open WhatsApp draft');open.type='button';open.dataset.openDraft='true';
-   open.setAttribute('aria-label','Open WhatsApp draft for '+(n||number));
+   const open=el('button','Send');open.type='button';open.dataset.openDraft='true';
+   open.setAttribute('aria-label','Send via WhatsApp for '+(n||number));
    open.onclick=()=>{
     if(closed||parent.hidden||!selected.has(number)||!consent.checked)return;
-    try{openDraft(draftURL(number,message.value,link.value));status.textContent='A draft was requested in WhatsApp. Review and send it yourself if appropriate.';}catch(e){status.textContent=e.message;}
+    try{openDraft(draftURL(number,message.value,link.value));status.textContent='Draft opens in WhatsApp; tap Send there.';}catch(e){status.textContent=e.message;}
    };
    const remove=el('button','Remove');remove.type='button';remove.setAttribute('aria-label','Remove '+(n||number));
    remove.onclick=()=>{contacts.delete(number);selected.delete(number);render();changed();};
@@ -112,7 +112,7 @@ export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noope
   e.preventDefault();if(closed||parent.hidden)return;
   const p=normalizePhone(phone.value);
   if(!p){status.textContent='Enter a valid Indian mobile or international number with country code.';return;}
-  if(!add(name.value,p)){status.textContent='Number already added or the local list is full.';return;}
+  if(!add(name.value,p)){status.textContent='Number already added or the 80-number local limit was reached.';return;}
   manual.reset();status.textContent='Contact added. Select only people who agreed to be contacted.';render();
  };
  file.onchange=async()=>{
@@ -124,7 +124,7 @@ export function mountBulk(parent,{openDraft=url=>window.open(url,'_blank','noope
    if(closed||token!==generation||parent.hidden)return;
    let added=0;
    for(const entry of data.entries)if(add(entry.name,entry.phone))added++;
-   status.textContent=added+' numbers added locally. '+(data.skipped+data.entries.length-added)+' duplicate/invalid or excess numbers skipped.'+(data.truncated?' List capped at 80.':'')+' Select up to eight consenting contacts.';
+   status.textContent=added+' numbers added locally. '+(data.skipped+data.entries.length-added)+' duplicate/invalid or excess numbers skipped.'+(data.truncated||contacts.size>=MAX_CONTACTS&&added<data.entries.length?' List capped at 80.':'')+' Select only consenting contacts.';
    render();
   }catch(error){if(!closed&&token===generation)status.textContent=error.message||'Could not read vCard file.';}
  };
