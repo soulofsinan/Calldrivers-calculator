@@ -98,7 +98,7 @@ const settingsIcons = {
 };
 
 export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, getProfile, getLocationStatus, onOpenSupport,
-  requestNotifications, enableSound, document: d = document }) {
+  requestNotifications, enableSound, inlineHost, onOpenSettings, onCloseSettings, document: d = document }) {
   const opener = d.getElementById('openSettings');
   const node = (type, label, className) => {
     const el = d.createElement(type);
@@ -118,14 +118,23 @@ export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, ge
     label.append(icon(key), node('span', text));
     return label;
   }
-  const dialog = node('dialog', null, 'cd-settings-page');
+  const dialog = node(inlineHost ? 'section' : 'dialog', null, 'cd-settings-page' + (inlineHost ? ' cd-settings-inline' : ''));
+  if (inlineHost) dialog.hidden = true;
+  const isOpen = () => inlineHost ? !dialog.hidden : dialog.open;
+  function closePage() {
+    if (!isOpen()) return;
+    if (inlineHost) { dialog.hidden = true; dialog.dispatchEvent(new Event('close')); }
+    else dialog.close();
+  }
   dialog.id = 'appSettings';
   dialog.setAttribute('aria-labelledby','cd-settings-title');
   const header = node('div', null, 'cd-settings-header');
-  const back = node('button', 'Done', 'cd-settings-done');
+  const back = node('button', inlineHost ? 'Back' : 'Done', 'cd-settings-done');
   const title = node('h2', 'Settings');
   title.id = 'cd-settings-title';
-  header.append(title,back);
+  header.append(title);
+  if (!inlineHost || onCloseSettings) header.append(back);
+  if (inlineHost) back.setAttribute('aria-label','Back to app pages');
   const appearance = node('section', null, 'cd-settings-group cd-settings-appearance');
   const heading = node('h3','Appearance');
   const appearanceRow = node('div', null, 'cd-settings-row');
@@ -182,22 +191,23 @@ export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, ge
     const fallback=icon('account'), avatar=node('img'); avatar.alt=''; avatar.hidden=true;
     portrait.append(fallback,avatar);
     const identity=node('span',null,'cd-settings-account-identity');
-    const name=node('strong','Profile','cd-settings-account-name');
+    const profileLabel = inlineHost ? 'Profile Settings' : 'Profile';
+    const name=node('strong',profileLabel,'cd-settings-account-name');
     const role=app === 'admin' ? 'Admin account' : 'Driver account';
     const subtitle=node('small',role,'cd-settings-account-subtitle');
     identity.append(name,subtitle);copy.append(portrait,identity);accountRow.append(copy);
-    accountRow.setAttribute('aria-label','Profile');
+    accountRow.setAttribute('aria-label',profileLabel);
     refreshProfile = (visible=true) => {
       let info={};
       if(visible && typeof getProfile==='function')try{info=getProfile()||{};}catch{}
-      name.textContent=info.name||'Profile';
-      subtitle.textContent=info.subtitle||role;
+      name.textContent=inlineHost ? profileLabel : info.name || profileLabel;
+      subtitle.textContent=inlineHost ? (info.name && info.name !== 'Profile' ? info.name : role) : info.subtitle || role;
       const src=typeof info.avatar==='string' && info.avatar.startsWith('blob:')?info.avatar:'';
       avatar.hidden=!src;fallback.hidden=!!src;
       if(src)avatar.src=src;else avatar.removeAttribute('src');
-      accountRow.setAttribute('aria-label','Profile'+(info.name?' '+info.name:''));
+      accountRow.setAttribute('aria-label',profileLabel+(info.name&&info.name!=='Profile'?' '+info.name:''));
     };
-    accountRow.onclick = () => { dialog.close(); onOpenProfile(); };
+    accountRow.onclick = () => { if (!inlineHost) closePage(); onOpenProfile(); };
     accountGroup.append(accountRow);
     accountGroup.hidden = true;
     dialog.append(accountGroup);
@@ -233,7 +243,7 @@ export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, ge
     gpsValue = node('span',null,'cd-settings-value');
     gpsNote = node('p',null,'cd-settings-note');
     gpsPermission = node('span',null,'cd-settings-value');
-    rideShortcut = actionLink('Open Ride','pin',() => { dialog.close(); onOpenRide(); });
+    rideShortcut = actionLink('Open Ride','pin',() => { closePage(); onOpenRide(); });
     connectivity.append(row('GPS','pin',gpsValue),gpsNote,row('Location permission','pin',gpsPermission),rideShortcut);
   }
   function refreshDiagnostics() {
@@ -269,7 +279,7 @@ export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, ge
   const help = group('Help & support');
   let supportLink;
   if (app === 'driver' && typeof onOpenSupport === 'function') {
-    supportLink = actionLink('Contact Admin','account',()=> { if(access) { dialog.close(); onOpenSupport(); } });
+    supportLink = actionLink('Contact Admin','account',()=> { if(access) { closePage(); onOpenSupport(); } });
     help.append(supportLink);
   }
   const reportText = node('textarea',null,'cd-settings-report');
@@ -322,7 +332,7 @@ export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, ge
   });
   about.append(row(app === 'admin' ? 'CD Admin' : 'CD Drivers','account',versionValue),checkUpdate,reload,updateNote);
   dialog.append(appearance,alerts,connectivity,privacy,help,about);
-  const refreshOpenDiagnostics = () => { if (dialog.open) refreshDiagnostics(); };
+  const refreshOpenDiagnostics = () => { if (isOpen()) refreshDiagnostics(); };
   for (const event of ['online','offline','cd-gps-status']) win?.addEventListener?.(event,refreshOpenDiagnostics);
 
 
@@ -364,17 +374,18 @@ export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, ge
   addPermission('Enable device alerts', requestNotifications, 'Device alerts enabled while the app is running.',
     'Device alerts were not enabled. Open settings and select Notification settings guide; in-app alerts still work.');
   start.append(introTitle,introBody,permissionActions,feedback,startActions);
-  d.body.append(dialog,start);
+  if (inlineHost) { inlineHost.append(dialog); d.body.append(start); }
+  else d.body.append(dialog,start);
 
   let storage, introUid, access = false;
   try { storage = d.defaultView.localStorage; } catch { /* Storage denied. */ }
   const introState = permissionIntro(app, storage);
   opener.innerHTML = gear;
-  opener.setAttribute('aria-haspopup','dialog');
+  if (!inlineHost) opener.setAttribute('aria-haspopup','dialog');
   function open() {
     refreshProfile(access);
     refreshDiagnostics();
-    if (!dialog.open) dialog.showModal();
+    if (!isOpen()) { if (inlineHost) dialog.hidden = false; else dialog.showModal(); }
     readLocationPermission();
   }
   function finishIntro() {
@@ -382,28 +393,30 @@ export function mountAppSettings({ app, onOpenRide = () => {}, onOpenProfile, ge
     introUid = null;
     if (start.open) start.close();
   }
-  opener.onclick = open;
-  back.onclick = () => dialog.close();
+  opener.onclick = inlineHost ? onOpenSettings : open;
+  back.onclick = inlineHost ? onCloseSettings : closePage;
   later.onclick = finishIntro;
-  go.onclick = () => { finishIntro(); open(); };
+  go.onclick = () => { finishIntro(); if (inlineHost) onOpenSettings?.(); else open(); };
   start.addEventListener('cancel', finishIntro);
   return {
     chatControls, backgroundControls,
+    showPage(visible) { if (visible) open(); else closePage(); },
     setAccess(allowed) {
       access = !!allowed;
       chatHelp.hidden = !allowed;
       unavailable.hidden = !!allowed;
       if (supportLink) supportLink.hidden = !allowed;
       refreshDiagnostics();
-      if (dialog.open) readLocationPermission();
-      if (accountGroup) { accountGroup.hidden = !allowed; if(!allowed)refreshProfile(false); }
+      if (isOpen()) readLocationPermission();
+      if (inlineHost && !allowed) closePage();
+      if (accountGroup) { accountGroup.hidden = !allowed; if(!allowed||isOpen())refreshProfile(allowed); }
       if (!allowed && start.open) {
         introUid = null;
         start.close();
       }
     },
     showPermissions(uid) {
-      if (!access || !introState.shouldShow(uid) || start.open || dialog.open) return;
+      if (!access || !introState.shouldShow(uid) || start.open || isOpen()) return;
       introUid = uid;
       feedback.textContent = '';
       for (const btn of permissionButtons) {

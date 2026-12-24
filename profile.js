@@ -1,10 +1,10 @@
-import {isProvisionedAlias} from './provisioned-login.js?v=3.3.11';
-import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, verifyBeforeUpdateEmail, reload } from './firebase.js?v=3.3.11';
-import { $, show, attempt, message } from './session.js?v=3.3.11';
-import { enabled, approved } from './model.js?v=3.3.11';
-import {mountPhotoUpload} from './photo-upload.js?v=3.3.11';
+import {isProvisionedAlias} from './provisioned-login.js?v=3.3.12';
+import { Bytes, doc, serverTimestamp, deleteField, getDocFromServer, runTransaction, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, verifyBeforeUpdateEmail, reload } from './firebase.js?v=3.3.12';
+import { $, show, attempt, message } from './session.js?v=3.3.12';
+import { enabled, approved } from './model.js?v=3.3.12';
+import {mountPhotoUpload} from './photo-upload.js?v=3.3.12';
 
-import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.3.11';
+import { mountDriverManagement, normalizeAddress, rememberAlias, forgetAlias, validAddress, normalizedUsername } from './driver-management.js?v=3.3.12';
 
 const key = (name) => 'cd-login:' + name.toLowerCase();
 export function resolveEmail(input) {

@@ -74,7 +74,7 @@ button.theme.cd-settings-switch {
 .cd-notification-steps li+li { margin-top:7px; }
 
 /* Settings uses its own system-style palette; Night mode changes it live. */
-dialog.cd-settings-page {
+dialog.cd-settings-page, .cd-settings-inline {
   --cs-bg:#f2f2f7;
   --cs-card:#fff;
   --cs-fg:#17171b;
@@ -90,7 +90,7 @@ dialog.cd-settings-page {
   width:min(94vw,550px);
   overscroll-behavior:contain;
 }
-:root[data-theme=dark] dialog.cd-settings-page {
+:root[data-theme=dark] dialog.cd-settings-page, :root[data-theme=dark] .cd-settings-inline {
   --cs-bg:#000;
   --cs-card:#1c1c1e;
   --cs-fg:#f5f5f7;
@@ -245,3 +245,9 @@ dialog.cd-settings-page {
 .cd-settings-page .cd-settings-push .cd-settings-action{margin:0 .25rem .35rem 0}
 .cd-settings-page .cd-settings-diagnostics .cd-settings-link + .cd-settings-link{border-top:1px solid var(--cs-divider)}
 .cd-settings-page .cd-settings-diagnostics [hidden],.cd-settings-page .cd-settings-background [hidden]{display:none!important}
+
+/* Admin Settings is a dock page; Driver keeps its accessible modal. */
+.cd-settings-inline { width:min(100%,640px); margin:0 auto; box-sizing:border-box; border-radius:18px; padding:clamp(13px,4vw,24px); min-width:0; }
+.cd-settings-inline[hidden] { display:none!important; }
+.cd-settings-inline .cd-settings-header h2 { grid-row:2; }
+.cd-settings-inline .cd-settings-header { margin-bottom:20px; }

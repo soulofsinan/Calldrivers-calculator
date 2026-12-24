@@ -1,7 +1,7 @@
-import {queueDriverAdminEvent,setDriverProfileLock} from './driver-admin-audit.js?v=3.3.11';
-import { doc, getDocFromServer, serverTimestamp, runTransaction, collection, writeBatch } from '../firebase.js?v=3.3.11';
-import { $, element, action, card, show } from '../session.js?v=3.3.11';
-import { enabled, approved, stamp, recent } from '../model.js?v=3.3.11';
+import {queueDriverAdminEvent,setDriverProfileLock} from './driver-admin-audit.js?v=3.3.12';
+import { doc, getDocFromServer, serverTimestamp, runTransaction, collection, writeBatch } from '../firebase.js?v=3.3.12';
+import { $, element, action, card, show } from '../session.js?v=3.3.12';
+import { enabled, approved, stamp, recent } from '../model.js?v=3.3.12';
 
 export function avatarImage(src,name='Driver'){
   if(src){const el=new Image(); el.alt='';el.className='driver-avatar';el.src=src;return el;}

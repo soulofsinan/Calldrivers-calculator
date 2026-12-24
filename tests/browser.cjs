@@ -223,7 +223,8 @@ async function main() {
     await p.waitForFunction(()=>document.querySelector('#dutyToggle').textContent==='Ready for trip'&&!document.querySelector('#dutyToggle').disabled);
     await p.click('#dutyToggle');await p.waitForFunction(()=>document.querySelector('#gps').textContent.includes('Location shared at'));
     console.log('Trip assignment, acceptance, start and completion OK');
-    await a.locator('#adminDock a[href="#chat"]').click();
+    await a.locator('#adminDock a[href="#drivers"]').click();
+    await a.locator('#driverSectionNav a[href="#chat"]').click();
     await a.locator('#adminChatPage').getByRole('button',{name:/Dia Thomas/}).click();
     await a.locator('#driverChat textarea').fill('Synthetic admin message');
     await a.locator('#driverChat .chat-send').click();
@@ -328,7 +329,7 @@ async function main() {
     assert.equal(await a.locator('#records .finance-entry').count(), 0);
     await a.fill('#search', username);
     await a.locator('#drivers .badge').filter({hasText:'Ready for trip'}).waitFor();
-    await a.locator('#adminDock a[href="#find"]').click();
+    await a.locator('#adminDock a[href="#drivers"]').click();
     await a.waitForSelector('#map .driver-pin');
     await a.locator('#adminDock a[href="#home"]').click();
     if (process.env.CD_TEST_CACHE)
@@ -411,7 +412,7 @@ async function main() {
     assert.ok(contactText.includes('FN:Dia Thomas'));
     assert.ok(contactText.includes('TEL;TYPE=CELL:+919876543211'));
     assert.ok(!contactText.includes(email));
-    await a.getByRole('button',{name:'Done',exact:true}).click();
+    await a.getByRole('button',{name:'Back to app pages',exact:true}).click();
     console.log('Separate dashboard and driver history, payment dates and Excel OK');
     await a.getByRole('button',{name:'Lock profile edits'}).click();
     await p.click('#tab-profile');
@@ -460,9 +461,9 @@ async function main() {
     console.log('Block, unblock, sign-out cleanup and password recovery OK');
     for (const page of [p, a]) {
       await page.click('#openSettings');
-      await page.click('#theme');
+      await page.selectOption('#theme','light');
       if(process.env.CD_TEST_CACHE)await page.screenshot({path:process.env.CD_TEST_CACHE+(page===p?'/driver-settings.png':'/admin-settings.png')});
-      await page.getByRole('button',{name:'Done',exact:true}).click();
+      await page.getByRole('button',{name:page===a?'Back to app pages':'Done',exact:true}).click();
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -472,7 +473,8 @@ async function main() {
     const persistent=await ctx.newPage();
     await persistent.goto(src+'admin/');
     try{await persistent.waitForSelector('#dashboard',{timeout:25000});console.log('Admin survives reopening in a new tab');}finally{await persistent.close();}
-    await a.locator('#adminDock a[href="#profile"]').click();
+    await a.click('#openSettings');
+    await a.getByRole('button',{name:/^Profile Settings/}).click();
     await a.waitForSelector('#adminInviteForm');
     assert.ok(await a.isVisible('#logout'));
     const invitedEmail='invited'+run+'@example.org',invitedUsername='ops'+run;
@@ -533,7 +535,7 @@ async function main() {
     assert.equal(await readStatus('admins/'+acct.localId),200);
     assert.equal(await readStatus('counters/calculations'),200);
     assert.equal(await readStatus('maintenance/dataReset'),404);
-    await a.getByRole('button',{name:'Done',exact:true}).click();
+    await a.getByRole('button',{name:'Back to app pages',exact:true}).click();
     console.log('Original-admin authenticated data reset controls and scope OK');
 
 

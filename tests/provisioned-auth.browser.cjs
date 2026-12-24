@@ -79,7 +79,8 @@ async function skipSetup(page){
     await signIn(ops,'@'+opsUsername,adminPass);
     await ops.locator('#dashboard').waitFor();
     await skipSetup(ops);
-    await ops.locator('#adminDock a[href="#profile"]').click();
+    await ops.locator('#openSettings').click();
+    await ops.getByRole('button',{name:/^Profile Settings/}).click();
     await ops.locator('#adminManagedDrivers > summary').click();
     await ops.locator('#adminAddDriverDisclosure > summary').click();
     const form=ops.locator('#adminProvisionDriver');
@@ -120,7 +121,7 @@ async function skipSetup(page){
     await existing.page.evaluate(({username,alias})=>localStorage.setItem('cd-login:'+username,alias),{username,alias});
     const loginUsername='renamed'+seed;
     await ops.locator('#openSettings').click();
-    const settings=ops.getByRole('dialog',{name:'Settings'});
+    const settings=ops.locator('#appSettings');
     await settings.getByRole('button',{name:'Manage added drivers'}).click();
     const credentials=ops.locator('#adminManagedCredentials');
     await credentials.waitFor();
@@ -187,7 +188,7 @@ async function skipSetup(page){
     assert.equal(await activity.getByText('Created managed driver',{exact:true}).count(),2);
     assert.equal(await activity.locator('li').count(),3); // Auth-only password rotation isn't claimed.
     assert.doesNotMatch(await activity.innerText(),/593218|739581|805417|9876543291|Demo Home Road/);
-    await settings.getByRole('button',{name:'Done',exact:true}).click();
+    await settings.getByRole('button',{name:'Back to app pages',exact:true}).click();
 
     const second=await setupPage(b);
     await second.page.goto(origin+prefix);

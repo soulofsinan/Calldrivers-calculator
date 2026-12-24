@@ -5,7 +5,7 @@ const app=fs.readFileSync('admin/index.html','utf8').replace(/<script\b[^>]*>[\s
 import {mountAdminCalculator} from './calculator.js';
 const panel=document.getElementById('adminCalculator'), dashboard=document.getElementById('dashboard');
 dashboard.hidden=false;document.getElementById('account').hidden=true;document.getElementById('overview').hidden=true;mountAdminCalculator(panel);
-const route=()=>panel.hidden=location.hash!=='#calculator';
+const route=()=>panel.hidden=location.hash!=='#accounts';
 window.addEventListener('hashchange',route);route();
 </script></body>`);
 const server=http.createServer((req,res)=>{
@@ -23,8 +23,8 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage({viewport:{width:320,height:720}});
   await page.route('https://**/*',route=>route.abort());
   await page.goto('http://127.0.0.1:'+server.address().port+'/admin/index.html');
-  assert.equal(await page.locator('#adminDock a').count(),6);
-  await page.getByRole('link',{name:'Calculator'}).click();
+  assert.equal(await page.locator('#adminDock a').count(),4);
+  await page.getByRole('link',{name:'Accounts'}).click();
   const panel=page.locator('#adminCalculator'),amounts=panel.getByRole('textbox',{name:'Amounts (₹)'});
   await amounts.fill('730 + 300');
   await panel.getByRole('button',{name:'Calculate'}).click();

@@ -1,4 +1,4 @@
-import {defaults,parseSettings,validSettings,calculate,money,displayValue} from './calculation.js?v=3.3.11';
+import {defaults,parseSettings,validSettings,calculate,money,displayValue} from './calculation.js?v=3.3.12';
 const id=s=>document.getElementById(s);
 const key='cd-offline-formula-v1';
 let settings={...defaults};

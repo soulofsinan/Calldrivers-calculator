@@ -1,11 +1,11 @@
-import {mountPushSettings} from './push-settings.js?v=3.3.11';
-import {mountTrips} from './trip.js?v=3.3.11';
-import { driverNavigation } from './navigation.js?v=3.3.11';
-import { mountAppSettings } from './app-settings.js?v=3.3.11';
-import { mountChatNotifications } from './chat-notifications.js?v=3.3.11';
-import { mountChat } from './chat.js?v=3.3.11';
-import { saveNumbered } from './numbered.js?v=3.3.11';
-import './calculator.js?v=3.3.11';
+import {mountPushSettings} from './push-settings.js?v=3.3.12';
+import {mountTrips} from './trip.js?v=3.3.12';
+import { driverNavigation } from './navigation.js?v=3.3.12';
+import { mountAppSettings } from './app-settings.js?v=3.3.12';
+import { mountChatNotifications } from './chat-notifications.js?v=3.3.12';
+import { mountChat } from './chat.js?v=3.3.12';
+import { saveNumbered } from './numbered.js?v=3.3.12';
+import './calculator.js?v=3.3.12';
 import {
   connect,
   supportsProfiles,
@@ -22,12 +22,12 @@ import {
   onSnapshot, getDocsFromServer, startAfter,
   serverTimestamp,
   deleteField, setDoc, deleteDoc, Bytes,
-} from './firebase.js?v=3.3.11';
-import { $, show, setup, message, attempt, card } from './session.js?v=3.3.11';
-import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.3.11';
-import { locationSharing } from './location.js?v=3.3.11';
-import { onboarding, resolveEmail } from './profile.js?v=3.3.11';
-import {driverMayOpen,isProvisionedAlias,isReservedProvisionedEmail,resolveDriverLogin,finishVerifiedDriverEmail} from './provisioned-login.js?v=3.3.11';
+} from './firebase.js?v=3.3.12';
+import { $, show, setup, message, attempt, card } from './session.js?v=3.3.12';
+import { money, total, stamp, reference, enabled, whatsappLink } from './model.js?v=3.3.12';
+import { locationSharing } from './location.js?v=3.3.12';
+import { onboarding, resolveEmail } from './profile.js?v=3.3.12';
+import {driverMayOpen,isProvisionedAlias,isReservedProvisionedEmail,resolveDriverLogin,finishVerifiedDriverEmail} from './provisioned-login.js?v=3.3.12';
 
 const { app, auth, db } = connect('CD Drivers');
 const settings = mountAppSettings({app:'driver', getLocationStatus:()=>gps.getStatus(), onOpenSupport:()=>navigation.select('chat'),

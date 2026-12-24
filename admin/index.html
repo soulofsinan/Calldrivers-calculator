@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#000000" id="themeColor" />
     <title>CD Admin</title>
-    <link rel="manifest" href="./manifest.webmanifest?v=3.3.11" />
-    <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png?v=3.3.11" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./admin-brand-192.png?v=3.3.11" />
+    <link rel="manifest" href="./manifest.webmanifest?v=3.3.12" />
+    <link rel="apple-touch-icon" sizes="512x512" href="./admin-brand-512.png?v=3.3.12" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./admin-brand-192.png?v=3.3.12" />
     <meta name="apple-mobile-web-app-title" content="CD Admin" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <script>
@@ -18,8 +18,8 @@
         document.documentElement.dataset.theme = 'dark';
       }
     </script>
-    <link rel="stylesheet" href="../styles.css?v=3.3.11" />
-    <link rel="stylesheet" href="../photo-upload.css?v=3.3.11" />
+    <link rel="stylesheet" href="../styles.css?v=3.3.12" />
+    <link rel="stylesheet" href="../photo-upload.css?v=3.3.12" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -32,29 +32,29 @@
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin="anonymous"
     ></script>
-    <link rel="stylesheet" href="./admin.css?v=3.3.11" />
-    <link rel="stylesheet" href="./calculator.css?v=3.3.11" />
-    <link rel="stylesheet" href="../chat.css?v=3.3.11" />
-    <link rel="stylesheet" href="../app-settings.css?v=3.3.11" />
-    <link rel="stylesheet" href="../app-visual.css?v=3.3.11" />
-  <link rel="stylesheet" href="../trip.css?v=3.3.11">
-<link rel="stylesheet" href="../interface.css?v=3.3.11">
-    <link rel="stylesheet" href="../read-more.css?v=3.3.11">
-    <script defer src="../read-more.js?v=3.3.11"></script>
-  <link rel="stylesheet" href="../boot-screen.css?v=3.3.11" />
-  <link rel="stylesheet" href="../ios.css?v=3.3.11">
+    <link rel="stylesheet" href="./admin.css?v=3.3.12" />
+    <link rel="stylesheet" href="./calculator.css?v=3.3.12" />
+    <link rel="stylesheet" href="../chat.css?v=3.3.12" />
+    <link rel="stylesheet" href="../app-settings.css?v=3.3.12" />
+    <link rel="stylesheet" href="../app-visual.css?v=3.3.12" />
+  <link rel="stylesheet" href="../trip.css?v=3.3.12">
+<link rel="stylesheet" href="../interface.css?v=3.3.12">
+    <link rel="stylesheet" href="../read-more.css?v=3.3.12">
+    <script defer src="../read-more.js?v=3.3.12"></script>
+  <link rel="stylesheet" href="../boot-screen.css?v=3.3.12" />
+  <link rel="stylesheet" href="../ios.css?v=3.3.12">
 </head>
   <body class="cd-app cd-admin-app">
     <main>
       <header>
-        <div class="brand">
-          <img class="brand-logo" src="./admin-brand-512.png?v=3.3.11" alt="CD Admin logo" />
+        <a class="brand" id="adminBrandHome" href="#home" aria-label="CD Admin Home">
+          <img class="brand-logo" src="./admin-brand-512.png?v=3.3.12" alt="CD Admin logo" />
           <h1 class="heading">CD Admin</h1>
-        </div>
-        <button type="button" id="openSettings" class="cd-settings-open" aria-label="Settings"></button>
+        </a>
+        <button type="button" id="openSettings" class="cd-settings-open" aria-label="Settings" hidden></button>
       </header>
       <section id="account" class="account">
-        <div id="boot" class="cd-boot" role="status"><div class="cd-boot-card"><img class="cd-boot-logo" src="./admin-brand-512.png?v=3.3.11" alt="" width="76" height="76"><span class="cd-boot-kicker" aria-hidden="true">CALL DRIVERS</span><div class="cd-boot-scene" aria-hidden="true"><span class="cd-boot-car"></span></div><p>Connecting to Call Drivers…</p><span class="cd-boot-pulse" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
+        <div id="boot" class="cd-boot" role="status"><div class="cd-boot-card"><img class="cd-boot-logo" src="./admin-brand-512.png?v=3.3.12" alt="" width="76" height="76"><span class="cd-boot-kicker" aria-hidden="true">CALL DRIVERS</span><div class="cd-boot-scene" aria-hidden="true"><span class="cd-boot-car"></span></div><p>Connecting to Call Drivers…</p><span class="cd-boot-pulse" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
         <div id="authUI" hidden>
           <h2 id="loginTitle">Administrator login</h2>
           <form id="authForm">
@@ -84,7 +84,8 @@
         </div>
         <p id="accountError" role="status" class="small"></p>
       </section>
-      <div class="admin-profile-layout">
+      <section id="adminProfilePage" class="admin-profile-layout" aria-labelledby="adminProfilePageTitle" hidden>
+        <header class="admin-profile-page-header"><a href="#settings" id="backProfileSettings" class="back">‹ Settings</a><h1 id="adminProfilePageTitle">Profile Settings</h1></header>
         <section id="adminProfileSession" class="account admin-profile-hero" hidden>
           <div class="admin-profile-cover" aria-hidden="true"></div>
           <div class="admin-profile-avatar"><img id="adminHeroAvatar" alt="" hidden><span id="adminHeroInitials" class="admin-profile-initials" aria-hidden="true">CD</span></div>
@@ -165,21 +166,22 @@
 <details id="adminTeam" class="account admin-profile-card" hidden><summary><svg class="profile-row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m0 3a5 5 0 0 1 4 5"/></svg><span>Admin team</span></summary><div class="admin-profile-section"><form id="adminInviteForm"><label>Email <input required type="email" autocomplete="off" id="inviteEmail"></label><label>New username <input required id="inviteUsername" pattern="[a-z][a-z0-9_]{2,23}" autocapitalize="none"></label><button>Save invitation</button></form><p id="inviteStatus" class="small" role="status"></p><div id="adminMembers"></div></div></details>
 </section>
 <div id="adminProfileSignout"></div>
-<section class="cd-settings-group" id="adminManagedShortcut" hidden><h3>Driver accounts</h3><button id="openAddedDrivers" class="cd-settings-action" type="button">Manage added drivers</button><p class="cd-settings-note">Opens your profile’s managed driver list and login controls.</p></section>
+      </section>
+<section class="cd-settings-group" id="adminManagedShortcut" hidden><h3>Driver accounts</h3><button id="openAddedDrivers" class="cd-settings-action" type="button">Manage added drivers</button><p class="cd-settings-note">Opens the managed driver list and login controls within Profile Settings.</p></section>
 <section class="cd-settings-group" id="contactExports" hidden><h3>Export driver contacts</h3><p class="small">Downloads supplied driver names and numbers only. Save the file somewhere private.</p><button id="contactsVcf" class="cd-settings-action" type="button">Download vCard</button> <button id="contactsCsv" class="cd-settings-action" type="button">Download CSV</button><p id="contactsStatus" role="status"></p></section>
-      </div>
 <div id="dashboard" hidden><section id="chatAlerts" hidden></section><nav id="adminDock" aria-label="Admin pages"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/></svg><span>Home</span></a>
-<a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Find Drivers</span></a>
-<a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8m-8 5h8m-8 5h4"/></svg><span>Finance</span></a>
-<a href="#chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.4a8.5 8.5 0 0 1-8.8 8.6 9.7 9.7 0 0 1-3.7-.8L3 21l1.6-4.8A8.3 8.3 0 0 1 3 11.4 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.4Z"/><path d="M8 11h8m-8 3h5"/></svg><span>Chats</span></a>
-<a href="#calculator"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-8 5h1m3 0h1m3 0h1M8 16h1m3 0h1m3 0h1"/></svg><span>Calculator</span></a>
-<a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Profile</span></a></nav>
+<a href="#drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Drivers</span></a>
+<a href="#accounts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8m-8 5h8m-8 5h4"/></svg><span>Accounts</span></a>
+<a href="#bulk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H8l-5 4V5Zm4 5h10m-10 4h7"/></svg><span>Bulk</span></a>
+</nav>
+        <div id="adminSettingsMount"></div>
+        <nav id="driverSectionNav" aria-label="Drivers views" hidden><a href="#drivers">Find drivers</a><a href="#drivers/list">Directory</a><a href="#chat">Chats</a></nav>
         <div id="overview">
           <section id="homeSummary" hidden>
             <h2>Today</h2>
             <div class="stats" id="stats"></div>
             <section class="collections">
-              <h3>Collections</h3>
+              <h3><a class="metric-link" href="#history">Collections</a></h3>
               <div id="dailyMoney" class="stats"></div>
               <meter id="paidShare" min="0" max="1" aria-label="Paid share" hidden></meter>
             </section>
@@ -226,6 +228,20 @@
           </div>
         </div>
         <section id="adminChatPage" class="panel" hidden></section>
+        <section id="adminBulk" class="panel bulk-panel" aria-labelledby="bulkTitle" hidden>
+  <header class="bulk-heading"><div><p class="small">LOCAL DRAFT TOOL</p><h2 id="bulkTitle">Bulk</h2></div><button id="bulkClear" type="button">Clear all</button></header>
+  <p class="small">Choose up to eight contacts who agreed to be contacted. Open one WhatsApp draft at a time and review/send it yourself. Nothing is sent automatically or saved here.</p>
+  <div class="bulk-grid">
+    <section class="bulk-card"><h3>Add contacts</h3>
+      <label class="bulk-file">Import vCard (.vcf)<input type="file" id="bulkFile" accept=".vcf,text/vcard,text/x-vcard"></label>
+      <small>File stays on this device. Up to 80 numbers; if a contact has multiple numbers, choose the one you need.</small>
+      <form id="bulkManual"><label>Name (optional)<input id="bulkName" maxlength="80" autocomplete="off"></label><label>Mobile number<input id="bulkPhone" type="tel" required maxlength="32" autocomplete="off" placeholder="+91 or international number"></label><button type="submit">Add contact</button></form>
+    </section>
+    <section class="bulk-card"><h3>Draft message</h3><label>Message<textarea id="bulkMessage" maxlength="1000" rows="4" autocomplete="off" placeholder="Write your message"></textarea></label><label>Link (optional)<input id="bulkLink" type="url" maxlength="500" autocomplete="off" placeholder="https://…"></label><h4>Preview</h4><pre id="bulkPreview"></pre></section>
+  </div>
+  <section class="bulk-card bulk-selection"><header><h3>Select contacts</h3><strong id="bulkCount" role="status"></strong></header><label class="bulk-consent"><input type="checkbox" id="bulkConsent"><span>These selected people have agreed to be contacted.</span></label><ul id="bulkContacts"></ul></section>
+  <p id="bulkStatus" role="status" class="small"></p>
+</section>
         <section class="panel" id="adminCalculator" aria-labelledby="adminCalcTitle" hidden>
           <header class="calc-heading">
             <span class="calc-kicker"><span aria-hidden="true"></span> CD ADMIN TOOL</span>
@@ -294,10 +310,10 @@
         </section>
       </div>
       <noscript>Enable JavaScript to access CD Admin.</noscript>
-      <footer class="version-footer">v3.3.11</footer>
+      <footer class="version-footer">v3.3.12</footer>
     </main>
     <script type="module">
-      import('./dashboard.js?v=3.3.11').catch(
+      import('./dashboard.js?v=3.3.12').catch(
         () =>
           (document.getElementById('boot').textContent =
             'Unable to load. Check your connection and reload.'),

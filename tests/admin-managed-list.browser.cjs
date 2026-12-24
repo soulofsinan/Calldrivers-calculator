@@ -4,7 +4,7 @@ const fixture=fs.readFileSync('admin/index.html','utf8').replace(/<script\b[^>]*
 import {mountProvisionDriver} from './provision-driver.js';
 const id=s=>document.getElementById(s);
 id('account').hidden=true;id('dashboard').hidden=false;id('overview').hidden=true;
-id('adminProfileSession').hidden=false;id('adminManagedDrivers').hidden=false;id('adminManagedCredentials').hidden=false;
+id('adminProfilePage').hidden=false;id('adminProfileSession').hidden=false;id('adminManagedDrivers').hidden=false;id('adminManagedCredentials').hidden=false;
 const auth={currentUser:{uid:'test-admin',emailVerified:true}};
 window.manage=mountProvisionDriver(id('adminProvisionDriver'),{auth,db:{},rotateForm:id('adminRotateDriver'),renameForm:id('adminRenameDriver'),list:id('adminManagedList'),count:id('adminManagedCount'),editor:id('adminManagedEditor'),selectedTitle:id('adminManagedSelected'),selectionStatus:id('adminManagedStatus')});
 const managed=(name,username,status='approved')=>({name,username,status,email:'d-'+('ab'.repeat(16))+'@drivers.calldrivers.invalid',adminProvisioned:true});
@@ -26,7 +26,7 @@ const server=http.createServer((req,res)=>{
   const p=await browser.newPage({viewport:{width:390,height:840}}),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});p.setDefaultTimeout(8000);
   await p.route('https://**/*',r=>r.abort());
   for(const width of [320,390,1100]){
-   await p.setViewportSize({width,height:840});await p.goto('http://127.0.0.1:'+server.address().port+'/admin/index.html?width='+width+'#profile');
+   await p.setViewportSize({width,height:840});await p.goto('http://127.0.0.1:'+server.address().port+'/admin/index.html?width='+width+'#settings/profile');
    await p.waitForFunction(()=>window.fixtureReady);
    const manage=p.locator('#adminManagedDrivers');await manage.locator(':scope>summary').click();
    const added=manage.locator('#adminManagedCredentials');

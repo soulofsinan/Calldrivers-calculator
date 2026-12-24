@@ -604,3 +604,42 @@ select {
 #adminDangerZone{border-color:#a6444c}
 #adminDangerZone>summary{color:#a82e38}
 [data-theme=dark] #adminDangerZone>summary{color:#ff858c}
+
+/* Nested profile is not an independent dock tab. */
+#adminProfilePage[hidden]{display:none!important}
+.admin-profile-page-header{padding:.85rem clamp(.65rem,4vw,1.2rem) 1rem;display:grid;gap:.6rem}
+.admin-profile-page-header .back{min-height:44px;display:flex;align-items:center;width:max-content;color:var(--profile-link);font-weight:650}
+.admin-profile-page-header h1{margin:0;font-size:clamp(1.7rem,7vw,2.4rem);line-height:1.05;letter-spacing:-.045em}
+/* Local Bulk draft workspace. */
+.bulk-panel{max-width:920px;margin-inline:auto}
+.bulk-heading,.bulk-selection>header{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.bulk-heading h2,.bulk-heading p,.bulk-selection h3{margin:0}
+.bulk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin-block:.75rem}
+.bulk-card{padding:.9rem;border:1px solid var(--line,#80808055);border-radius:1rem;min-width:0}
+.bulk-card label{display:grid;gap:.3rem;margin-block:.55rem}
+.bulk-card :is(input:not([type=checkbox]),textarea){box-sizing:border-box;width:100%;min-width:0}
+.bulk-card textarea{resize:vertical}
+.bulk-card pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:.65rem;background:#80808012;border-radius:.6rem;min-height:3rem;font:inherit}
+.bulk-card .bulk-consent{display:flex;align-items:center;gap:.6rem;min-height:48px}
+.bulk-card input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:23px;height:23px;flex:0 0 23px;min-width:23px;padding:0;margin:0;cursor:pointer}
+#bulkContacts{list-style:none;padding:0;margin:0;display:grid;gap:.6rem}
+#bulkContacts li{border-top:1px solid var(--line,#80808055);padding:.5rem 0}
+#bulkContacts label{display:flex;align-items:center;gap:.6rem;min-height:38px;overflow-wrap:anywhere}
+.bulk-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.bulk-actions button{min-height:44px;flex:1 1 auto}
+@media(max-width:620px){.bulk-grid{grid-template-columns:1fr}}
+
+/* Four primary destinations; secondary Drivers and Settings routes stay reachable. */
+#adminDock{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,540px)}
+#adminBrandHome{color:inherit;text-decoration:none;min-width:0;border-radius:10px}
+#adminBrandHome:focus-visible{outline:2px solid var(--yellow);outline-offset:4px}
+#driverSectionNav{display:flex;gap:.4rem;margin:.65rem auto;width:min(100%,820px);padding:.25rem;border:1px solid var(--line);border-radius:14px;box-sizing:border-box;background:var(--surface)}
+#driverSectionNav[hidden]{display:none!important}
+#driverSectionNav a{flex:1;min-height:44px;display:grid;place-items:center;text-align:center;text-decoration:none;color:var(--ink);border-radius:10px;font-weight:650}
+#driverSectionNav a[aria-current=page]{background:var(--bg);color:var(--ink);outline:1px solid var(--line)}
+#report{margin-top:1rem}
+.metric-link{display:block;min-width:0;color:inherit;text-decoration:none;border-radius:12px}
+.metric-link:focus-visible,.metric-link:hover{outline:2px solid var(--yellow);outline-offset:2px}
+.metric-link>.record{margin:0;height:100%;box-sizing:border-box}
+#dashboard #dailyMoney>.metric-link:nth-child(2)>.record{border-left:1px solid var(--input-line);padding-left:12px}
+#dashboard #dailyMoney>.metric-link:nth-child(2)>.record strong{color:var(--amber)}

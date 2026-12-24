@@ -4,7 +4,7 @@ const app=fs.readFileSync('admin/index.html','utf8').replace(/<script\b[^>]*>[\s
 import {adminAccount} from './account.js';
 const id=s=>document.getElementById(s);
 id('dashboard').hidden=false;id('account').hidden=true;id('overview').hidden=true;
-for(const k of ['adminProfileSession','adminAccountSettings','adminManagedDrivers','adminManagedCredentials','adminTeam','sessionUI'])id(k).hidden=false;
+for(const k of ['adminProfilePage','adminProfileSession','adminAccountSettings','adminManagedDrivers','adminManagedCredentials','adminTeam','sessionUI'])id(k).hidden=false;
 id('adminAccountSettings').open=true;id('adminProfileSignout').append(id('sessionUI'));
 id('sessionName').textContent='Administrator';
 window.cleanup=adminAccount({}, {currentUser:{uid:'test',email:'private@example.test'}});
@@ -24,7 +24,7 @@ const server=http.createServer((req,res)=>{
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   const page=await browser.newPage({viewport:{width:320,height:820}});
   await page.route('https://**/*',route=>route.abort());
-  await page.goto('http://127.0.0.1:'+server.address().port+'/admin/index.html#profile');
+  await page.goto('http://127.0.0.1:'+server.address().port+'/admin/index.html#settings/profile');
   await page.locator('#adminPhotoPreview').waitFor();
   await page.waitForFunction(()=>document.querySelector('#adminHeroAvatar').naturalWidth>0);
   const avatar=page.locator('#adminHeroAvatar');

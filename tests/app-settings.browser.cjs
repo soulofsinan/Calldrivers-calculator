@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{
  if(url.pathname==='/'){
    const admin=url.searchParams.get('role')==='admin';
    res.setHeader('content-type','text/html');
-   return res.end(`<!doctype html><html lang="en" data-theme="dark"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/chat.css"><link rel="stylesheet" href="/app-settings.css"></head><body><button id="openSettings" aria-label="Settings"></button><footer class="version-footer">v3.3.11</footer><script type="module">
+   return res.end(`<!doctype html><html lang="en" data-theme="dark"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/chat.css"><link rel="stylesheet" href="/app-settings.css"></head><body><button id="openSettings" aria-label="Settings"></button><footer class="version-footer">v3.3.12</footer><script type="module">
     import {mountAppSettings,setupAppearance} from './app-settings.js';
     import {mountPushSettings} from './push-settings.js';
     const settings=mountAppSettings({app:'${admin?'admin':'driver'}',onOpenProfile:()=>{window.profileOpened=true;},onOpenSupport:()=>{window.supportOpened=true;},getLocationStatus:()=>({title:'Off duty', detail:'GPS is not shared.'}),requestNotifications:()=>{window.promptCount++;return false;}});
@@ -63,7 +63,8 @@ const server=http.createServer((req,res)=>{
    await dlg.getByText('This is the latest published version.').waitFor();
    await dlg.getByRole('button',{name:'Copy support report'}).click();
    const report=dlg.getByLabel('Support report text');
-   assert.match(await report.inputValue(),/Version: v3\.3\.11/);
+   const release=fs.readFileSync('index.html','utf8').match(/version-footer">(v[^<]+)/)[1];
+   assert.ok((await report.inputValue()).includes('Version: '+release));
    assert.doesNotMatch(await report.inputValue(),/GPS is not shared/);
    assert.equal(await dlg.getByRole('button',{name:'Export customer data (.csv)',exact:true}).count(),role==='admin'?1:0);
    if(role==='admin')assert.equal(await dlg.getByRole('button',{name:'Reset transactions',exact:true}).isDisabled(),true);
